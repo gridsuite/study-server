@@ -12,9 +12,9 @@ import org.gridsuite.study.server.service.StudyService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -142,7 +142,7 @@ class DuplicateTreeAuthorizationTest {
         }
     }
 
-    @Configuration
+    @TestConfiguration
     @EnableMethodSecurity
     static class Config {
         @Bean
