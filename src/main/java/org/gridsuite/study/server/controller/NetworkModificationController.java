@@ -74,7 +74,7 @@ public class NetworkModificationController {
     @PreAuthorize("@authorizationService.canWrite(#networkModificationUuids)")
     public ResponseEntity<Void> updateNetworkModificationsActivation(@RequestBody List<UUID> networkModificationUuids, @RequestParam("active") boolean active) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        networkModificationRestService.updateNetworkModificationsActivation(networkModificationUuids, active, userId);
+        networkModificationRestService.updateModificationsActivation(networkModificationUuids, active, userId);
         return ResponseEntity.ok().build();
     }
 }

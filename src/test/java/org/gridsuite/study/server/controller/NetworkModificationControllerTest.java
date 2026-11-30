@@ -143,6 +143,6 @@ class NetworkModificationControllerTest {
             .andExpect(status().isOk())
             .andExpect(content().string(""));
 
-        verify(networkModificationService).updateNetworkModificationsActivation(List.of(firstUuid, secondUuid), true, "userId");
+        verify(networkModificationService).updateModificationsActivation(List.of(firstUuid, secondUuid), true, "userId");
     }
 }

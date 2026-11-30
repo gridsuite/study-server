@@ -122,7 +122,7 @@ class NetworkModificationServiceTest {
         var requestSpec = restClient.put().uri(expectedUrl);
         doReturn(requestSpec).when(requestSpec).contentType(any(MediaType.class));
 
-        networkModificationService.updateNetworkModificationsActivation(List.of(firstUuid, secondUuid), false, USER_ID);
+        networkModificationService.updateModificationsActivation(List.of(firstUuid, secondUuid), false, USER_ID);
 
         verify(requestSpec).contentType(MediaType.APPLICATION_JSON);
         verify(requestSpec).header(HEADER_USER_ID, USER_ID);

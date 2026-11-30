@@ -154,10 +154,6 @@ public class NetworkModificationRestService {
             .retrieve().toBodilessEntity();
     }
 
-    public void updateNetworkModificationsActivation(List<UUID> networkModificationUuids, boolean active, String userId) {
-        updateModificationsActivation(networkModificationUuids, active, userId);
-    }
-
     /**
      * @param userId the user the modifications are read for, to supply if permissions are needed
      */
