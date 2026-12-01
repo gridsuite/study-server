@@ -116,44 +116,7 @@ class NetworkModificationReferencingInfosUpdateTest {
     }
 
     @Test
-    void testMoveSeveralNetworkModificationsReferencingSameElement() {
-        final String userId = "userId";
-        UUID otherSharedModificationUuid = UUID.randomUUID();
-        UUID toCompositeReferenceUuid = UUID.randomUUID();
-        UUID toGroupReferenceUuid = UUID.randomUUID();
-        UUID reorderedReferenceUuid = UUID.randomUUID();
-        UUID otherReferenceUuid = UUID.randomUUID();
-        List<UUID> movedModificationUuids = List.of(toCompositeReferenceUuid, toGroupReferenceUuid, reorderedReferenceUuid, otherReferenceUuid);
-        when(networkModificationRestService.getModificationReferences(movedModificationUuids)).thenReturn(List.of(
-            new ModificationReference(toCompositeReferenceUuid, sharedModificationUuid, null),
-            new ModificationReference(toGroupReferenceUuid, sharedModificationUuid, composite1Uuid),
-            new ModificationReference(reorderedReferenceUuid, sharedModificationUuid, composite1Uuid),
-            new ModificationReference(otherReferenceUuid, otherSharedModificationUuid, null)));
-        reset(directoryService);
-
-        List<ModificationMoveInfos> moves = List.of(
-            new ModificationMoveInfos(toCompositeReferenceUuid, null, composite2Uuid, null),
-            new ModificationMoveInfos(toGroupReferenceUuid, composite1Uuid, null, null),
-            new ModificationMoveInfos(reorderedReferenceUuid, composite1Uuid, composite1Uuid, null),
-            new ModificationMoveInfos(otherReferenceUuid, null, composite2Uuid, null));
-        networkModificationService.moveNetworkModifications(studyUuid, node1Uuid, node1Uuid, moves, false, userId);
-
-        ArgumentCaptor<Map<UUID, List<ReferenceAttributes>>> referencesAttributesCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(directoryService, times(1)).updateSharingLinks(referencesAttributesCaptor.capture(), anyString());
-        assertThat(referencesAttributesCaptor.getValue())
-            .usingRecursiveComparison()
-            .isEqualTo(Map.of(
-                sharedModificationUuid, List.of(
-                    ReferenceAttributes.createReferenceAttributes(toCompositeReferenceUuid, node1Uuid, composite2Uuid, ReferenceType.STUDY_NODE_NETWORK_MODIFICATION),
-                    ReferenceAttributes.createReferenceAttributes(toGroupReferenceUuid, studyUuid, node1Uuid, ReferenceType.STUDY_NODE)),
-                otherSharedModificationUuid, List.of(
-                    ReferenceAttributes.createReferenceAttributes(otherReferenceUuid, node1Uuid, composite2Uuid, ReferenceType.STUDY_NODE_NETWORK_MODIFICATION))));
-    }
-
-    @Test
     void testReorderNetworkModificationDoesNotUpdateReferences() {
-        reset(directoryService);
-
         ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationReferenceToMoveUuid, composite1Uuid, composite1Uuid, null);
         networkModificationService.moveNetworkModifications(studyUuid, node1Uuid, node1Uuid, List.of(modificationMoveInfos), false, "userId");
 

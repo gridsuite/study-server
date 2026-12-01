@@ -233,15 +233,10 @@ public class NetworkModificationService {
             List<ModificationReference> allReferencesToMove = networkModificationRestService.getModificationReferences(allModificationUuids);
             Map<UUID, List<ModificationReference>> referencesByModification = allReferencesToMove.stream()
                 .collect(Collectors.groupingBy(ModificationReference::modificationUuid));
-            // gather the references of all the moves, to send a single call per referenced shared element
-            Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId = new LinkedHashMap<>();
             for (ModificationMoveInfos move : modificationInfos) {
-                addMovedReferencesAttributes(move.sourceCompositeUuid(), move.targetCompositeUuid(),
+                moveElementReferences(move.sourceCompositeUuid(), move.targetCompositeUuid(),
                     referencesByModification.getOrDefault(move.modificationUuid(), List.of()),
-                    studyUuid, targetNodeUuid, isSameNode, referencesAttributesByReferencedId);
-            }
-            if (!referencesAttributesByReferencedId.isEmpty()) {
-                directoryService.updateSharingLinks(referencesAttributesByReferencedId, userId);
+                    userId, studyUuid, targetNodeUuid, isSameNode);
             }
         } finally {
             notificationService.emitModificationsUpdated(studyUuid, targetNodeUuid, targetChildrenUuids);
@@ -257,32 +252,30 @@ public class NetworkModificationService {
      * - landing in a composite: the reference now targets that composite
      * - landing in a node's group: the reference now targets that node
      * Nothing to do when the modification stays in the same container (reorder).
-     * The new attributes are added to {@code referencesAttributesByReferencedId}, grouped by referenced shared element.
      */
-    private void addMovedReferencesAttributes(UUID sourceCompositeUuid, UUID targetCompositeUuid,
-                                              List<ModificationReference> modificationReferences,
-                                              UUID studyUuid, UUID targetNodeUuid, boolean isSameNode,
-                                              Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId) {
+    private void moveElementReferences(UUID sourceCompositeUuid, UUID targetCompositeUuid,
+                                       List<ModificationReference> modificationReferences,
+                                       String userId, UUID studyUuid,
+                                       UUID targetNodeUuid, boolean isSameNode) {
         if (modificationReferences.isEmpty() || isSameNode && Objects.equals(sourceCompositeUuid, targetCompositeUuid)) {
             return;
         }
 
-        UUID rootContainerId;
-        UUID containerId;
-        ReferenceAttributes.ReferenceType targetReferenceType;
         if (targetCompositeUuid != null) {
-            rootContainerId = targetNodeUuid;
-            containerId = targetCompositeUuid;
-            targetReferenceType = ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION;
+            updateElementsSharingLinks(modificationReferences, targetNodeUuid, targetCompositeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION, userId);
         } else {
-            rootContainerId = studyUuid;
-            containerId = targetNodeUuid;
-            targetReferenceType = ReferenceAttributes.ReferenceType.STUDY_NODE;
+            updateElementsSharingLinks(modificationReferences, studyUuid, targetNodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE, userId);
         }
+    }
+
+    private void updateElementsSharingLinks(List<ModificationReference> modificationReferences, UUID rootContainerId, UUID containerId,
+                                           ReferenceAttributes.ReferenceType targetReferenceType, String userId) {
+        Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId = new LinkedHashMap<>();
         for (ModificationReference ref : modificationReferences) {
             referencesAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>())
                 .add(ReferenceAttributes.createReferenceAttributes(ref.modificationUuid(), rootContainerId, containerId, targetReferenceType));
         }
+        directoryService.updateSharingLinks(referencesAttributesByReferencedId, userId);
     }
 
     private void handleNetworkModificationApplyResult(UUID studyUuid, List<Optional<NetworkModificationResult>> modificationResults, List<RootNetworkEntity> rootNetworkEntities, UUID impactedNode) {
