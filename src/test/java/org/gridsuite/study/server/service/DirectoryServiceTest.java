@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -95,32 +96,70 @@ class DirectoryServiceTest {
     }
 
     @Test
-    void testUpdateElementsReferences() {
+    void testCreateElementsReferences() {
         UUID studyUuid = UUID.randomUUID();
         UUID nodeUuid = UUID.randomUUID();
-        ModificationReference rootReference = new ModificationReference(UUID.randomUUID(), UUID.randomUUID(), null);
-        ModificationReference compositeReference = new ModificationReference(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
-        makeFluent(restClient.put().uri(referencesUrl(rootReference.referencedId())));
-        makeFluent(restClient.put().uri(referencesUrl(compositeReference.referencedId())));
+        UUID sharedElementUuid = UUID.randomUUID();
+        ModificationReference rootReference = new ModificationReference(UUID.randomUUID(), sharedElementUuid, null);
+        ModificationReference compositeReference = new ModificationReference(UUID.randomUUID(), sharedElementUuid, UUID.randomUUID());
+        ModificationReference otherReference = new ModificationReference(UUID.randomUUID(), UUID.randomUUID(), null);
+        String sharedElementUrl = referencesUrl(sharedElementUuid) + "?recreate=false";
+        String otherElementUrl = referencesUrl(otherReference.referencedId()) + "?recreate=false";
+        makeFluent(restClient.post().uri(sharedElementUrl));
+        makeFluent(restClient.post().uri(otherElementUrl));
 
-        directoryService.updateSharingLinks(List.of(rootReference, compositeReference), studyUuid, nodeUuid, USER_ID);
+        directoryService.createSharingLinks(List.of(rootReference, otherReference, compositeReference), studyUuid, nodeUuid, USER_ID);
 
-        // one call per referenced shared element, carrying all its references
-        ArgumentCaptor<List<ReferenceAttributes>> rootBodyCaptor = ArgumentCaptor.forClass(List.class);
-        var rootRequest = restClient.put().uri(referencesUrl(rootReference.referencedId()));
-        verify(rootRequest).body(rootBodyCaptor.capture());
-        assertThat(rootBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(ReferenceAttributes.createReferenceAttributes(
-            rootReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE)));
+        ArgumentCaptor<List<ReferenceAttributes>> sharedElementBodyCaptor = ArgumentCaptor.forClass(List.class);
+        var sharedElementRequest = restClient.post().uri(sharedElementUrl);
+        verify(sharedElementRequest, times(1)).body(sharedElementBodyCaptor.capture());
+        assertThat(sharedElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
+            ReferenceAttributes.createReferenceAttributes(rootReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE),
+            ReferenceAttributes.createReferenceAttributes(compositeReference.modificationUuid(), nodeUuid, compositeReference.containerId(),
+                ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
         ArgumentCaptor<Consumer<HttpHeaders>> headersCaptor = ArgumentCaptor.forClass(Consumer.class);
-        verify(rootRequest).headers(headersCaptor.capture());
+        verify(sharedElementRequest).headers(headersCaptor.capture());
         HttpHeaders headers = new HttpHeaders();
         headersCaptor.getValue().accept(headers);
         assertThat(headers.getFirst(HEADER_USER_ID)).isEqualTo(USER_ID);
 
-        ArgumentCaptor<List<ReferenceAttributes>> compositeBodyCaptor = ArgumentCaptor.forClass(List.class);
-        verify(restClient.put().uri(referencesUrl(compositeReference.referencedId()))).body(compositeBodyCaptor.capture());
-        assertThat(compositeBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(ReferenceAttributes.createReferenceAttributes(
-            compositeReference.modificationUuid(), nodeUuid, compositeReference.containerId(), ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
+        ArgumentCaptor<List<ReferenceAttributes>> otherElementBodyCaptor = ArgumentCaptor.forClass(List.class);
+        verify(restClient.post().uri(otherElementUrl), times(1)).body(otherElementBodyCaptor.capture());
+        assertThat(otherElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
+            ReferenceAttributes.createReferenceAttributes(otherReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE)));
+    }
+
+    @Test
+    void testUpdateElementsReferences() {
+        UUID studyUuid = UUID.randomUUID();
+        UUID nodeUuid = UUID.randomUUID();
+        UUID sharedElementUuid = UUID.randomUUID();
+        ModificationReference rootReference = new ModificationReference(UUID.randomUUID(), sharedElementUuid, null);
+        ModificationReference compositeReference = new ModificationReference(UUID.randomUUID(), sharedElementUuid, UUID.randomUUID());
+        ModificationReference otherReference = new ModificationReference(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        makeFluent(restClient.put().uri(referencesUrl(sharedElementUuid)));
+        makeFluent(restClient.put().uri(referencesUrl(otherReference.referencedId())));
+
+        directoryService.updateSharingLinks(List.of(rootReference, otherReference, compositeReference), studyUuid, nodeUuid, USER_ID);
+
+        ArgumentCaptor<List<ReferenceAttributes>> sharedElementBodyCaptor = ArgumentCaptor.forClass(List.class);
+        var sharedElementRequest = restClient.put().uri(referencesUrl(sharedElementUuid));
+        verify(sharedElementRequest, times(1)).body(sharedElementBodyCaptor.capture());
+        assertThat(sharedElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
+            ReferenceAttributes.createReferenceAttributes(rootReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE),
+            ReferenceAttributes.createReferenceAttributes(compositeReference.modificationUuid(), nodeUuid, compositeReference.containerId(),
+                ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
+        ArgumentCaptor<Consumer<HttpHeaders>> headersCaptor = ArgumentCaptor.forClass(Consumer.class);
+        verify(sharedElementRequest).headers(headersCaptor.capture());
+        HttpHeaders headers = new HttpHeaders();
+        headersCaptor.getValue().accept(headers);
+        assertThat(headers.getFirst(HEADER_USER_ID)).isEqualTo(USER_ID);
+
+        ArgumentCaptor<List<ReferenceAttributes>> otherElementBodyCaptor = ArgumentCaptor.forClass(List.class);
+        verify(restClient.put().uri(referencesUrl(otherReference.referencedId())), times(1)).body(otherElementBodyCaptor.capture());
+        assertThat(otherElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
+            ReferenceAttributes.createReferenceAttributes(otherReference.modificationUuid(), nodeUuid, otherReference.containerId(),
+                ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
     }
 
     @Test
