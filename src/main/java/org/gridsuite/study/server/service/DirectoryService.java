@@ -37,6 +37,7 @@ public class DirectoryService {
     public static final String PARAM_ACCESS_TYPE = "accessType";
     public static final String PARAM_TARGET_DIRECTORY_UUID = "targetDirectoryUuid";
     public static final String PARAM_RECURSIVE_CHECK = "recursiveCheck";
+    private static final String ELEMENT_REFERENCES_PATH = DELIMITER + DIRECTORY_API_VERSION + DELIMITER + "elements/{elementUuid}/references";
     private final RestClient restClient;
 
     @Setter
@@ -160,7 +161,7 @@ public class DirectoryService {
     public void createSharingLinks(@NonNull UUID elementUuid, @NonNull List<ReferenceAttributes> referencesAttributes, boolean recreate, String userId) {
 
         var path = UriComponentsBuilder.fromPath(
-                DELIMITER + DIRECTORY_API_VERSION + DELIMITER + "elements/{elementUuid}/references")
+                ELEMENT_REFERENCES_PATH)
             .queryParam("recreate", recreate)
             .buildAndExpand(elementUuid)
             .toUriString();
@@ -183,7 +184,7 @@ public class DirectoryService {
         Objects.requireNonNull(sharedElementUuid);
 
         var path = UriComponentsBuilder.fromPath(
-                        DELIMITER + DIRECTORY_API_VERSION + DELIMITER + "elements/{elementUuid}/references")
+                        ELEMENT_REFERENCES_PATH)
                 .queryParam(PARAM_IDS, referenceUuids)
                 .buildAndExpand(sharedElementUuid)
                 .toUriString();
@@ -239,7 +240,7 @@ public class DirectoryService {
     public void updateSharingLinks(@NonNull UUID elementUuid, @NonNull List<ReferenceAttributes> referencesAttributes, String userId) {
 
         var path = UriComponentsBuilder.fromPath(
-                DELIMITER + DIRECTORY_API_VERSION + DELIMITER + "elements/{elementUuid}/references")
+                ELEMENT_REFERENCES_PATH)
             .buildAndExpand(elementUuid)
             .toUriString();
 
