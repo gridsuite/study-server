@@ -17,9 +17,12 @@ import org.gridsuite.study.server.dto.modification.ModificationApplicationContex
 import org.gridsuite.study.server.dto.modification.ModificationType;
 import org.gridsuite.study.server.dto.modification.NetworkModificationsResult;
 import org.gridsuite.study.server.dto.networkexport.NetworkExportReceiver;
+import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.repository.QuotaConsumptionEntity;
+import org.gridsuite.study.server.repository.QuotaConsumptionRepository;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.DirectoryService;
@@ -68,6 +71,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -79,8 +83,14 @@ class StudyTest extends StudyTestBase {
     @Autowired
     StudyService studyService;
 
+    @Autowired
+    QuotaConsumptionRepository quotaConsumptionRepository;
+
     @MockitoSpyBean
     RootNetworkService rootNetworkService;
+
+    @MockitoSpyBean
+    NotificationService notificationService;
 
     @Test
     void test() throws Exception {
@@ -235,19 +245,38 @@ class StudyTest extends StudyTestBase {
 
         UUID studyNameUserIdUuid = studyRepository.findAll().get(0).getId();
 
-        //export a network
-        UUID stubNetworkExportId = wireMockStubs.networkConversionServer.stubNetworkExport(NETWORK_UUID_STRING, "XIIDM", UUID.randomUUID().toString());
+        //export a network to grid explore (quota consumed)
+        UUID directoryUuid = UUID.randomUUID();
+        String fileName = "myFileName";
+        wireMockStubs.directoryServer.stubCheckPermission(List.of(), directoryUuid, userId, PermissionType.WRITE, false, HttpStatus.OK.value());
+        wireMockStubs.directoryServer.stubElementExists(directoryUuid, fileName, DirectoryService.CASE, HttpStatus.NO_CONTENT.value());
+        wireMockStubs.networkConversionServer.stubExportNetwork(NETWORK_UUID, fileName, mapper.writeValueAsString(UUID.randomUUID()), HttpStatus.OK.value());
         UUID rootNodeUuid = getRootNodeUuid(studyNameUserIdUuid);
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
+                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
+                .param("fileName", fileName)
+                .param("exportToGridExplore", Boolean.TRUE.toString())
+                .param("parentDirectoryUuid", directoryUuid.toString()))
+                .andExpect(status().isOk());
+        wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
+        wireMockStubs.directoryServer.verifyElementExists(directoryUuid, fileName, DirectoryService.CASE);
+        wireMockStubs.networkConversionServer.verifyExportNetwork(NETWORK_UUID, fileName);
+
+        //quota exceeded: the export to grid explore must fail
+        wireMockStubs.userAdminServer.stubConsumeQuotaExceeded(userId);
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
+                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
+                .param("fileName", fileName)
+                .param("exportToGridExplore", Boolean.TRUE.toString())
+                .param("parentDirectoryUuid", directoryUuid.toString()))
+                .andExpect(status().isInternalServerError());
+
+        //a computer download doesn't trigger quota
+        UUID stubNetworkExportId = wireMockStubs.networkConversionServer.stubNetworkExport(NETWORK_UUID_STRING, "XIIDM", UUID.randomUUID().toString());
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName",
                 studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")).andExpect(status().isOk());
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
                 Map.of("fileName", WireMock.equalTo("myFileName")));
-
-        //quota exceeded: the export must fail before reaching the network conversion server
-        wireMockStubs.userAdminServer.stubConsumeQuotaExceeded(userId);
-        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName",
-                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM"))
-                .andExpect(status().isInternalServerError());
     }
 
     @Test
@@ -288,6 +317,66 @@ class StudyTest extends StudyTestBase {
         var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
         assertNotNull(mess);
         assertEquals(EXPORT_UUID, mess.getHeaders().get(HEADER_EXPORT_UUID));
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedFailureReleasesQuota() throws Exception {
+        ReflectionTestUtils.setField(consumeService, "shouldCheckOperationQuotas", true);
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID quotaId = UUID.randomUUID();
+        quotaConsumptionRepository.save(new QuotaConsumptionEntity(EXPORT_UUID, quotaId));
+
+        consumeService.consumeNetworkExportFinished(exportFinishedMessage(studyUuid, userId, true, "error"));
+
+        assertNotNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination));
+        wireMockStubs.userAdminServer.verifyReleaseQuota(userId, quotaId, 1);
+        verify(notificationService).emitQuotaChange(userId, QuotaType.CASES);
+        assertTrue(quotaConsumptionRepository.findById(EXPORT_UUID).isEmpty());
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedFailureWithoutGridExploreKeepsQuota() throws Exception {
+        ReflectionTestUtils.setField(consumeService, "shouldCheckOperationQuotas", true);
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID quotaId = UUID.randomUUID();
+        quotaConsumptionRepository.save(new QuotaConsumptionEntity(EXPORT_UUID, quotaId));
+
+        consumeService.consumeNetworkExportFinished(exportFinishedMessage(studyUuid, userId, false, "error"));
+
+        assertNotNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination));
+        wireMockStubs.userAdminServer.verifyReleaseQuota(userId, quotaId, 0);
+        verify(notificationService, never()).emitQuotaChange(any(), any());
+        assertTrue(quotaConsumptionRepository.findById(EXPORT_UUID).isPresent());
+        quotaConsumptionRepository.deleteById(EXPORT_UUID);
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedFailureQuotasDisabledDoesNotRelease() throws Exception {
+        ReflectionTestUtils.setField(consumeService, "shouldCheckOperationQuotas", false);
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID quotaId = UUID.randomUUID();
+        quotaConsumptionRepository.save(new QuotaConsumptionEntity(EXPORT_UUID, quotaId));
+
+        consumeService.consumeNetworkExportFinished(exportFinishedMessage(studyUuid, userId, true, "error"));
+
+        assertNotNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination));
+        wireMockStubs.userAdminServer.verifyReleaseQuota(userId, quotaId, 0);
+        verify(notificationService, never()).emitQuotaChange(any(), any());
+        quotaConsumptionRepository.deleteById(EXPORT_UUID);
+    }
+
+    private Message<String> exportFinishedMessage(UUID studyUuid, String userId, boolean exportToGridExplore, String error) throws Exception {
+        String receiver = URLEncoder.encode(mapper.writeValueAsString(new NetworkExportReceiver(studyUuid, userId)), StandardCharsets.UTF_8);
+        String exportInfos = URLEncoder.encode(mapper.writeValueAsString(new NodeExportInfos(exportToGridExplore, UUID.randomUUID(), "fileName", "description")), StandardCharsets.UTF_8);
+        Map<String, Object> headers = new HashMap<>();
+        headers.put(HEADER_RECEIVER, receiver);
+        headers.put(HEADER_EXPORT_UUID, EXPORT_UUID.toString());
+        headers.put(HEADER_EXPORT_INFOS, exportInfos);
+        headers.put(HEADER_ERROR, error);
+        return new GenericMessage<>("", headers);
     }
 
     @Test

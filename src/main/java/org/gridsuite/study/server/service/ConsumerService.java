@@ -897,9 +897,20 @@ public class ConsumerService {
                 LOGGER.error(e.toString(), e);
             } finally {
                 networkModificationTreeService.updateExportNetworkStatus(exportUuid, errorMessage == null ? ExportNetworkStatus.SUCCESS : ExportNetworkStatus.FAILED);
+                if (exportToGridExplore && errorMessage != null) {
+                    releaseExportQuota(userId, exportUuid);
+                }
                 notificationService.emitNetworkExportFinished(studyUuid, exportUuid, fileName, exportToGridExplore, userId, errorMessage);
             }
         }
+    }
+
+    private void releaseExportQuota(String userId, UUID exportUuid) {
+        if (!shouldCheckOperationQuotas) {
+            return;
+        }
+        userAdminService.releaseQuota(userId, exportUuid);
+        notificationService.emitQuotaChange(userId, QuotaType.CASES);
     }
 
     public void createCase(String s3Key, NodeExportInfos nodeExport, String userId, String exportContentType) {

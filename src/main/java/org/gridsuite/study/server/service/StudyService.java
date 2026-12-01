@@ -2550,7 +2550,11 @@ public class StudyService {
             return null;
         }
         UUID quotaId = userAdminService.consumeQuota(userId, quotaType);
-        notificationService.emitQuotaChange(userId, quotaType);
+        try {
+            notificationService.emitQuotaChange(userId, quotaType);
+        } catch (Exception e) {
+            LOGGER.error("Failed to notify quota change for user {} and quota type {}", userId, quotaType, e);
+        }
         return quotaId;
     }
 
@@ -2559,6 +2563,10 @@ public class StudyService {
             return;
         }
         userAdminService.releaseFailedQuotaId(userId, quotaId);
+    }
+
+    public void registerQuotaConsumption(UUID resultUuid, UUID quotaId) {
+        userAdminService.registerQuotaConsumption(resultUuid, quotaId);
     }
 
     public Boolean getOperationQuotaStatus() {

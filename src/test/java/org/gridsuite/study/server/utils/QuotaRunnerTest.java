@@ -35,6 +35,7 @@ class QuotaRunnerTest {
     private StudyService studyService;
 
     private UUID quotaId;
+    private final UUID resultUuid = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
@@ -93,10 +94,13 @@ class QuotaRunnerTest {
     void testGenericComputationSucceeds() {
         when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(quotaId);
 
-        QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId ->
-                assertThat(receivedQuotaId).isEqualTo(quotaId));
+        QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId -> {
+            assertThat(receivedQuotaId).isEqualTo(quotaId);
+            return resultUuid;
+        });
 
         verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
+        verify(studyService).registerQuotaConsumption(resultUuid, quotaId);
         verify(studyService, never()).releaseQuotaOnFailure(any(), any());
     }
 
@@ -111,6 +115,7 @@ class QuotaRunnerTest {
 
         verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
         verify(studyService).releaseQuotaOnFailure(USER_ID, quotaId);
+        verify(studyService, never()).registerQuotaConsumption(any(), any());
     }
 
     @Test
@@ -130,11 +135,13 @@ class QuotaRunnerTest {
     void testGenericNullQuotaIdWhenQuotaCheckDisabled() {
         when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(null);
 
-        QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId ->
-            assertThat(receivedQuotaId).isEqualTo(null)
-        );
+        QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId -> {
+            assertThat(receivedQuotaId).isNull();
+            return resultUuid;
+        });
 
         verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
+        verify(studyService).registerQuotaConsumption(resultUuid, null);
         verify(studyService, never()).releaseQuotaOnFailure(any(), any());
     }
 

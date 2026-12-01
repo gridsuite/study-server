@@ -887,15 +887,13 @@ public class StudyController {
         studyService.assertRootNodeOrBuiltNode(studyUuid, nodeUuid, rootNetworkUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         UUID parentDirectoryUuid = parentDirectoryUuidStr != null ? UUID.fromString(parentDirectoryUuidStr) : null;
-        UUID exportUuid = QuotaRunner.runWithQuota(studyService, QuotaType.CASES, userId, quotaId ->
-                    studyService.exportNetwork(studyUuid,
-                            nodeUuid,
-                            rootNetworkUuid,
-                            new NodeExportInfos(exportToGridExplore, parentDirectoryUuid, fileName, description),
-                            format,
-                            compression,
-                            userId,
-                            parametersJson));
+        NodeExportInfos exportInfos = new NodeExportInfos(exportToGridExplore, parentDirectoryUuid, fileName, description);
+        UUID exportUuid = exportToGridExplore
+                ? QuotaRunner.runWithQuota(studyService, QuotaType.CASES, userId, quotaId ->
+                    studyService.exportNetwork(studyUuid, nodeUuid, rootNetworkUuid, exportInfos,
+                            format, compression, userId, parametersJson))
+                : studyService.exportNetwork(studyUuid, nodeUuid, rootNetworkUuid, exportInfos,
+                format, compression, userId, parametersJson);
 
         return ResponseEntity.ok().body(exportUuid);
     }

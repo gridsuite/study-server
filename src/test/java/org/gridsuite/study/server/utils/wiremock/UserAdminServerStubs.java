@@ -50,6 +50,10 @@ public class UserAdminServerStubs {
             .willReturn(WireMock.status(HttpStatus.TOO_MANY_REQUESTS.value()))).getId();
     }
 
+    public void verifyReleaseQuota(String userId, UUID quotaId, int count) {
+        wireMock.verify(count, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/users/" + userId + "/quota/" + quotaId + "/release")));
+    }
+
     public UUID stubGetUserProfile(String userId, String profileJson) {
         return wireMock.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/users/" + userId + "/profile"))
             .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody(profileJson))).getId();

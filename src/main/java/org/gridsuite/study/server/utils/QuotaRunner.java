@@ -41,15 +41,16 @@ public final class QuotaRunner {
         }
     }
 
-    public static <T> T runWithQuota(
+    public static UUID runWithQuota(
             StudyService studyService,
             QuotaType quotaType,
             String userId,
-            Function<UUID, T> computation) {
+            Function<UUID, UUID> computation) {
         UUID quotaId = studyService.consumeQuota(quotaType, userId);
         boolean succeeded = false;
         try {
-            T result = computation.apply(quotaId);
+            UUID result = computation.apply(quotaId);
+            studyService.registerQuotaConsumption(result, quotaId);
             succeeded = true;
             return result;
         } finally {
