@@ -1130,6 +1130,24 @@ public class StudyController {
         return ResponseEntity.ok().build();
     }
 
+    @PostMapping(value = "/studies/{studyUuid}/nodes/{nodeUuid}/network-modifications/composite-modification")
+    @Operation(summary = "Create several network modifications and put them into a new composite modification then insert it into a node")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The network modifications were created"), @ApiResponse(responseCode = "404", description = "The study/node is not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
+    public ResponseEntity<Void> createNetworkModificationsIntoComposite(@Parameter(description = "Study UUID") @PathVariable("studyUuid") UUID studyUuid,
+                                                          @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid,
+                                                          @Parameter(description = "name of the new composite") String name,
+                                                          @RequestBody String modificationsAttributes) {
+        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        networkModificationActivityRunnerService.runWith(studyUuid, nodeUuid, userId,
+            () -> {
+                networkModificationTreeService.invalidateNodeTreeWithLF(studyUuid, nodeUuid, InvalidateNodeTreeParameters.ComputationsInvalidationMode.ALL);
+                networkModificationService.createNetworkModificationsIntoComposite(studyUuid, nodeUuid, modificationsAttributes, userId, name);
+            });
+        return ResponseEntity.ok().build();
+    }
+
     @PutMapping(value = "/studies/{studyUuid}/nodes/{nodeUuid}/network-modifications/{uuid}")
     @Operation(summary = "Update a modification in the study network")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The network modification was updated"), @ApiResponse(responseCode = "404", description = "The study/node is not found")})

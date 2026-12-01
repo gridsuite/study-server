@@ -247,6 +247,29 @@ public class NetworkModificationRestService {
             .retrieve().body(NetworkModificationsResult.class);
     }
 
+    public NetworkModificationsResult createModificationsIntoComposite(
+            UUID groupUuid,
+            Pair<String, List<ModificationApplicationContext>> modificationsContextInfos,
+            String newCompositeName,
+            String userId) {
+        Objects.requireNonNull(modificationsContextInfos);
+
+        var uriComponentsBuilder = UriComponentsBuilder
+            .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH + DELIMITER + "composite-modification")
+            .queryParam(GROUP_UUID, groupUuid);
+
+        var path = uriComponentsBuilder
+            .queryParam("name", newCompositeName)
+            .buildAndExpand()
+            .toUriString();
+
+        return restClient.post().uri(path)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(getModificationContextJsonString(objectMapper, modificationsContextInfos))
+            .headers(headers -> headers.set(HEADER_USER_ID, userId))
+            .retrieve().body(NetworkModificationsResult.class);
+    }
+
     public void updateModification(String createEquipmentAttributes, UUID modificationUuid, String userId) {
         Objects.requireNonNull(createEquipmentAttributes);
 

@@ -74,6 +74,11 @@ public class NetworkModificationService {
     }
 
     @Transactional
+    public void createNetworkModificationsIntoComposite(UUID studyUuid, UUID nodeUuid, String modificationsAttributes, String userId, String name) {
+        handleCreateNetworkModificationsIntoComposite(studyUuid, nodeUuid, modificationsAttributes, userId, name);
+    }
+
+    @Transactional
     public void updateNetworkModification(UUID studyUuid, String updateModificationAttributes, UUID nodeUuid, UUID modificationUuid, String userId) {
         handleUpdateNetworkModification(studyUuid, updateModificationAttributes, nodeUuid, modificationUuid, userId);
     }
@@ -101,6 +106,35 @@ public class NetworkModificationService {
 
             NetworkModificationsResult networkModificationResults =
                 networkModificationRestService.createModification(groupUuid, Pair.of(createModificationAttributes, modificationApplicationContexts));
+
+            if (networkModificationResults != null && networkModificationResults.modificationResults() != null) {
+                int index = 0;
+                // for each NetworkModificationResult, send an impact notification - studyRootNetworkEntities are ordered in the same way as networkModificationResults
+                for (Optional<NetworkModificationResult> modificationResultOpt : networkModificationResults.modificationResults()) {
+                    if (modificationResultOpt.isPresent() && studyRootNetworkEntities.get(index) != null) {
+                        networkModificationTreeService.handleNetworkModificationApplyResult(studyUuid, nodeUuid, studyRootNetworkEntities.get(index).getId(), modificationResultOpt.get());
+                    }
+                    index++;
+                }
+            }
+        } finally {
+            notificationService.emitModificationsUpdated(studyUuid, nodeUuid, childrenUuids);
+        }
+        notificationService.emitElementUpdated(studyUuid, userId);
+    }
+
+    private void handleCreateNetworkModificationsIntoComposite(UUID studyUuid, UUID nodeUuid, String createModificationsAttributes, String userId, String newCompositeName) {
+        List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
+        try {
+            UUID groupUuid = networkModificationTreeService.getModificationGroupUuid(nodeUuid);
+            List<RootNetworkEntity> studyRootNetworkEntities = rootNetworkService.getStudyRootNetworks(studyUuid);
+
+            List<ModificationApplicationContext> modificationApplicationContexts = studyRootNetworkEntities.stream()
+                .map(rootNetworkEntity -> rootNetworkNodeInfoService.getNetworkModificationApplicationContext(rootNetworkEntity.getId(), nodeUuid, rootNetworkEntity.getNetworkUuid()))
+                .toList();
+
+            NetworkModificationsResult networkModificationResults =
+                networkModificationRestService.createModificationsIntoComposite(groupUuid, Pair.of(createModificationsAttributes, modificationApplicationContexts), newCompositeName, userId);
 
             if (networkModificationResults != null && networkModificationResults.modificationResults() != null) {
                 int index = 0;
