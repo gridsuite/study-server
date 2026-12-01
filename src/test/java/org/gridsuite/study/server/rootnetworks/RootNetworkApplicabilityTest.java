@@ -130,7 +130,7 @@ class RootNetworkApplicabilityTest {
         UUID invalidModificationUuid = UUID.randomUUID();
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(networkModificationRestService).verifyModifications(firstNode.getModificationGroupUuid(), Set.of(invalidModificationUuid));
         mockMvc.perform(put(APPLICABILITY_URL, studyEntity.getId(), rootNetworkUuid, firstNode.getId())
-                .content("[\"" + invalidModificationUuid + "\"]")
+                .content(objectMapper.writeValueAsString(List.of(invalidModificationUuid)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .param("applicable", Boolean.FALSE.toString()))
             .andExpect(status().isNotFound());
@@ -140,7 +140,7 @@ class RootNetworkApplicabilityTest {
 
         // deactivating the modification on that root network is forwarded with its tag
         mockMvc.perform(put(APPLICABILITY_URL, studyEntity.getId(), rootNetworkUuid, firstNode.getId())
-                .content("[\"" + MODIFICATION_1 + "\"]")
+                .content(objectMapper.writeValueAsString(List.of(MODIFICATION_1)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .param("applicable", Boolean.FALSE.toString()))
             .andExpect(status().isOk());
@@ -149,7 +149,7 @@ class RootNetworkApplicabilityTest {
 
         // and so is activating it back
         mockMvc.perform(put(APPLICABILITY_URL, studyEntity.getId(), rootNetworkUuid, firstNode.getId())
-                .content("[\"" + MODIFICATION_1 + "\"]")
+                .content(objectMapper.writeValueAsString(List.of(MODIFICATION_1)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .param("applicable", Boolean.TRUE.toString()))
             .andExpect(status().isOk());
