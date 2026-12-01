@@ -7,6 +7,7 @@
 package org.gridsuite.study.server.utils;
 
 import org.gridsuite.study.server.dto.ComputationType;
+import org.gridsuite.study.server.dto.QuotaType;
 import org.gridsuite.study.server.service.StudyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ class QuotaRunnerTest {
 
     private static final String USER_ID = "userId";
     private static final ComputationType COMPUTATION_TYPE = ComputationType.LOAD_FLOW;
+    private static final QuotaType QUOTA_TYPE = QuotaType.CASES;
 
     @Mock
     private StudyService studyService;
@@ -84,6 +86,55 @@ class QuotaRunnerTest {
             assertThat(receivedQuotaId).isNull());
 
         verify(studyService).consumeQuota(COMPUTATION_TYPE, USER_ID);
+        verify(studyService, never()).releaseQuotaOnFailure(any(), any());
+    }
+
+    @Test
+    void testGenericComputationSucceeds() {
+        when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(quotaId);
+
+        QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId ->
+                assertThat(receivedQuotaId).isEqualTo(quotaId));
+
+        verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
+        verify(studyService, never()).releaseQuotaOnFailure(any(), any());
+    }
+
+    @Test
+    void testGenericComputationFailsReleasesQuota() {
+        when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(quotaId);
+        RuntimeException expected = new RuntimeException("computation failed");
+
+        assertThatThrownBy(() -> QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId -> {
+            throw expected;
+        })).isSameAs(expected);
+
+        verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
+        verify(studyService).releaseQuotaOnFailure(USER_ID, quotaId);
+    }
+
+    @Test
+    void testGenericQuotaConsumptionFailsPropagatesExceptionWithoutRunningComputation() {
+        RuntimeException expected = new RuntimeException("quota exceeded");
+        when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenThrow(expected);
+
+        assertThatThrownBy(() -> QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId -> {
+            throw new AssertionError("computation should not run when quota consumption fails");
+        })).isSameAs(expected);
+
+        verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
+        verify(studyService, never()).releaseQuotaOnFailure(any(), any());
+    }
+
+    @Test
+    void testGenericNullQuotaIdWhenQuotaCheckDisabled() {
+        when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(null);
+
+        QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, receivedQuotaId ->
+            assertThat(receivedQuotaId).isEqualTo(null)
+        );
+
+        verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
         verify(studyService, never()).releaseQuotaOnFailure(any(), any());
     }
 

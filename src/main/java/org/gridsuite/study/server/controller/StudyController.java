@@ -31,6 +31,7 @@ import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.nodeactivity.*;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationService;
+import org.gridsuite.study.server.utils.QuotaRunner;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -886,14 +887,16 @@ public class StudyController {
         studyService.assertRootNodeOrBuiltNode(studyUuid, nodeUuid, rootNetworkUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         UUID parentDirectoryUuid = parentDirectoryUuidStr != null ? UUID.fromString(parentDirectoryUuidStr) : null;
-        UUID exportUuid = studyService.exportNetwork(studyUuid,
-                                                        nodeUuid,
-                                                        rootNetworkUuid,
-                                                        new NodeExportInfos(exportToGridExplore, parentDirectoryUuid, fileName, description),
-                                                        format,
-                                                        compression,
-                                                        userId,
-                                                        parametersJson);
+        UUID exportUuid = QuotaRunner.runWithQuota(studyService, QuotaType.CASES, userId, quotaId ->
+                    studyService.exportNetwork(studyUuid,
+                            nodeUuid,
+                            rootNetworkUuid,
+                            new NodeExportInfos(exportToGridExplore, parentDirectoryUuid, fileName, description),
+                            format,
+                            compression,
+                            userId,
+                            parametersJson));
+
         return ResponseEntity.ok().body(exportUuid);
     }
 

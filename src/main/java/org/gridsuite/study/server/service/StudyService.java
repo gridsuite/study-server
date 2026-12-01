@@ -2545,6 +2545,15 @@ public class StudyService {
         return quotaId;
     }
 
+    public UUID consumeQuota(QuotaType quotaType, String userId) {
+        if (!shouldCheckOperationQuotas) {
+            return null;
+        }
+        UUID quotaId = userAdminService.consumeQuota(userId, quotaType);
+        notificationService.emitQuotaChange(userId, quotaType);
+        return quotaId;
+    }
+
     public void releaseQuotaOnFailure(String userId, UUID quotaId) {
         if (quotaId == null) {
             return;

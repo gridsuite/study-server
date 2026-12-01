@@ -8,10 +8,12 @@
 package org.gridsuite.study.server.utils;
 
 import org.gridsuite.study.server.dto.ComputationType;
+import org.gridsuite.study.server.dto.QuotaType;
 import org.gridsuite.study.server.service.StudyService;
 
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * @author Ghiles Abdellah {@literal <ghiles.abdellah at rte-france.com>}
@@ -32,6 +34,24 @@ public final class QuotaRunner {
         try {
             computation.accept(quotaId);
             succeeded = true;
+        } finally {
+            if (!succeeded) {
+                studyService.releaseQuotaOnFailure(userId, quotaId);
+            }
+        }
+    }
+
+    public static <T> T runWithQuota(
+            StudyService studyService,
+            QuotaType quotaType,
+            String userId,
+            Function<UUID, T> computation) {
+        UUID quotaId = studyService.consumeQuota(quotaType, userId);
+        boolean succeeded = false;
+        try {
+            T result = computation.apply(quotaId);
+            succeeded = true;
+            return result;
         } finally {
             if (!succeeded) {
                 studyService.releaseQuotaOnFailure(userId, quotaId);

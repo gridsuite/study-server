@@ -43,6 +43,7 @@ import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.support.GenericMessage;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.net.URLEncoder;
@@ -86,6 +87,8 @@ class StudyTest extends StudyTestBase {
         MvcResult result;
         String resultAsString;
         String userId = "userId";
+
+        ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", true);
 
         //empty list
         List<CreatedStudyBasicInfos> createdStudyBasicInfosList = studyService.getStudies();
@@ -201,6 +204,53 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    void testExportNetworkQuotaReachedError() throws Exception {
+        MvcResult result;
+        String resultAsString;
+        String userId = "userId";
+
+        ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", true);
+
+        //empty list
+        List<CreatedStudyBasicInfos> createdStudyBasicInfosList = studyService.getStudies();
+
+        assertTrue(createdStudyBasicInfosList.isEmpty());
+
+        //empty list
+        mockMvc.perform(get("/v1/study_creation_requests")).andExpectAll(status().isOk(),
+                content().contentType(MediaType.APPLICATION_JSON), content().string("[]"));
+
+        //insert a study
+        UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+
+        // check the study
+        result = mockMvc.perform(get("/v1/studies/{studyUuid}", studyUuid))
+                .andExpectAll(status().isOk(), content().contentType(MediaType.APPLICATION_JSON)).andReturn();
+
+        resultAsString = result.getResponse().getContentAsString();
+        StudyInfos infos = mapper.readValue(resultAsString, StudyInfos.class);
+
+        assertThat(infos, createMatcherStudyInfos(studyUuid));
+
+        UUID studyNameUserIdUuid = studyRepository.findAll().get(0).getId();
+
+        //export a network
+        UUID stubNetworkExportId = wireMockStubs.networkConversionServer.stubNetworkExport(NETWORK_UUID_STRING, "XIIDM", UUID.randomUUID().toString());
+        UUID rootNodeUuid = getRootNodeUuid(studyNameUserIdUuid);
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName",
+                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")).andExpect(status().isOk());
+        wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
+                Map.of("fileName", WireMock.equalTo("myFileName")));
+
+        //quota exceeded: the export must fail before reaching the network conversion server
+        wireMockStubs.userAdminServer.stubConsumeQuotaExceeded(userId);
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName",
+                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM"))
+                .andExpect(status().isInternalServerError());
+    }
+
+    @Test
     void testExportNetworkErrors() throws Exception {
         //insert a study
         UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
@@ -208,6 +258,8 @@ class StudyTest extends StudyTestBase {
         UUID rootNodeUuid = getRootNodeUuid(studyUuid);
 
         UUID stubNetworkExportErrorId = wireMockStubs.networkConversionServer.stubNetworkExportError(NETWORK_UUID_STRING, "ERROR");
+
+        ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", true);
 
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
                 studyUuid, firstRootNetworkUuid, rootNodeUuid, "ERROR")
@@ -1438,6 +1490,8 @@ class StudyTest extends StudyTestBase {
         String description = "description";
         String fileName = "myFileName";
 
+        ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", true);
+
         UUID directoryUuid = UUID.randomUUID();
         UUID exportUuid = UUID.randomUUID();
 
@@ -1469,6 +1523,8 @@ class StudyTest extends StudyTestBase {
         String fileName = "myFileName";
         UUID directoryUuid = UUID.randomUUID();
         String userId = "userId";
+
+        ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", true);
 
         UUID studyUuid = createStudyWithStubs(USER_ID_HEADER, CASE_UUID);
         UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
