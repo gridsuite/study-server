@@ -165,6 +165,16 @@ public class StudyController {
         return ResponseEntity.ok().body(createStudy);
     }
 
+    @PostMapping(value = "/studies/{studyUuid}/unload")
+    @Operation(summary = "Invalidate all node tree, clean stashed elements and delete root networks")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "study has been unloaded")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
+    public ResponseEntity<Void> unloadStudy(@PathVariable("studyUuid") UUID studyUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        studyService.unloadStudy(studyUuid, userId);
+        return ResponseEntity.ok().build();
+    }
+
     @PostMapping(value = "/studies/{studyUuid}/duplicate")
     @Operation(summary = "create a study from an existing one")
     @ApiResponses(value = {
@@ -276,7 +286,7 @@ public class StudyController {
         @ApiResponse(responseCode = "200", description = "The node was successfully created"),
         @ApiResponse(responseCode = "403", description = "The node can't be copied above the root node"),
         @ApiResponse(responseCode = "404", description = "The source study or node doesn't exist")})
-    @PreAuthorize("@authorizationService.canWrite(#targetStudyUuid) and @authorizationService.canRead(#sourceStudyUuid)")
+    @PreAuthorize("@authorizationService.canWrite(#targetStudyUuid) and @authorizationService.canRead(#sourceStudyUuid == null ? #targetStudyUuid : #sourceStudyUuid)")
     public ResponseEntity<Void> duplicateNode(@Parameter(description = "The study where we want to copy the node") @PathVariable("targetStudyUuid") UUID targetStudyUuid,
                                               @Parameter(description = "The copied node original study") @RequestParam(value = "sourceStudyUuid", required = false) UUID sourceStudyUuid,
                                               @Parameter(description = "The node we want to copy") @RequestParam("nodeToCopyUuid") UUID nodeToCopyUuid,
@@ -433,11 +443,11 @@ public class StudyController {
         @ApiResponse(responseCode = "200", description = "The subtree was successfully created"),
         @ApiResponse(responseCode = "403", description = "The subtree can't be copied above the root node nor around itself"),
         @ApiResponse(responseCode = "404", description = "The source study or subtree doesn't exist")})
-    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
+    @PreAuthorize("@authorizationService.canWrite(#targetStudyUuid) and @authorizationService.canRead(#sourceStudyUuid)")
     public ResponseEntity<Void> duplicateSubtree(@Parameter(description = "The study where we want to copy the node") @PathVariable("studyUuid") UUID targetStudyUuid,
                                                  @Parameter(description = "The copied node original study") @RequestParam(value = "sourceStudyUuid") UUID sourceStudyUuid,
                                                  @Parameter(description = "The parent node of the subtree we want to cut")
-                                                     @RequestParam("subtreeToCopyParentNodeUuid") UUID subtreeToCopyParentNodeUuid,
+                                                 @RequestParam("subtreeToCopyParentNodeUuid") UUID subtreeToCopyParentNodeUuid,
                                                  @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // added as a child of the reference, and the origin subtree is only read: nothing to hold
