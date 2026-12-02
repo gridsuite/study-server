@@ -85,7 +85,6 @@ public class RootNetworkStudyService {
     private final LoadFlowRestService loadflowRestService;
     private final NetworkMapService networkMapService;
     private final GeoDataService geoDataService;
-    private final LoadFlowService loadFlowService; //TODO : remove from here if possible
     private final FilterService filterService;
     private final ObjectMapper objectMapper;
     private final ActionsService actionsService;
@@ -132,7 +131,6 @@ public class RootNetworkStudyService {
         this.loadflowRestService = loadflowRestService;
         this.networkMapService = networkMapService;
         this.geoDataService = geoDataService;
-        this.loadFlowService = loadFlowService;
         this.filterService = filterService;
         this.objectMapper = objectMapper;
         this.actionsService = actionsService;
@@ -332,7 +330,7 @@ public class RootNetworkStudyService {
         UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
         // Get the list of equipment ids that match the filter
         List<String> equipmentIds = filterService.evaluateFiltersToNetworkElementIds(networkUuid, filterUuids, variantId);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
+        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
 
         return networkMapService.getElementsInfosByIds(
                 networkUuid,
@@ -342,6 +340,11 @@ public class RootNetworkStudyService {
                 getOptionalParameters(String.valueOf(equipmentType), studyEntity, loadFlowParameters),
                 equipmentIds
         );
+    }
+
+    private LoadFlowParameters getCommonParameters(StudyEntity studyEntity) {
+        UUID loadFlowParamsUuid = loadflowRestService.getLoadFlowParametersOrDefaultsUuid(studyEntity);
+        return loadflowRestService.getCommonParameters(loadFlowParamsUuid);
     }
 
     private static Map<String, String> getOptionalParameters(String elementType, StudyEntity studyEntity, LoadFlowParameters loadFlowParameters) {
@@ -390,7 +393,7 @@ public class RootNetworkStudyService {
                                          boolean inUpstreamBuiltParentNode) {
         UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
         StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
+        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
         return networkMapService.getElementInfos(
                 rootNetworkService.getNetworkUuid(rootNetworkUuid),
                 networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
@@ -429,7 +432,7 @@ public class RootNetworkStudyService {
                                           List<Double> nominalVoltages) {
         UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
         StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
+        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
         return networkMapService.getElementsInfos(
                 rootNetworkService.getNetworkUuid(rootNetworkUuid),
                 networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
@@ -596,7 +599,7 @@ public class RootNetworkStudyService {
     @Transactional
     public String getAllMapData(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds) {
         StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
+        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
         Map<String, Map<String, String>> optionalParameters = new HashMap<>();
         Stream.of(
                 String.valueOf(ElementType.BRANCH),

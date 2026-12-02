@@ -130,7 +130,7 @@ public class NetworkModificationTreeService {
     @Transactional(readOnly = true)
     public void assertIsRootNetworkAndNodeInStudy(@NonNull final UUID studyUuid, @NonNull final UUID rootNetworkId, @NonNull final UUID nodeUuid) {
         this.rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkId);
-        if (!studyUuid.equals(getStudyUuidForNodeId(nodeUuid))) {
+        if (!studyUuid.equals(self.getStudyUuidForNodeId(nodeUuid))) {
             throw new StudyException(NOT_FOUND, "Node not found");
         }
     }
@@ -593,7 +593,7 @@ public class NetworkModificationTreeService {
     @Transactional
     public RootNode getStudyTree(UUID studyId, UUID rootNetworkUuid) {
         NodeEntity rootNode = nodesRepository.findByStudyIdAndType(studyId, NodeType.ROOT).orElseThrow(() -> new StudyException(NOT_FOUND, "Node not found"));
-        RootNode studyTree = (RootNode) getStudySubtree(studyId, rootNode.getIdNode(), rootNetworkUuid);
+        RootNode studyTree = (RootNode) self.getStudySubtree(studyId, rootNode.getIdNode(), rootNetworkUuid);
         if (studyTree != null) {
             studyTree.setStudyId(studyId);
         }
@@ -670,8 +670,8 @@ public class NetworkModificationTreeService {
 
     @Transactional
     public void duplicateStudyNodes(StudyEntity newStudyEntity, StudyEntity sourceStudyEntity, String userId) {
-        createRoot(newStudyEntity);
-        AbstractNode rootNode = getStudyTree(sourceStudyEntity.getId(), null);
+        self.createRoot(newStudyEntity);
+        AbstractNode rootNode = self.getStudyTree(sourceStudyEntity.getId(), null);
         self.cloneStudyTree(rootNode, null, newStudyEntity, userId);
     }
 
@@ -717,7 +717,7 @@ public class NetworkModificationTreeService {
             .name("N1")
             .build();
 
-        NetworkModificationNode networkModificationNode = createNode(studyEntity, rootNodeEntity.getIdNode(), modificationNode, InsertMode.AFTER, null);
+        NetworkModificationNode networkModificationNode = self.createNode(studyEntity, rootNodeEntity.getIdNode(), modificationNode, InsertMode.AFTER, null);
         ReportNode reportNode = ReportNode.newRootReportNode()
                     .withAllResourceBundlesFromClasspath()
                     .withMessageTemplate("study.server.modificationNodeId")
