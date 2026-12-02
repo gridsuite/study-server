@@ -61,6 +61,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(AllowAllAuthTestConfiguration.class)
 @WithMockUser(username = "userId")
 class RootNetworkApplicabilityTest {
+    private static final String APPLICABILITY_URL = "/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/root-network-applicability";
+
     private static final String USER_ID = "userId";
 
     private static final UUID NETWORK_UUID = UUID.randomUUID();
@@ -127,8 +129,9 @@ class RootNetworkApplicabilityTest {
         // an unknown modification returns 404 and does not update anything
         UUID invalidModificationUuid = UUID.randomUUID();
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(networkModificationRestService).verifyModifications(firstNode.getModificationGroupUuid(), Set.of(invalidModificationUuid));
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications", studyEntity.getId(), rootNetworkUuid, firstNode.getId())
-                .param("uuids", invalidModificationUuid.toString())
+        mockMvc.perform(put(APPLICABILITY_URL, studyEntity.getId(), rootNetworkUuid, firstNode.getId())
+                .content(objectMapper.writeValueAsString(List.of(invalidModificationUuid)))
+                .contentType(MediaType.APPLICATION_JSON)
                 .param("applicable", Boolean.FALSE.toString()))
             .andExpect(status().isNotFound());
         verify(networkModificationRestService, never()).updateRootNetworkApplicability(anyList(), anyString(), anyBoolean(), eq("userId"));
@@ -136,16 +139,18 @@ class RootNetworkApplicabilityTest {
         doNothing().when(networkModificationRestService).verifyModifications(firstNode.getModificationGroupUuid(), Set.of(MODIFICATION_1));
 
         // deactivating the modification on that root network is forwarded with its tag
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications", studyEntity.getId(), rootNetworkUuid, firstNode.getId())
-                .param("uuids", MODIFICATION_1.toString())
+        mockMvc.perform(put(APPLICABILITY_URL, studyEntity.getId(), rootNetworkUuid, firstNode.getId())
+                .content(objectMapper.writeValueAsString(List.of(MODIFICATION_1)))
+                .contentType(MediaType.APPLICATION_JSON)
                 .param("applicable", Boolean.FALSE.toString()))
             .andExpect(status().isOk());
         verify(networkModificationRestService, times(1))
                 .updateRootNetworkApplicability(List.of(MODIFICATION_1), ROOT_NETWORK_TAG_1, false, "userId");
 
         // and so is activating it back
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications", studyEntity.getId(), rootNetworkUuid, firstNode.getId())
-                .param("uuids", MODIFICATION_1.toString())
+        mockMvc.perform(put(APPLICABILITY_URL, studyEntity.getId(), rootNetworkUuid, firstNode.getId())
+                .content(objectMapper.writeValueAsString(List.of(MODIFICATION_1)))
+                .contentType(MediaType.APPLICATION_JSON)
                 .param("applicable", Boolean.TRUE.toString()))
             .andExpect(status().isOk());
         verify(networkModificationRestService, times(1))
