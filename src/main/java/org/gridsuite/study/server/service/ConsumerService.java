@@ -897,7 +897,7 @@ public class ConsumerService {
                 LOGGER.error(e.toString(), e);
             } finally {
                 networkModificationTreeService.updateExportNetworkStatus(exportUuid, errorMessage == null ? ExportNetworkStatus.SUCCESS : ExportNetworkStatus.FAILED);
-                if (exportToGridExplore && errorMessage != null) {
+                if (exportToGridExplore && !StringUtils.isEmpty(errorMessage)) {
                     releaseExportQuota(userId, exportUuid);
                 }
                 notificationService.emitNetworkExportFinished(studyUuid, exportUuid, fileName, exportToGridExplore, userId, errorMessage);

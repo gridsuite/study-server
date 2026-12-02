@@ -889,9 +889,9 @@ public class StudyController {
         UUID parentDirectoryUuid = parentDirectoryUuidStr != null ? UUID.fromString(parentDirectoryUuidStr) : null;
         NodeExportInfos exportInfos = new NodeExportInfos(exportToGridExplore, parentDirectoryUuid, fileName, description);
         UUID exportUuid = exportToGridExplore
-                ? QuotaRunner.runWithQuota(studyService, QuotaType.CASES, userId, quotaId ->
+                ? QuotaRunner.runWithQuota(studyService, QuotaType.CASES, userId, (quotaId, onExportAccepted) ->
                     studyService.exportNetwork(studyUuid, nodeUuid, rootNetworkUuid, exportInfos,
-                            format, compression, userId, parametersJson))
+                            format, compression, userId, parametersJson, onExportAccepted))
                 : studyService.exportNetwork(studyUuid, nodeUuid, rootNetworkUuid, exportInfos,
                 format, compression, userId, parametersJson);
 

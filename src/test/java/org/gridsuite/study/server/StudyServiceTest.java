@@ -6,10 +6,13 @@
  */
 package org.gridsuite.study.server;
 
+import org.gridsuite.study.server.dto.CompressionType;
 import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.QuotaState;
 import org.gridsuite.study.server.dto.QuotaType;
+import org.gridsuite.study.server.dto.networkexport.ExportNetworkStatus;
+import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.BuildStatus;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
@@ -18,6 +21,7 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
+import org.gridsuite.study.server.service.NetworkConversionService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.StudyService;
@@ -36,6 +40,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.UNSHARE_MODIFICATIONS;
@@ -59,6 +64,8 @@ class StudyServiceTest {
     private NetworkModificationTreeService networkModificationTreeService;
     @MockitoBean
     private NetworkModificationRestService networkModificationRestService;
+    @MockitoBean
+    private NetworkConversionService networkConversionService;
     @MockitoBean
     private NotificationService notificationService;
     @MockitoBean
@@ -114,6 +121,34 @@ class StudyServiceTest {
         // 1 to check how many children will be built, then 1 for each built children
         verify(userAdminService, times(1)).getUserQuotaState(userId);
         verify(networkModificationTreeService, times(1)).countBuiltNodes(studyUuid, rootNetworkUuid);
+    }
+
+    @Test
+    void testExportStatusUpdateFailureReportsAcceptedExportUuid() {
+        UUID studyUuid = UUID.randomUUID();
+        UUID nodeUuid = UUID.randomUUID();
+        UUID rootNetworkUuid = UUID.randomUUID();
+        UUID networkUuid = UUID.randomUUID();
+        UUID exportUuid = UUID.randomUUID();
+        String userId = "userId";
+        RuntimeException statusUpdateFailure = new RuntimeException("status update failed");
+
+        doReturn(networkUuid).when(rootNetworkService).getNetworkUuid(rootNetworkUuid);
+        doReturn("variant").when(networkModificationTreeService).getVariantId(nodeUuid, rootNetworkUuid);
+        doReturn(exportUuid).when(networkConversionService).exportNetwork(any(), any(), any(), any(NodeExportInfos.class),
+                anyString(), any(CompressionType.class), anyString(), any());
+        doThrow(statusUpdateFailure).when(networkModificationTreeService)
+                .updateExportNetworkStatus(nodeUuid, exportUuid, ExportNetworkStatus.RUNNING);
+
+        AtomicReference<UUID> acceptedExportUuid = new AtomicReference<>();
+        RuntimeException actual = assertThrows(RuntimeException.class, () -> studyService.exportNetwork(
+                studyUuid, nodeUuid, rootNetworkUuid, new NodeExportInfos(false, null, "file", null),
+                "format", CompressionType.ZIP, userId, null, acceptedExportUuid::set));
+
+        assertSame(statusUpdateFailure, actual);
+        assertEquals(exportUuid, acceptedExportUuid.get());
+        verify(networkModificationTreeService, never())
+                .updateExportNetworkStatus(nodeUuid, exportUuid, ExportNetworkStatus.FAILED);
     }
 
     @Test

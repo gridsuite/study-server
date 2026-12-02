@@ -20,6 +20,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -116,6 +117,38 @@ class QuotaRunnerTest {
         verify(studyService).consumeQuota(QUOTA_TYPE, USER_ID);
         verify(studyService).releaseQuotaOnFailure(USER_ID, quotaId);
         verify(studyService, never()).registerQuotaConsumption(any(), any());
+    }
+
+    @Test
+    void testAcceptedResultFailureRegistersQuotaWithoutReleasingIt() {
+        when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(quotaId);
+        RuntimeException expected = new RuntimeException("status update failed");
+
+        assertThatThrownBy(() -> QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, (receivedQuotaId, onResultAccepted) -> {
+            assertThat(receivedQuotaId).isEqualTo(quotaId);
+            onResultAccepted.accept(resultUuid);
+            throw expected;
+        })).isSameAs(expected);
+
+        verify(studyService).registerQuotaConsumption(resultUuid, quotaId);
+        verify(studyService, never()).releaseQuotaOnFailure(any(), any());
+    }
+
+    @Test
+    void testAcceptedResultRegistrationFailureDoesNotReleaseQuota() {
+        when(studyService.consumeQuota(QUOTA_TYPE, USER_ID)).thenReturn(quotaId);
+        RuntimeException registrationFailure = new RuntimeException("quota registration failed");
+        RuntimeException retryFailure = new RuntimeException("quota registration retry failed");
+        doThrow(registrationFailure, retryFailure)
+                .when(studyService).registerQuotaConsumption(resultUuid, quotaId);
+
+        assertThatThrownBy(() -> QuotaRunner.runWithQuota(studyService, QUOTA_TYPE, USER_ID, (receivedQuotaId, onResultAccepted) -> {
+            onResultAccepted.accept(resultUuid);
+            return resultUuid;
+        })).isSameAs(registrationFailure)
+                .satisfies(exception -> assertThat(exception.getSuppressed()).containsExactly(retryFailure));
+
+        verify(studyService, never()).releaseQuotaOnFailure(any(), any());
     }
 
     @Test
