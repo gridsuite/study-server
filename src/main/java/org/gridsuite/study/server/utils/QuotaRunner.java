@@ -13,7 +13,7 @@ import org.gridsuite.study.server.service.StudyService;
 
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * @author Ghiles Abdellah {@literal <ghiles.abdellah at rte-france.com>}
@@ -45,7 +45,7 @@ public final class QuotaRunner {
             StudyService studyService,
             QuotaType quotaType,
             String userId,
-            Function<UUID, UUID> computation) {
+            UnaryOperator<UUID> computation) {
         UUID quotaId = studyService.consumeQuota(quotaType, userId);
         boolean succeeded = false;
         try {
