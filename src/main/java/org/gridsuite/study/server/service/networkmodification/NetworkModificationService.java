@@ -74,8 +74,8 @@ public class NetworkModificationService {
     }
 
     @Transactional
-    public void createNetworkModificationsIntoComposite(UUID studyUuid, UUID nodeUuid, String modificationsAttributes, String userId, String name) {
-        handleCreateNetworkModificationsIntoComposite(studyUuid, nodeUuid, modificationsAttributes, userId, name);
+    public void createNetworkModifications(UUID studyUuid, UUID nodeUuid, String modificationsAttributes, String userId, String name, boolean asComposite) {
+        handleCreateNetworkModifications(studyUuid, nodeUuid, modificationsAttributes, userId, name, asComposite);
     }
 
     @Transactional
@@ -123,7 +123,7 @@ public class NetworkModificationService {
         notificationService.emitElementUpdated(studyUuid, userId);
     }
 
-    private void handleCreateNetworkModificationsIntoComposite(UUID studyUuid, UUID nodeUuid, String createModificationsAttributes, String userId, String newCompositeName) {
+    private void handleCreateNetworkModifications(UUID studyUuid, UUID nodeUuid, String createModificationsAttributes, String userId, String newCompositeName, boolean asComposite) {
         List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
         try {
             UUID groupUuid = networkModificationTreeService.getModificationGroupUuid(nodeUuid);
@@ -134,7 +134,7 @@ public class NetworkModificationService {
                 .toList();
 
             NetworkModificationsResult networkModificationResults =
-                networkModificationRestService.createModificationsIntoComposite(groupUuid, Pair.of(createModificationsAttributes, modificationApplicationContexts), newCompositeName, userId);
+                networkModificationRestService.createModifications(groupUuid, Pair.of(createModificationsAttributes, modificationApplicationContexts), newCompositeName, asComposite, userId);
 
             if (networkModificationResults != null && networkModificationResults.modificationResults() != null) {
                 int index = 0;

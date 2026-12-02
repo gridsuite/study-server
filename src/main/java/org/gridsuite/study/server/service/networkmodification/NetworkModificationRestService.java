@@ -247,19 +247,21 @@ public class NetworkModificationRestService {
             .retrieve().body(NetworkModificationsResult.class);
     }
 
-    public NetworkModificationsResult createModificationsIntoComposite(
+    public NetworkModificationsResult createModifications(
             UUID groupUuid,
             Pair<String, List<ModificationApplicationContext>> modificationsContextInfos,
             String newCompositeName,
+            boolean asComposite,
             String userId) {
         Objects.requireNonNull(modificationsContextInfos);
 
         var uriComponentsBuilder = UriComponentsBuilder
-            .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH + DELIMITER + "composite-modification")
+            .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH + DELIMITER + "multiple")
             .queryParam(GROUP_UUID, groupUuid);
 
         var path = uriComponentsBuilder
             .queryParam("name", newCompositeName)
+            .queryParam("asComposite", asComposite)
             .buildAndExpand()
             .toUriString();
 
