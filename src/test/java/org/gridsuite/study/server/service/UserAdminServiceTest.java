@@ -26,6 +26,7 @@ import org.springframework.web.client.RestClient;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -104,6 +105,17 @@ class UserAdminServiceTest {
         UUID quotaId = UUID.randomUUID();
 
         userAdminService.releaseQuotaId(USER_ID, quotaId);
+
+        verify(restClient.post(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/" + quotaId + "/release$"));
+    }
+
+    @Test
+    void testReleaseQuotaIdDoesNotThrowWhenReleaseFails() {
+        UUID quotaId = UUID.randomUUID();
+        when(restClient.post().uri(anyString()).retrieve().toBodilessEntity())
+                .thenThrow(new IllegalStateException("User-admin unavailable"));
+
+        assertDoesNotThrow(() -> userAdminService.releaseQuotaId(USER_ID, quotaId));
 
         verify(restClient.post(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/" + quotaId + "/release$"));
     }
