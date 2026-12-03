@@ -67,6 +67,8 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -88,6 +90,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.client.HttpServerErrorException;
 
 import java.util.*;
 import java.util.stream.IntStream;
@@ -104,6 +107,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -587,6 +591,75 @@ class VoltageInitTest {
         IntStream.range(0, 22).forEach(i -> TestUtils.receiveStudyUpdate(output, studyUpdateDestination, 1000));
         // It deletes the voltage-init modification and creates a new one on the node
         IntStream.range(0, 2).forEach(i -> output.receive(1000, elementUpdateDestination));
+    }
+
+    @Test
+    void testSkipAutomaticModificationsWhenGroupIsMissing() throws Exception {
+        StudyEntity study = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, true);
+        UUID studyUuid = study.getId();
+        UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = createNetworkModificationNode(studyUuid, getRootNode(studyUuid).getId(),
+            UUID.randomUUID(), VARIANT_ID_2, "node 1", NetworkModificationNodeType.CONSTRUCTION, BuildStatus.BUILT).getId();
+
+        runVoltageInit(studyUuid, rootNetworkUuid, nodeUuid).andExpect(status().isOk());
+        assertRunAndSaveRequestDone(server, VARIANT_ID_2);
+        server.setDispatcher(new Dispatcher() {
+            @Override
+            @NotNull
+            public MockResponse dispatch(RecordedRequest request) {
+                return new MockResponse.Builder().code(404).build();
+            }
+        });
+
+        consumeVoltageInitResult(studyUuid, rootNetworkUuid, nodeUuid, VOLTAGE_INIT_RESULT_UUID, false);
+
+        assertEquals(Set.of("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid"),
+            TestUtils.getRequestsDone(1, server));
+        assertEquals(UUID.fromString(VOLTAGE_INIT_RESULT_UUID),
+            rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, VOLTAGE_INITIALIZATION));
+        assertTrue(networkModificationTreeService.getNodeBuildStatus(nodeUuid, rootNetworkUuid).isBuilt());
+        verify(networkModificationTreeService, never()).invalidateNodeTreeWithLF(any(), any(), any(), any());
+        verify(networkModificationService, never()).duplicateModificationsFromGroup(any(), any(), any(), any());
+        assertNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination, 100));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {404, 500})
+    void testInsertVoltageInitModificationsWithUnavailableGroup(int statusCode) throws Exception {
+        StudyEntity study = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, false);
+        UUID studyUuid = study.getId();
+        UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = createNetworkModificationNode(studyUuid, getRootNode(studyUuid).getId(),
+            UUID.randomUUID(), VARIANT_ID_2, "node 1", NetworkModificationNodeType.CONSTRUCTION, BuildStatus.BUILT).getId();
+
+        runVoltageInit(studyUuid, rootNetworkUuid, nodeUuid).andExpect(status().isOk());
+        consumeVoltageInitResult(studyUuid, rootNetworkUuid, nodeUuid, VOLTAGE_INIT_RESULT_UUID, false);
+        assertRunAndSaveRequestDone(server, VARIANT_ID_2);
+        server.setDispatcher(new Dispatcher() {
+            @Override
+            @NotNull
+            public MockResponse dispatch(RecordedRequest request) {
+                return new MockResponse.Builder().code(statusCode).build();
+            }
+        });
+
+        if (statusCode == 404) {
+            mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init",
+                studyUuid, rootNetworkUuid, nodeUuid)).andExpect(status().isOk());
+        } else {
+            HttpServerErrorException exception = assertThrows(HttpServerErrorException.class,
+                () -> studyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, "userId"));
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
+        }
+
+        assertEquals(Set.of("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid"),
+            TestUtils.getRequestsDone(1, server));
+        assertEquals(UUID.fromString(VOLTAGE_INIT_RESULT_UUID),
+            rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, VOLTAGE_INITIALIZATION));
+        assertTrue(networkModificationTreeService.getNodeBuildStatus(nodeUuid, rootNetworkUuid).isBuilt());
+        verify(networkModificationTreeService, never()).invalidateNodeTreeWithLF(any(), any(), any(), any());
+        verify(networkModificationService, never()).duplicateModificationsFromGroup(any(), any(), any(), any());
+        assertNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination, 100));
     }
 
     @Test
