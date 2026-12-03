@@ -63,7 +63,7 @@ public final class JsonUtils {
 
     public static String getModificationContextJsonString(ObjectMapper objectMapper, Pair<String, List<ModificationApplicationContext>> modificationContextInfos) {
         try {
-            ObjectNode modificationJson = (ObjectNode) objectMapper.readTree(modificationContextInfos.getFirst());
+            JsonNode modificationJson = objectMapper.readTree(modificationContextInfos.getFirst());
             ObjectNode modificationContextJson = objectMapper.valueToTree(modificationContextInfos);
             modificationContextJson.set(Pair.class.getDeclaredField("first").getName(), modificationJson);
             return modificationContextJson.toString();
