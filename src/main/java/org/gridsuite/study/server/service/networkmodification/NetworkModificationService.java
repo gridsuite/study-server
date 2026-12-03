@@ -77,10 +77,10 @@ public class NetworkModificationService {
     }
 
     @Transactional
-    public void createNetworkModifications(UUID studyUuid, UUID nodeUuid, String modificationsAttributes, String userId, String name, boolean asComposite) {
+    public void createNetworkModifications(UUID studyUuid, UUID nodeUuid, String modificationsAttributes, String userId, boolean composite) {
         handleCreateNetworkModifications(studyUuid, nodeUuid, userId,
             (groupUuid, modificationApplicationContexts) -> networkModificationRestService.createModifications(groupUuid,
-                Pair.of(modificationsAttributes, modificationApplicationContexts), name, asComposite, userId));
+                Pair.of(modificationsAttributes, modificationApplicationContexts), composite, userId));
     }
 
     @Transactional

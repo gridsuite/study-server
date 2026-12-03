@@ -240,8 +240,7 @@ public class NetworkModificationRestService {
     public NetworkModificationsResult createModifications(
             UUID groupUuid,
             Pair<String, List<ModificationApplicationContext>> modificationsContextInfos,
-            String newCompositeName,
-            boolean asComposite,
+            boolean composite,
             String userId) {
         Objects.requireNonNull(modificationsContextInfos);
 
@@ -250,8 +249,7 @@ public class NetworkModificationRestService {
             .queryParam(GROUP_UUID, groupUuid);
 
         var path = uriComponentsBuilder
-            .queryParam("name", newCompositeName)
-            .queryParam("asComposite", asComposite)
+            .queryParam("composite", composite)
             .buildAndExpand()
             .toUriString();
 
