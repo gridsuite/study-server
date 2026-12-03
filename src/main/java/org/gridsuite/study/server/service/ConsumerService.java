@@ -893,7 +893,7 @@ public class ConsumerService {
                     }
                 }
             } catch (Exception e) {
-                errorMessage = e.getMessage();
+                errorMessage = StringUtils.defaultIfEmpty(e.getMessage(), "Unknown error");
                 LOGGER.error(e.toString(), e);
             } finally {
                 networkModificationTreeService.updateExportNetworkStatus(exportUuid, errorMessage == null ? ExportNetworkStatus.SUCCESS : ExportNetworkStatus.FAILED);

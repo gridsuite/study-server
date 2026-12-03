@@ -57,6 +57,7 @@ public final class QuotaRunner {
      * its UUID. From that point the work cannot be cancelled, so the quota stays bound to that UUID
      * (it is released later when the work finishes on failure) instead of being released here.
      */
+    @SuppressWarnings("checkstyle:IllegalCatch") // must also intercept Error to keep quota bound to accepted work, then rethrow
     public static UUID runWithQuota(
             StudyService studyService,
             QuotaType quotaType,
