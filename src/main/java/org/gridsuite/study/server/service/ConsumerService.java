@@ -418,8 +418,9 @@ public class ConsumerService {
             notificationService.emitQuotaChange(userId, quotaType);
         } else {
             CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
-                userAdminService.releaseQuota(userId, resultUuid);
-                notificationService.emitQuotaChange(userId, quotaType);
+                if (userAdminService.releaseQuota(userId, resultUuid)) {
+                    notificationService.emitQuotaChange(userId, quotaType);
+                }
             });
         }
     }
