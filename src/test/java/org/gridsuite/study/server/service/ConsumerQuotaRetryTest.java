@@ -24,6 +24,9 @@ import static org.gridsuite.study.server.StudyConstants.HEADER_RECEIVER;
 import static org.gridsuite.study.server.StudyConstants.HEADER_USER_ID;
 import static org.mockito.Mockito.*;
 
+/**
+ * @author Abdelsalem Hedhili <abdelsalem.hedhili at rte-france.com>
+ */
 //Todo delete this tests when we don't need to retry consumer quota release
 class ConsumerQuotaRetryTest {
     private static final String USER_ID = "userId";
