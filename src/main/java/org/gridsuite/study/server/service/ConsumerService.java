@@ -42,6 +42,7 @@ import org.springframework.stereotype.Service;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -410,8 +411,18 @@ public class ConsumerService {
         if (!shouldCheckOperationQuotas || quotaType == null) {
             return;
         }
-        userAdminService.releaseQuota(userId, resultUuid);
-        notificationService.emitQuotaChange(userId, quotaType);
+        /* Todo: it's a temporary workaround to make sure we release the quota even if we get here before the quota
+            is not registered yet. It can sometime happen with a fast computation (race condition).
+            delete this retry when we can make sure that the quota is available at this point */
+        if (userAdminService.releaseQuota(userId, resultUuid)) {
+            notificationService.emitQuotaChange(userId, quotaType);
+        } else {
+            CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
+                if (userAdminService.releaseQuota(userId, resultUuid)) {
+                    notificationService.emitQuotaChange(userId, quotaType);
+                }
+            });
+        }
     }
 
     public void consumeCalculationStopped(Message<String> msg, ComputationType computationType) {
