@@ -6,6 +6,7 @@
  */
 package org.gridsuite.study.server.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,8 @@ class NetworkModificationControllerTest {
 
     @Mock
     private NetworkModificationRestService networkModificationService;
+
+    private final ObjectMapper mapper = new ObjectMapper();
 
     private MockMvc mockMvc;
 
@@ -136,12 +139,13 @@ class NetworkModificationControllerTest {
         UUID firstUuid = UUID.randomUUID();
         UUID secondUuid = UUID.randomUUID();
 
-        mockMvc.perform(put(BASE_URL + "/network-modifications")
-                .param("uuids", firstUuid.toString(), secondUuid.toString())
+        mockMvc.perform(put(BASE_URL + "/network-modifications/activation")
+                .content(mapper.writeValueAsString(List.of(firstUuid, secondUuid)))
+                .contentType(MediaType.APPLICATION_JSON)
                 .param("active", "true"))
             .andExpect(status().isOk())
             .andExpect(content().string(""));
 
-        verify(networkModificationService).updateNetworkModificationsActivation(List.of(firstUuid, secondUuid), true, "userId");
+        verify(networkModificationService).updateModificationsActivation(List.of(firstUuid, secondUuid), true, "userId");
     }
 }
