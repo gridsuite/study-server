@@ -121,6 +121,20 @@ class ConsumerCompositeReferenceChangesTest {
 
         verify(directoryService).removeSharingLinks(references, USER_ID);
         verifyNoMoreInteractions(directoryService);
+        verifyNoInteractions(networkModificationTreeService);
+    }
+
+    @Test
+    void testDeleteReferencesWhenNodeAlreadyDeleted() {
+        // the node (and its study) may already be gone when this event is processed, typically right after
+        // a study or node deletion: the group lookup must not be needed to clean up the references
+        when(networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid))
+                .thenThrow(new StudyException(NOT_FOUND, "Node infos not found"));
+
+        consumeCompositeLinksChanges.accept(compositeReferenceMessage(SharingLinkAction.DELETE));
+
+        verify(directoryService).removeSharingLinks(references, USER_ID);
+        verifyNoMoreInteractions(directoryService);
     }
 
     @Test
