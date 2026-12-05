@@ -31,9 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.gridsuite.study.server.dto.ReferenceAttributes.ReferenceType.STUDY_NODE;
-import static org.gridsuite.study.server.dto.ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.EDIT_MODIFICATIONS;
 import static org.mockito.Mockito.*;
 
@@ -87,7 +87,6 @@ class ConsumerServiceSharedElementUpdateTest {
     @BeforeEach
     void setup() {
         consumeSharedElementUpdate = consumerService.consumeSharedElementUpdate();
-        when(networkModificationTreeService.getStudyUuidForNodeId(any(UUID.class))).thenReturn(studyUuid);
     }
 
     @Test
@@ -183,15 +182,28 @@ class ConsumerServiceSharedElementUpdateTest {
         UUID modificationUuid = UUID.randomUUID();
 
         doThrow(new RuntimeException("Node not found"))
-            .when(networkModificationTreeService).getStudyUuidForNodeId(staleNodeUuid);
+            .when(nodeActivityRunnerService).runBatchAction(any(), eq(studyUuid), eq(staleNodeUuid));
 
         consumeSharedElementUpdate.accept(sharedElementUpdateMessage(
             List.of(createStudyNodeReference(staleModificationUuid, staleNodeUuid), createStudyNodeReference(modificationUuid, nodeUuid)),
             List.of()));
 
-        verify(nodeActivityRunnerService, times(1)).runBatchAction(any(), any(), any());
+        verify(nodeActivityRunnerService, times(2)).runBatchAction(any(), any(), any());
         verify(notificationService, times(1)).emitSharedModificationsUpdated(any(), any(), anyList());
         verify(notificationService).emitSharedModificationsUpdated(studyUuid, nodeUuid, List.of(modificationUuid));
+    }
+
+    @Test
+    void testDirectoryCompositeReferenceIgnored() {
+        // a reference made in a composite of a directory: rootContainerId = directoryId, containerId = parentCompositeId, not a study node
+        Map<ReferenceAttributes.ReferenceType, List<ReferenceAttributes>> referencesByType = new EnumMap<>(ReferenceAttributes.ReferenceType.class);
+        referencesByType.put(ReferenceAttributes.ReferenceType.DIRECTORY_NETWORK_MODIFICATION, List.of(ReferenceAttributes.createReferenceAttributes(
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), ReferenceAttributes.ReferenceType.DIRECTORY_NETWORK_MODIFICATION)));
+
+        consumeSharedElementUpdate.accept(MessageBuilder.withPayload(referencesByType).build());
+
+        verify(networkModificationTreeService, never()).invalidateNodeTree(any(), any());
+        verify(notificationService, never()).emitSharedModificationsUpdated(any(), any(), anyList());
     }
 
     @Test
@@ -200,26 +212,25 @@ class ConsumerServiceSharedElementUpdateTest {
 
         verify(networkModificationTreeService, never()).invalidateNodeTree(any(), any());
         verifyNoMoreInteractions(networkModificationRestService, networkModificationTreeService);
+        verify(notificationService, never()).emitSharedModificationsUpdated(any(), any(), anyList());
     }
 
-    private static ReferenceAttributes createStudyNodeReference(UUID modificationUuid, UUID nodeUuid) {
-        // STUDY_NODE: rootContainerId = studyId, containerId = nodeId
-        return ReferenceAttributes.createReferenceAttributes(modificationUuid, UUID.randomUUID(), nodeUuid, STUDY_NODE);
+    private ReferenceAttributes createStudyNodeReference(UUID modificationUuid, UUID nodeUuid) {
+        // reference at the root of the node -> STUDY_NODE: rootContainerId = studyId, containerId = nodeId
+        return ReferenceAttributes.createReferenceAttributes(modificationUuid, studyUuid, nodeUuid, STUDY_NODE);
     }
 
-    private static ReferenceAttributes createCompositeReference(UUID modificationUuid, UUID nodeUuid) {
-        // STUDY_NODE_NETWORK_MODIFICATION: rootContainerId = nodeId, containerId = parentCompositeId
-        return ReferenceAttributes.createReferenceAttributes(modificationUuid, nodeUuid, UUID.randomUUID(), STUDY_NODE_NETWORK_MODIFICATION);
+    private ReferenceAttributes createCompositeReference(UUID modificationUuid, UUID nodeUuid) {
+        // reference nested in a composite of the node -> also STUDY_NODE: rootContainerId = studyId, containerId = nodeId
+        return ReferenceAttributes.createReferenceAttributes(modificationUuid, studyUuid, nodeUuid, STUDY_NODE);
     }
 
     private static Message<Map<ReferenceAttributes.ReferenceType, List<ReferenceAttributes>>> sharedElementUpdateMessage(
-            List<ReferenceAttributes> studyNodeReferences, List<ReferenceAttributes> networkModificationReferences) {
+            List<ReferenceAttributes> studyNodeReferences, List<ReferenceAttributes> compositeReferences) {
         Map<ReferenceAttributes.ReferenceType, List<ReferenceAttributes>> referencesByType = new EnumMap<>(ReferenceAttributes.ReferenceType.class);
-        if (!studyNodeReferences.isEmpty()) {
-            referencesByType.put(STUDY_NODE, studyNodeReferences);
-        }
-        if (!networkModificationReferences.isEmpty()) {
-            referencesByType.put(STUDY_NODE_NETWORK_MODIFICATION, networkModificationReferences);
+        List<ReferenceAttributes> references = Stream.concat(studyNodeReferences.stream(), compositeReferences.stream()).toList();
+        if (!references.isEmpty()) {
+            referencesByType.put(STUDY_NODE, references);
         }
         return MessageBuilder.withPayload(referencesByType).build();
     }
