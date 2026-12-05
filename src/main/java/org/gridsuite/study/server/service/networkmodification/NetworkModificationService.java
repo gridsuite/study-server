@@ -227,16 +227,11 @@ public class NetworkModificationService {
                 handleNetworkModificationApplyResult(studyUuid, result.modificationResults(), rootNetworkEntities, targetNodeUuid);
             }
 
-            // Update ModificationReference data
+            // Update ModificationReference data: a sharing link only depends on the node, nothing to do inside the same node
             // TODO this logic ought to be moved in network modification server
-            List<UUID> allModificationUuids = modificationInfos.stream().map(ModificationMoveInfos::modificationUuid).toList();
-            List<ModificationReference> allReferencesToMove = networkModificationRestService.getModificationReferences(allModificationUuids);
-            Map<UUID, List<ModificationReference>> referencesByModification = allReferencesToMove.stream()
-                .collect(Collectors.groupingBy(ModificationReference::modificationUuid));
-            for (ModificationMoveInfos move : modificationInfos) {
-                moveElementReferences(move.sourceCompositeUuid(), move.targetCompositeUuid(),
-                    referencesByModification.getOrDefault(move.modificationUuid(), List.of()),
-                    userId, studyUuid, targetNodeUuid, isSameNode);
+            if (!isSameNode) {
+                List<UUID> allModificationUuids = modificationInfos.stream().map(ModificationMoveInfos::modificationUuid).toList();
+                moveElementReferences(networkModificationRestService.getModificationReferences(allModificationUuids), userId, studyUuid, targetNodeUuid);
             }
         } finally {
             notificationService.emitModificationsUpdated(studyUuid, targetNodeUuid, targetChildrenUuids);
@@ -248,32 +243,15 @@ public class NetworkModificationService {
     }
 
     /**
-     * Repoints (never duplicates) node-references to shared composites when a move changes the modification's container:
-     * - landing in a composite: the reference now targets that composite
-     * - landing in a node's group: the reference now targets that node
-     * Nothing to do when the modification stays in the same container (reorder).
+     * Repoints (never duplicates) node-references to shared composites when a move changes the modification's node:
+     * the reference now targets the target node, whether it lands at the root of its group or in one of its composites.
+     * Nothing to do when the modification stays in the same node (reorder or move between composites of the node).
      */
-    private void moveElementReferences(UUID sourceCompositeUuid, UUID targetCompositeUuid,
-                                       List<ModificationReference> modificationReferences,
-                                       String userId, UUID studyUuid,
-                                       UUID targetNodeUuid, boolean isSameNode) {
-        if (modificationReferences.isEmpty() || isSameNode && Objects.equals(sourceCompositeUuid, targetCompositeUuid)) {
-            return;
-        }
-
-        if (targetCompositeUuid != null) {
-            updateElementsSharingLinks(modificationReferences, targetNodeUuid, targetCompositeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION, userId);
-        } else {
-            updateElementsSharingLinks(modificationReferences, studyUuid, targetNodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE, userId);
-        }
-    }
-
-    private void updateElementsSharingLinks(List<ModificationReference> modificationReferences, UUID rootContainerId, UUID containerId,
-                                           ReferenceAttributes.ReferenceType targetReferenceType, String userId) {
+    private void moveElementReferences(List<ModificationReference> modificationReferences, String userId, UUID studyUuid, UUID targetNodeUuid) {
         Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId = new LinkedHashMap<>();
         for (ModificationReference ref : modificationReferences) {
             referencesAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>())
-                .add(ReferenceAttributes.createReferenceAttributes(ref.modificationUuid(), rootContainerId, containerId, targetReferenceType));
+                .add(ReferenceAttributes.createReferenceAttributes(ref.modificationUuid(), studyUuid, targetNodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE));
         }
         directoryService.updateSharingLinks(referencesAttributesByReferencedId, userId);
     }

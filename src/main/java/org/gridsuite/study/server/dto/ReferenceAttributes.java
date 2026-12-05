@@ -20,7 +20,6 @@ import java.util.UUID;
 public class ReferenceAttributes {
     public enum ReferenceType {
         STUDY_NODE,
-        STUDY_NODE_NETWORK_MODIFICATION,
         DIRECTORY_NETWORK_MODIFICATION,
     }
 
@@ -33,20 +32,12 @@ public class ReferenceAttributes {
     @NonNull
     private ReferenceType referenceType;
 
-    public UUID getReferenceNodeId() {
-        switch (referenceType) {
-            case STUDY_NODE:
-                return getReferenceContainer().getContainerId();
-            case STUDY_NODE_NETWORK_MODIFICATION:
-                return getReferenceContainer().getRootContainerId();
-            default:
-                return null;
-        }
-
+    public UUID getReferenceStudyId() {
+        return referenceContainer.getRootContainerId();
     }
 
-    public UUID getRootContainerId() {
-        return referenceContainer.getRootContainerId();
+    public UUID getReferenceNodeId() {
+        return referenceContainer.getContainerId();
     }
 
     public static ReferenceAttributes createReferenceAttributes(UUID referenceId, UUID rootContainerId, UUID containerId, ReferenceType referenceType) {
