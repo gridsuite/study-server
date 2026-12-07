@@ -34,6 +34,7 @@ import static org.gridsuite.study.server.StudyConstants.HEADER_ACTION;
 import static org.gridsuite.study.server.StudyConstants.HEADER_GROUP_UUID;
 import static org.gridsuite.study.server.StudyConstants.HEADER_USER_ID;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -130,6 +131,27 @@ class ConsumerCompositeReferenceChangesTest {
 
         Message<List<ModificationReference>> message = compositeReferenceMessage(SharingLinkAction.CREATE);
         assertThrows(StudyException.class, () -> consumeCompositeLinksChanges.accept(message));
+        verifyNoInteractions(directoryService);
+    }
+
+    @Test
+    void testRecreateReferences() {
+        when(networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid))
+                .thenReturn(new NodeInfos(nodeUuid, "node", studyUuid));
+
+        consumeCompositeLinksChanges.accept(compositeReferenceMessage(SharingLinkAction.RECREATE));
+
+        verify(directoryService).createSharingLinks(references, studyUuid, nodeUuid, true, USER_ID);
+        verifyNoMoreInteractions(directoryService);
+    }
+
+    @Test
+    void testRecreateReferencesWithUnknownGroup() {
+        when(networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid))
+                .thenThrow(new StudyException(NOT_FOUND, "Node infos not found"));
+
+        // a recreation for a group which is not the group of a node anymore is ignored, not retried
+        assertDoesNotThrow(() -> consumeCompositeLinksChanges.accept(compositeReferenceMessage(SharingLinkAction.RECREATE)));
         verifyNoInteractions(directoryService);
     }
 

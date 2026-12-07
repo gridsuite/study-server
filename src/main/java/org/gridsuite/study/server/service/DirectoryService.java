@@ -145,17 +145,11 @@ public class DirectoryService {
     }
 
     /**
-     * a modification-reference at the root of the node group is registered as used by the node of the study,
-     * one nested in a composite as used by this composite of the node
+     * a modification-reference, at the root of the node group or nested in a composite of the node,
+     * is registered as used by the node of the study
      */
     private static ReferenceAttributes toReferenceAttributes(ModificationReference ref, UUID studyUuid, UUID nodeUuid) {
-        boolean insideComposite = ref.containerId() != null;
-        return ReferenceAttributes.createReferenceAttributes(
-                ref.modificationUuid(),
-                insideComposite ? nodeUuid : studyUuid,
-                insideComposite ? ref.containerId() : nodeUuid,
-                insideComposite ? ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION
-                        : ReferenceAttributes.ReferenceType.STUDY_NODE);
+        return ReferenceAttributes.createReferenceAttributes(ref.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE);
     }
 
     public void createSharingLinks(@NonNull UUID elementUuid, @NonNull List<ReferenceAttributes> referencesAttributes, boolean recreate, String userId) {

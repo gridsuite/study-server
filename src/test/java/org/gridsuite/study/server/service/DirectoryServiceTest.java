@@ -115,8 +115,7 @@ class DirectoryServiceTest {
         verify(sharedElementRequest, times(1)).body(sharedElementBodyCaptor.capture());
         assertThat(sharedElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
             ReferenceAttributes.createReferenceAttributes(rootReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE),
-            ReferenceAttributes.createReferenceAttributes(compositeReference.modificationUuid(), nodeUuid, compositeReference.containerId(),
-                ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
+            ReferenceAttributes.createReferenceAttributes(compositeReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE)));
         ArgumentCaptor<Consumer<HttpHeaders>> headersCaptor = ArgumentCaptor.forClass(Consumer.class);
         verify(sharedElementRequest).headers(headersCaptor.capture());
         HttpHeaders headers = new HttpHeaders();
@@ -147,8 +146,7 @@ class DirectoryServiceTest {
         verify(sharedElementRequest, times(1)).body(sharedElementBodyCaptor.capture());
         assertThat(sharedElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
             ReferenceAttributes.createReferenceAttributes(rootReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE),
-            ReferenceAttributes.createReferenceAttributes(compositeReference.modificationUuid(), nodeUuid, compositeReference.containerId(),
-                ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
+            ReferenceAttributes.createReferenceAttributes(compositeReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE)));
         ArgumentCaptor<Consumer<HttpHeaders>> headersCaptor = ArgumentCaptor.forClass(Consumer.class);
         verify(sharedElementRequest).headers(headersCaptor.capture());
         HttpHeaders headers = new HttpHeaders();
@@ -158,8 +156,7 @@ class DirectoryServiceTest {
         ArgumentCaptor<List<ReferenceAttributes>> otherElementBodyCaptor = ArgumentCaptor.forClass(List.class);
         verify(restClient.put().uri(referencesUrl(otherReference.referencedId())), times(1)).body(otherElementBodyCaptor.capture());
         assertThat(otherElementBodyCaptor.getValue()).usingRecursiveComparison().isEqualTo(List.of(
-            ReferenceAttributes.createReferenceAttributes(otherReference.modificationUuid(), nodeUuid, otherReference.containerId(),
-                ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)));
+            ReferenceAttributes.createReferenceAttributes(otherReference.modificationUuid(), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE)));
     }
 
     @Test
