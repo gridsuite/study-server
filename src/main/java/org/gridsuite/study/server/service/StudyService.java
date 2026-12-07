@@ -2161,7 +2161,7 @@ public class StudyService {
         UUID voltageInitModificationsGroupUuid;
         try {
             voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
-        } catch (HttpClientErrorException.NotFound e) {
+        } catch (HttpClientErrorException.NotFound _) {
             LOGGER.info("No voltage-init modifications group for result {} on node {}, skipping insertion", resultUuid, nodeUuid);
             return;
         }
