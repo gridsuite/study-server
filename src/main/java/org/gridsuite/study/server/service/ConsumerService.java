@@ -418,8 +418,12 @@ public class ConsumerService {
             notificationService.emitQuotaChange(userId, quotaType);
         } else {
             CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
+                LOGGER.warn("Retrying to release quota for user {} and result {}, first attempted failed", userId, resultUuid);
                 if (userAdminService.releaseQuota(userId, resultUuid)) {
                     notificationService.emitQuotaChange(userId, quotaType);
+                    LOGGER.info("Release of quota for user {} and result {} succeeded after one retry", userId, resultUuid);
+                } else {
+                    LOGGER.warn("Release of quota for user {} and result {} failed even after one delayed retry", userId, resultUuid);
                 }
             });
         }
