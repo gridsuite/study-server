@@ -418,12 +418,11 @@ public class StudyService {
 
     /**
      * A root network tag of a study must be associated with all its shared modifications: the ones the user cannot
-     * write on, which they cannot associate with a new tag, must already be. On refusal, the allowed tags reported leave
-     * out the ones the study already uses, as {@link #getRootNetworkTagsNamingRestrictions} does.
+     * write on, which they cannot associate with a new tag, must already be.
      */
     private void assertCanAddRootNetworkTag(UUID studyUuid, String newTag, String userId) {
         networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(),
-                List.of(newTag), rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
+                List.of(newTag), userId);
     }
 
     /**
