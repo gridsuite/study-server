@@ -16,7 +16,6 @@ import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
-import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.logicalcontrols.LogicalControlsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -40,15 +39,13 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.COMPUTE;
 @Tag(name = "Study server - Logical controls")
 public class LogicalControlsController {
     private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
-    private final StudyService studyService;
     private final LogicalControlsService logicalControlsService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
     private final NetworkModificationTreeService networkModificationTreeService;
 
-    public LogicalControlsController(RootNetworkNodeInfoService rootNetworkNodeInfoService, StudyService studyService, LogicalControlsService logicalControlsService,
+    public LogicalControlsController(RootNetworkNodeInfoService rootNetworkNodeInfoService, LogicalControlsService logicalControlsService,
                                      NodeActivityRunnerService nodeActivityRunnerService, NetworkModificationTreeService networkModificationTreeService) {
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
-        this.studyService = studyService;
         this.logicalControlsService = logicalControlsService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
         this.networkModificationTreeService = networkModificationTreeService;

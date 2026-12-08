@@ -83,13 +83,11 @@ public class StudyService {
     private final FilterService filterService;
     private final CaseService caseService;
     private final RootNetworkService rootNetworkService;
-    private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
     private final RootNetworkStudyService rootNetworkStudyService;
     private final TreeService treeService;
 
     private final ComputationParametersService computationParametersService;
     private final DynamicMappingService dynamicMappingService;
-    private final VoltageInitRestService voltageInitRestService;
     private final WorkspaceService workspaceService;
 
     private final ObjectMapper objectMapper;
@@ -164,13 +162,11 @@ public class StudyService {
         this.networkConversionService = networkConversionService;
         this.caseService = caseService;
         this.dynamicMappingService = dynamicMappingService;
-        this.voltageInitRestService = voltageInitService;
         this.studyConfigService = studyConfigService;
         this.nadConfigService = nadConfigService;
         this.filterService = filterService;
         this.self = studyService;
         this.rootNetworkService = rootNetworkService;
-        this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
         this.nodeRepository = nodeRepository;
         this.rootNetworkStudyService = rootNetworkStudyService;
         this.treeService = treeService;
