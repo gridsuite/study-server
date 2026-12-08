@@ -23,6 +23,7 @@ import org.gridsuite.study.server.networkmodificationtree.entities.*;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.notification.dto.NetworkImpactsInfos;
 import org.gridsuite.study.server.repository.StudyEntity;
+import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.RootNodeInfoRepository;
@@ -75,6 +76,9 @@ public class NetworkModificationTreeService {
     private final UserAdminService userAdminService;
 
     private final StudyServerExecutionService studyServerExecutionService;
+    private final StudyRepository studyRepository;
+
+    private static final String NODE_NOT_FOUND_ERR = "Node not found";
 
     public NetworkModificationTreeService(NodeRepository nodesRepository,
                                           RootNodeInfoRepository rootNodeInfoRepository,
@@ -87,7 +91,8 @@ public class NetworkModificationTreeService {
                                           NetworkService networkStoreService,
                                           ReportService reportService,
                                           UserAdminService userAdminService,
-                                          StudyServerExecutionService studyServerExecutionService) {
+                                          StudyServerExecutionService studyServerExecutionService,
+                                          StudyRepository studyRepository) {
         this.nodesRepository = nodesRepository;
         this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.networkModificationService = networkModificationService;
@@ -100,6 +105,7 @@ public class NetworkModificationTreeService {
         this.reportService = reportService;
         this.userAdminService = userAdminService;
         this.studyServerExecutionService = studyServerExecutionService;
+        this.studyRepository = studyRepository;
     }
 
     private NetworkModificationNodeInfoEntity createNetworkModificationNode(StudyEntity study, NodeEntity parentNode, NetworkModificationNode networkModificationNode) {
@@ -121,6 +127,73 @@ public class NetworkModificationTreeService {
         );
         newNodeInfo.setNode(newNode);
         return newNodeInfo;
+    }
+
+    @Transactional(readOnly = true)
+    public void assertIsRootNetworkAndNodeInStudy(@NonNull final UUID studyUuid, @NonNull final UUID rootNetworkId, @NonNull final UUID nodeUuid) {
+        this.rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkId);
+        if (!studyUuid.equals(self.getStudyUuidForNodeId(nodeUuid))) {
+            throw new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR);
+        }
+    }
+
+    public void assertIsStudyExist(UUID studyUuid) {
+        if (!studyRepository.existsById(studyUuid)) {
+            throw new StudyException(NOT_FOUND, "Study not found");
+        }
+    }
+
+    public void assertIsStudyAndNodeExist(UUID studyUuid, UUID nodeUuid) {
+        assertIsStudyExist(studyUuid);
+        assertIsNodeExist(studyUuid, nodeUuid);
+    }
+
+    public void assertIsNodeExist(UUID studyUuid, UUID nodeUuid) {
+        assertIsNodeExist(studyUuid, nodeUuid, new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR));
+    }
+
+    public void assertIsNodeExist(UUID studyUuid, UUID nodeUuid, StudyException exception) {
+        if (!nodesRepository.existsByStudyIdAndNodeId(studyUuid, nodeUuid)) {
+            throw exception;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void assertIsNodeNotReadOnly(UUID nodeUuid) {
+        Boolean isReadOnly = isReadOnly(nodeUuid);
+        if (Boolean.TRUE.equals(isReadOnly)) {
+            throw new StudyException(NOT_ALLOWED);
+        }
+    }
+
+    public Boolean isReadOnly(UUID nodeUuid) {
+        return getNodeInfoEntity(nodeUuid).getReadOnly();
+    }
+
+    @Transactional(readOnly = true)
+    public void assertCanRunOnConstructionNode(UUID studyUuid, UUID nodeUuid, List<String> forbiddenProvidersOnConstructionNode, Function<UUID, String> providerGetter) {
+        if (isConstructionNode(nodeUuid)) {
+            String provider = providerGetter.apply(studyUuid);
+            if (forbiddenProvidersOnConstructionNode.contains(provider)) {
+                throw new StudyException(NOT_ALLOWED, provider + " must run only from a security type node !");
+            }
+        }
+    }
+
+    public void doUnbuildNodeTree(UUID studyUuid, UUID rootNodeUuid, boolean skipDeleteVariants, @NonNull String userId) {
+        InvalidateNodeTreeParameters invalidateNodeTreeParameters = InvalidateNodeTreeParameters.ALL;
+        List<UUID> rootNetworkIds = rootNetworkService.getStudyRootNetworkIds(studyUuid);
+        List<CompletableFuture<Void>> futures = rootNetworkIds.stream()
+                .map(rnId -> studyServerExecutionService.runAsync(() ->
+                        handleInvalidateNodeTree(studyUuid, rootNodeUuid, rnId, invalidateNodeTreeParameters, skipDeleteVariants)))
+                .toList();
+        CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+        boolean noneMatchUnloading = rootNetworkIds.stream()
+                .map(rnId -> rootNetworkService.getRootNetwork(rnId).orElseThrow(() -> new StudyException(NOT_FOUND, "Root network not found")))
+                .noneMatch(rootNetwork -> rootNetwork.getLoadStatus() == RootNetworkLoadStatus.UNLOADING);
+        if (noneMatchUnloading) {
+            notificationService.emitElementUpdated(studyUuid, userId);
+        }
     }
 
     @Transactional
@@ -520,8 +593,8 @@ public class NetworkModificationTreeService {
 
     @Transactional
     public RootNode getStudyTree(UUID studyId, UUID rootNetworkUuid) {
-        NodeEntity rootNode = nodesRepository.findByStudyIdAndType(studyId, NodeType.ROOT).orElseThrow(() -> new StudyException(NOT_FOUND, "Node not found"));
-        RootNode studyTree = (RootNode) getStudySubtree(studyId, rootNode.getIdNode(), rootNetworkUuid);
+        NodeEntity rootNode = nodesRepository.findByStudyIdAndType(studyId, NodeType.ROOT).orElseThrow(() -> new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR));
+        RootNode studyTree = (RootNode) self.getStudySubtree(studyId, rootNode.getIdNode(), rootNetworkUuid);
         if (studyTree != null) {
             studyTree.setStudyId(studyId);
         }
@@ -598,8 +671,8 @@ public class NetworkModificationTreeService {
 
     @Transactional
     public void duplicateStudyNodes(StudyEntity newStudyEntity, StudyEntity sourceStudyEntity, String userId) {
-        createRoot(newStudyEntity);
-        AbstractNode rootNode = getStudyTree(sourceStudyEntity.getId(), null);
+        self.createRoot(newStudyEntity);
+        AbstractNode rootNode = self.getStudyTree(sourceStudyEntity.getId(), null);
         self.cloneStudyTree(rootNode, null, newStudyEntity, userId);
     }
 
@@ -645,7 +718,7 @@ public class NetworkModificationTreeService {
             .name("N1")
             .build();
 
-        NetworkModificationNode networkModificationNode = createNode(studyEntity, rootNodeEntity.getIdNode(), modificationNode, InsertMode.AFTER, null);
+        NetworkModificationNode networkModificationNode = self.createNode(studyEntity, rootNodeEntity.getIdNode(), modificationNode, InsertMode.AFTER, null);
         ReportNode reportNode = ReportNode.newRootReportNode()
                     .withAllResourceBundlesFromClasspath()
                     .withMessageTemplate("study.server.modificationNodeId")
@@ -711,15 +784,15 @@ public class NetworkModificationTreeService {
     }
 
     private NodeEntity getNodeEntity(UUID nodeId) {
-        return nodesRepository.findById(nodeId).orElseThrow(() -> new StudyException(NOT_FOUND, "Node not found"));
+        return nodesRepository.findById(nodeId).orElseThrow(() -> new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR));
     }
 
     public RootNodeInfoEntity getRootNodeInfoEntity(UUID nodeId) {
-        return rootNodeInfoRepository.findById(nodeId).orElseThrow(() -> new StudyException(NOT_FOUND, "Node not found"));
+        return rootNodeInfoRepository.findById(nodeId).orElseThrow(() -> new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR));
     }
 
     public NetworkModificationNodeInfoEntity getNetworkModificationNodeInfoEntity(UUID nodeId) {
-        return networkModificationNodeInfoRepository.findById(nodeId).orElseThrow(() -> new StudyException(NODE_NOT_FOUND, "Node not found"));
+        return networkModificationNodeInfoRepository.findById(nodeId).orElseThrow(() -> new StudyException(NODE_NOT_FOUND, NODE_NOT_FOUND_ERR));
     }
 
     private AbstractNodeInfoEntity getNodeInfoEntity(UUID nodeUuid) {
@@ -950,7 +1023,7 @@ public class NetworkModificationTreeService {
             NodeEntity nodeToRestore = getNodeEntity(nodeId);
             NodeEntity anchorNode = getNodeEntity(anchorNodeId);
             NetworkModificationNodeInfoEntity modificationNodeToRestore = networkModificationNodeInfoRepository.findById(nodeToRestore.getIdNode()).orElseThrow(() -> new StudyException(NOT_FOUND,
-                    "Node not found"));
+                    NODE_NOT_FOUND_ERR));
             if (self.isNodeNameExists(studyId, modificationNodeToRestore.getName())) {
                 String newName = getSuffixedNodeName(studyId, modificationNodeToRestore.getName());
                 modificationNodeToRestore.setName(newName);
@@ -981,7 +1054,7 @@ public class NetworkModificationTreeService {
 
     @Transactional
     public Map<String, UUID> getComputationReports(UUID nodeUuid, UUID rootNetworkUuid) {
-        return rootNetworkNodeInfoService.getRootNetworkNodeInfo(nodeUuid, rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, "Node not found")).getComputationReports();
+        return rootNetworkNodeInfoService.getRootNetworkNodeInfo(nodeUuid, rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR)).getComputationReports();
     }
 
     private void setModificationReports(UUID nodeUuid, UUID rootNetworkUuid, Map<UUID, UUID> modificationReports) {
@@ -994,13 +1067,13 @@ public class NetworkModificationTreeService {
     }
 
     private Map<UUID, UUID> doGetModificationReports(UUID nodeUuid, UUID rootNetworkUuid) {
-        return rootNetworkNodeInfoService.getRootNetworkNodeInfo(nodeUuid, rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, "Node not found")).getModificationReports();
+        return rootNetworkNodeInfoService.getRootNetworkNodeInfo(nodeUuid, rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR)).getModificationReports();
     }
 
     private void restoreNodeChildren(UUID studyId, UUID parentNodeId) {
         getChildren(parentNodeId).forEach(nodeEntity -> {
             NetworkModificationNodeInfoEntity modificationNodeToRestore = networkModificationNodeInfoRepository.findById(nodeEntity.getIdNode()).orElseThrow(() -> new StudyException(NOT_FOUND,
-                    "Node not found"));
+                    NODE_NOT_FOUND_ERR));
             if (self.isNodeNameExists(studyId, modificationNodeToRestore.getName())) {
                 String newName = getSuffixedNodeName(studyId, modificationNodeToRestore.getName());
                 modificationNodeToRestore.setName(newName);
@@ -1139,7 +1212,7 @@ public class NetworkModificationTreeService {
                 getBuildInfos(entity, rootNetworkUuid, buildInfos, nodeUuid);
             }
         }, () -> {
-            throw new StudyException(NOT_FOUND, "Node not found");
+            throw new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR);
         });
 
         return buildInfos;
@@ -1310,10 +1383,6 @@ public class NetworkModificationTreeService {
         return parentUuid != nodeUuid && new HashSet<>(getAllChildrenUuids(parentUuid)).contains(nodeUuid);
     }
 
-    public Boolean isReadOnly(UUID nodeUuid) {
-        return getNodeInfoEntity(nodeUuid).getReadOnly();
-    }
-
     public boolean isRootNode(UUID nodeUuid) {
         return rootNodeInfoRepository.findById(nodeUuid).isPresent();
     }
@@ -1323,7 +1392,7 @@ public class NetworkModificationTreeService {
     public UUID getParentNode(UUID nodeUuid, NodeType nodeType) {
         Optional<UUID> parentNodeUuidOpt = doGetParentNode(nodeUuid, nodeType);
         if (parentNodeUuidOpt.isEmpty()) {
-            throw new StudyException(NOT_FOUND, "Node not found");
+            throw new StudyException(NOT_FOUND, NODE_NOT_FOUND_ERR);
         }
 
         return parentNodeUuidOpt.get();

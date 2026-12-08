@@ -6,26 +6,14 @@
  */
 package org.gridsuite.study.server.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.powsybl.iidm.network.ThreeSides;
-import com.powsybl.loadflow.LoadFlowParameters;
 import io.micrometer.common.util.StringUtils;
 import lombok.NonNull;
 import org.apache.commons.collections4.CollectionUtils;
-import org.gridsuite.filter.globalfilter.GlobalFilter;
-import org.gridsuite.filter.utils.EquipmentType;
-import org.gridsuite.study.server.StudyConstants;
 import org.gridsuite.study.server.dto.*;
-import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters.ComputationsInvalidationMode;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.computation.ComputationParameterUUIDs;
-import org.gridsuite.study.server.dto.elasticsearch.EquipmentInfos;
 import org.gridsuite.study.server.dto.modification.*;
-import org.gridsuite.study.server.dto.networkexport.ExportNetworkStatus;
-import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
-import org.gridsuite.study.server.dto.networkexport.PermissionType;
-import org.gridsuite.study.server.dto.sequence.NodeSequenceType;
 import org.gridsuite.study.server.dto.studyexport.NodeTreeExportInfos;
 import org.gridsuite.study.server.dto.studyexport.RootNetworkExportInfos;
 import org.gridsuite.study.server.dto.studyexport.TreeExportInfos;
@@ -36,7 +24,6 @@ import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeInfoEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeType;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
-import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.*;
 import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
@@ -45,43 +32,23 @@ import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkRequestEntity;
 import org.gridsuite.study.server.repository.voltageinit.StudyVoltageInitParametersEntity;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
-import org.gridsuite.study.server.service.dynamicsimulation.DynamicSimulationEventService;
-import org.gridsuite.study.server.service.loadflow.LoadFlowRestService;
-import org.gridsuite.study.server.service.loadflow.LoadFlowService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
-import org.gridsuite.study.server.service.securityanalysis.SecurityAnalysisRestService;
-import org.gridsuite.study.server.service.shortcircuit.ShortCircuitRestService;
-import org.gridsuite.study.server.service.shortcircuit.ShortcircuitAnalysisType;
 import org.gridsuite.study.server.service.voltageinit.VoltageInitRestService;
-import org.gridsuite.study.server.utils.ElementType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.util.Pair;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.util.UriUtils;
 
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
-import static org.gridsuite.study.server.StudyConstants.BUS_ID_TO_ICC_VALUES;
-import static org.gridsuite.study.server.StudyConstants.CURRENT_LIMIT_VIOLATIONS_INFOS;
-import static org.gridsuite.study.server.dto.ComputationType.*;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.*;
 
 /**
@@ -106,33 +73,21 @@ public class StudyService {
 
     private final StudyRepository studyRepository;
     private final StudyCreationRequestRepository studyCreationRequestRepository;
-    private final NetworkService networkStoreService;
     private final NetworkModificationRestService networkModificationRestService;
-    private final ReportService reportService;
     private final UserAdminService userAdminService;
     private final StudyInfosService studyInfosService;
     private final EquipmentInfosService equipmentInfosService;
-    private final SingleLineDiagramService singleLineDiagramService;
     private final NetworkConversionService networkConversionService;
-    private final GeoDataService geoDataService;
-    private final NetworkMapService networkMapService;
     private final StudyConfigService studyConfigService;
     private final NadConfigService nadConfigService;
     private final FilterService filterService;
-    private final ActionsService actionsService;
     private final CaseService caseService;
     private final RootNetworkService rootNetworkService;
-    private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
-    private final DirectoryService directoryService;
+    private final RootNetworkStudyService rootNetworkStudyService;
+    private final TreeService treeService;
 
     private final ComputationParametersService computationParametersService;
-    private final LoadFlowRestService loadflowRestService;
-    private final LoadFlowService loadFlowService;
-    private final SecurityAnalysisRestService securityAnalysisRestService;
     private final DynamicMappingService dynamicMappingService;
-    private final DynamicSimulationEventService dynamicSimulationEventService;
-    private final ShortCircuitRestService shortCircuitRestService;
-    private final VoltageInitRestService voltageInitRestService;
     private final WorkspaceService workspaceService;
 
     private final ObjectMapper objectMapper;
@@ -167,47 +122,36 @@ public class StudyService {
 
     @Autowired
     public StudyService(
-        StudyRepository studyRepository,
-        StudyCreationRequestRepository studyCreationRequestRepository,
-        NetworkService networkStoreService,
-        NetworkModificationRestService networkModificationRestService,
-        ReportService reportService,
-        UserAdminService userAdminService,
-        StudyInfosService studyInfosService,
-        EquipmentInfosService equipmentInfosService,
-        NetworkModificationTreeService networkModificationTreeService,
-        ObjectMapper objectMapper,
-        StudyServerExecutionService studyServerExecutionService,
-        NotificationService notificationService,
-        LoadFlowRestService loadflowRestService,
-        LoadFlowService loadFlowService,
-        ShortCircuitRestService shortCircuitService,
-        SingleLineDiagramService singleLineDiagramService,
-        NetworkConversionService networkConversionService,
-        GeoDataService geoDataService,
-        NetworkMapService networkMapService,
-        SecurityAnalysisRestService securityAnalysisRestService,
-        ActionsService actionsService,
-        CaseService caseService,
-        DynamicMappingService dynamicMappingService,
-        VoltageInitRestService voltageInitService,
-        DynamicSimulationEventService dynamicSimulationEventService,
-        StudyConfigService studyConfigService,
-        NadConfigService nadConfigService,
-        FilterService filterService,
-        @Lazy StudyService studyService,
-        RootNetworkService rootNetworkService,
-        RootNetworkNodeInfoService rootNetworkNodeInfoService,
-        DirectoryService directoryService,
-        ComputationParametersService computationParametersService,
-        WorkspaceService workspaceService, NodeRepository nodeRepository,
-        NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository) {
+            StudyRepository studyRepository,
+            StudyCreationRequestRepository studyCreationRequestRepository,
+            NetworkModificationRestService networkModificationRestService,
+            UserAdminService userAdminService,
+            StudyInfosService studyInfosService,
+            EquipmentInfosService equipmentInfosService,
+            NetworkModificationTreeService networkModificationTreeService,
+            ObjectMapper objectMapper,
+            StudyServerExecutionService studyServerExecutionService,
+            NotificationService notificationService,
+            NetworkConversionService networkConversionService,
+            CaseService caseService,
+            DynamicMappingService dynamicMappingService,
+            VoltageInitRestService voltageInitService,
+            StudyConfigService studyConfigService,
+            NadConfigService nadConfigService,
+            FilterService filterService,
+            @Lazy StudyService studyService,
+            RootNetworkService rootNetworkService,
+            RootNetworkNodeInfoService rootNetworkNodeInfoService,
+            ComputationParametersService computationParametersService,
+            WorkspaceService workspaceService,
+            NodeRepository nodeRepository,
+            NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository,
+            RootNetworkStudyService rootNetworkStudyService,
+            TreeService treeService) {
         this.studyRepository = studyRepository;
         this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.studyCreationRequestRepository = studyCreationRequestRepository;
-        this.networkStoreService = networkStoreService;
         this.networkModificationRestService = networkModificationRestService;
-        this.reportService = reportService;
         this.userAdminService = userAdminService;
         this.studyInfosService = studyInfosService;
         this.equipmentInfosService = equipmentInfosService;
@@ -215,29 +159,19 @@ public class StudyService {
         this.objectMapper = objectMapper;
         this.studyServerExecutionService = studyServerExecutionService;
         this.notificationService = notificationService;
-        this.loadFlowService = loadFlowService;
-        this.loadflowRestService = loadflowRestService;
-        this.shortCircuitRestService = shortCircuitService;
-        this.singleLineDiagramService = singleLineDiagramService;
         this.networkConversionService = networkConversionService;
-        this.geoDataService = geoDataService;
-        this.networkMapService = networkMapService;
-        this.securityAnalysisRestService = securityAnalysisRestService;
-        this.actionsService = actionsService;
         this.caseService = caseService;
         this.dynamicMappingService = dynamicMappingService;
-        this.voltageInitRestService = voltageInitService;
-        this.dynamicSimulationEventService = dynamicSimulationEventService;
         this.studyConfigService = studyConfigService;
         this.nadConfigService = nadConfigService;
         this.filterService = filterService;
         this.self = studyService;
         this.rootNetworkService = rootNetworkService;
-        this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
-        this.directoryService = directoryService;
+        this.nodeRepository = nodeRepository;
+        this.rootNetworkStudyService = rootNetworkStudyService;
+        this.treeService = treeService;
         this.computationParametersService = computationParametersService;
         this.workspaceService = workspaceService;
-        this.nodeRepository = nodeRepository;
     }
 
     private CreatedStudyBasicInfos toStudyInfos(UUID studyUuid) {
@@ -302,65 +236,6 @@ public class StudyService {
         return basicStudyInfos;
     }
 
-    @Transactional(readOnly = true)
-    public void assertIsRootNetworkAndNodeInStudy(@NonNull final UUID studyUuid, @NonNull final UUID rootNetworkId, @NonNull final UUID nodeUuid) {
-        this.rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkId);
-        if (!studyUuid.equals(this.networkModificationTreeService.getStudyUuidForNodeId(nodeUuid))) {
-            throw new StudyException(NOT_FOUND, "Node not found");
-        }
-    }
-
-    @Transactional
-    public void deleteRootNetworks(UUID studyUuid, List<UUID> rootNetworksUuids, String userId) {
-        assertIsStudyExist(studyUuid);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        List<RootNetworkEntity> allRootNetworkEntities = rootNetworkService.getStudyRootNetworks(studyUuid);
-        if (rootNetworksUuids.size() >= allRootNetworkEntities.size()) {
-            throw new StudyException(ROOT_NETWORK_DELETE_FORBIDDEN);
-        }
-        if (!allRootNetworkEntities.stream().map(RootNetworkEntity::getId).collect(Collectors.toSet()).containsAll(rootNetworksUuids)) {
-            throw new StudyException(NOT_FOUND, "Root network not found");
-        }
-        notificationService.emitRootNetworksDeletionStarted(studyUuid, rootNetworksUuids);
-
-        List<String> deletedTags = allRootNetworkEntities.stream()
-                .filter(rootNetworkEntity -> rootNetworksUuids.contains(rootNetworkEntity.getId()))
-                .map(RootNetworkEntity::getTag)
-                .filter(Objects::nonNull)
-                .toList();
-
-        rootNetworkService.deleteRootNetworks(studyEntity, rootNetworksUuids.stream());
-
-        networkModificationRestService.deleteRootNetworkTags(getStudyModificationGroupUuids(studyUuid), deletedTags);
-
-        notificationService.emitRootNetworksUpdated(studyUuid);
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    @Transactional
-    public RootNetworkRequestInfos createRootNetworkRequest(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId) {
-        rootNetworkService.assertCanCreateRootNetwork(studyUuid, rootNetworkInfos.getName(), rootNetworkInfos.getTag());
-        if (rootNetworkInfos.getTag() != null) {
-            assertCanAddRootNetworkTag(studyUuid, rootNetworkInfos.getTag(), userId);
-        }
-        StudyEntity studyEntity = getStudy(studyUuid);
-
-        rootNetworkInfos.setId(UUID.randomUUID());
-        RootNetworkRequestEntity rootNetworkCreationRequestEntity = rootNetworkService.insertCreationRequest(studyEntity.getId(), rootNetworkInfos, userId);
-        try {
-            UUID clonedCaseUuid = caseService.duplicateCase(rootNetworkInfos.getCaseInfos().getOriginalCaseUuid(), true);
-            rootNetworkInfos.getCaseInfos().setCaseUuid(clonedCaseUuid);
-            persistNetwork(rootNetworkInfos, studyUuid, null, userId, rootNetworkInfos.getImportParameters(), CaseImportAction.ROOT_NETWORK_CREATION, UUID.randomUUID());
-        } catch (Exception e) {
-            rootNetworkService.deleteRootNetworkRequest(rootNetworkCreationRequestEntity);
-            throw e;
-        }
-
-        notificationService.emitRootNetworksUpdated(studyUuid);
-        notificationService.emitElementUpdated(studyUuid, userId);
-        return rootNetworkCreationRequestEntity.toDto();
-    }
-
     @Transactional
     public void deleteRootNetworkRequest(UUID rootNetworkInCreationUuid) {
         Optional<RootNetworkRequestEntity> rootNetworkCreationRequestEntityOpt = rootNetworkService.getRootNetworkRequest(rootNetworkInCreationUuid);
@@ -400,48 +275,46 @@ public class StudyService {
         networkModificationTreeService.invalidateNodeTree(studyEntity.getId(), rootNodeUuid, studyEntity.getFirstRootNetwork().getId());
     }
 
-    private void updateRootNetworkBasicInfos(UUID studyUuid, RootNetworkInfos rootNetworkInfos, boolean updateCase, String userId) {
-        String previousTag = rootNetworkService.getRootNetworkTag(rootNetworkInfos.getId());
-        rootNetworkService.updateRootNetwork(rootNetworkInfos, updateCase);
-        // the entity says what the tag really became, unlike the DTO
-        String newTag = rootNetworkService.getRootNetworkTag(rootNetworkInfos.getId());
-        renameRootNetworkTagInApplicabilities(studyUuid, previousTag, newTag, userId);
-        postRootNetworkUpdate(studyUuid, rootNetworkInfos.getId(), updateCase);
-    }
-
-    private void renameRootNetworkTagInApplicabilities(UUID studyUuid, String previousTag, String newTag, String userId) {
-        if (previousTag == null || previousTag.equals(newTag)) {
-            return;
+    public void unloadStudy(UUID studyUuid, String userId) {
+        AtomicReference<Long> startTime = new AtomicReference<>();
+        startTime.set(System.nanoTime());
+        try {
+            deleteAllStashedElements(studyUuid, userId);
+        } catch (Exception e) {
+            LOGGER.error("Error while deleting stashed elements", e);
         }
-        networkModificationRestService.renameRootNetworkTag(getStudyModificationGroupUuids(studyUuid), previousTag, newTag, userId);
+        rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
+            try {
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
+                rootNetworkStudyService.invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
+            } catch (Exception e) {
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
+                LOGGER.error("Error while invalidating study root network", e);
+            }
+        });
+        LOGGER.trace("Study {} nodes builds deleted and root node invalidated in : {} milliseconds", studyUuid, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime.get()));
     }
 
-    /**
-     * A root network tag of a study must be associated with all its shared modifications: the ones the user cannot
-     * write on, which they cannot associate with a new tag, must already be. On refusal, the allowed tags reported leave
-     * out the ones the study already uses, as {@link #getRootNetworkTagsNamingRestrictions} does.
-     */
-    private void assertCanAddRootNetworkTag(UUID studyUuid, String newTag, String userId) {
-        networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(),
-                List.of(newTag), rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
-    }
+    public void deleteAllStashedElements(UUID studyId, String userId) {
+        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
+        List<NodeEntity> stashedNodes = new ArrayList<>();
+        List<NodeEntity> notStashedNodes = new ArrayList<>();
+        for (NodeEntity nodeEntity : nodes) {
+            if (nodeEntity.isStashed()) {
+                stashedNodes.add(nodeEntity);
+            } else {
+                notStashedNodes.add(nodeEntity);
+            }
+        }
 
-    /**
-     * Modifications written into a study must be associated with all its root network tags, including the shared
-     * modifications they point to: the ones the user cannot write on, which they cannot associate with a new tag, must
-     * already be.
-     *
-     * @param containerUuids groups or composites whose content is written into the study: only the shared modifications
-     *                       their content refers to are checked, not the containers themselves
-     * @param modificationUuids modifications written into the study: the shared modifications they and their content
-     *                          refer to are checked
-     * @param sharedUuids shared modifications the study is given a reference to: they are checked themselves, along
-     *                    with the shared modifications their content refers to
-     */
-    private void assertCanWriteModificationsInStudy(UUID studyUuid, List<UUID> containerUuids, List<UUID> modificationUuids,
-                                                    List<UUID> sharedUuids, String userId) {
-        networkModificationRestService.assertRootNetworkTagsAllowed(containerUuids, modificationUuids, sharedUuids,
-                rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
+        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
+                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
+        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
+                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
+                .toList();
+        networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
+        treeService.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
     }
 
     public SharedModificationsWriteAccess getSharedModificationsWriteAccess(UUID studyUuid, String userId) {
@@ -470,92 +343,6 @@ public class StudyService {
                 .toList();
     }
 
-    @Transactional
-    public void updateRootNetworkRequest(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId) {
-        rootNetworkService.assertCanModifyRootNetwork(studyUuid, rootNetworkInfos.getId(), rootNetworkInfos.getName(), rootNetworkInfos.getTag());
-        String newTag = rootNetworkInfos.getTag();
-        if (newTag != null && !newTag.equals(rootNetworkService.getRootNetworkTag(rootNetworkInfos.getId()))) {
-            assertCanAddRootNetworkTag(studyUuid, newTag, userId);
-        }
-        StudyEntity studyEntity = getStudy(studyUuid);
-
-        if (rootNetworkInfos.hasCaseToImport()) {
-            RootNetworkRequestEntity requestEntity = rootNetworkService.insertModificationRequest(studyEntity.getId(), rootNetworkInfos, userId);
-            updateRootNetworkCaseInfos(studyEntity.getId(), rootNetworkInfos, userId, requestEntity);
-        } else {
-            updateRootNetworkBasicInfos(studyEntity.getId(), rootNetworkInfos, false, userId);
-        }
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    private void updateRootNetworkCaseInfos(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId, RootNetworkRequestEntity rootNetworkModificationRequestEntity) {
-        UUID clonedCaseUuid = caseService.duplicateCase(rootNetworkInfos.getCaseInfos().getOriginalCaseUuid(), true);
-        rootNetworkInfos.getCaseInfos().setCaseUuid(clonedCaseUuid);
-        try {
-            persistNetwork(rootNetworkInfos, studyUuid, null, userId, rootNetworkInfos.getImportParameters(), CaseImportAction.ROOT_NETWORK_MODIFICATION, UUID.randomUUID());
-        } catch (Exception e) {
-            rootNetworkService.deleteRootNetworkRequest(rootNetworkModificationRequestEntity);
-            throw e;
-        }
-    }
-
-    @Transactional
-    public void modifyRootNetwork(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId) {
-        invalidateStudyRootNetwork(studyUuid, rootNetworkInfos.getId(), userId, true);
-        updateRootNetworkBasicInfos(studyUuid, rootNetworkInfos, true, userId);
-    }
-
-    private void postRootNetworkUpdate(UUID studyUuid, UUID rootNetworkUuid, boolean updateCase) {
-        if (updateCase) {
-            Optional<RootNetworkRequestEntity> rootNetworkModificationRequestEntityOpt = rootNetworkService.getRootNetworkRequest(rootNetworkUuid);
-            rootNetworkModificationRequestEntityOpt.ifPresent(rootNetworkService::deleteRootNetworkRequest);
-            notificationService.emitRootNetworkUpdated(studyUuid, rootNetworkUuid);
-        } else {
-            notificationService.emitRootNetworksUpdated(studyUuid);
-        }
-    }
-
-    /**
-     * Recreates study network from <caseUuid> and <importParameters>
-     * @param caseUuid
-     * @param userId
-     * @param studyUuid
-     * @param importParameters
-     */
-    public void recreateNetwork(UUID caseUuid, String userId, UUID studyUuid, UUID rootNetworkUuid, String caseFormat, Map<String, Object> importParameters) {
-        RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().caseInfos(new CaseInfos(caseUuid,
-                caseUuid, null, caseFormat)).id(rootNetworkUuid).build();
-        recreateNetwork(rootNetworkInfos, studyUuid, userId, importParameters, false, UUID.randomUUID());
-    }
-
-    /**
-     * Recreates study network from existing case and import parameters
-     * @param userId
-     * @param studyUuid
-     */
-    public void recreateNetwork(String userId, UUID studyUuid, UUID rootNetworkUuid, String caseFormat) {
-        RootNetworkEntity rootNetwork = rootNetworkService.getRootNetwork(rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, "Root network not found"));
-        if (rootNetwork.getLoadStatus() == RootNetworkLoadStatus.LOADING) {
-            LOGGER.warn("Root network '{}' is already loading, skipping recreateNetwork", rootNetworkUuid);
-            return;
-        }
-        rootNetworkService.updateNetworkLoadStatus(rootNetworkUuid, RootNetworkLoadStatus.LOADING);
-        UUID caseUuid = rootNetwork.getCaseUuid();
-        UUID originalCaseUuid = rootNetwork.getOriginalCaseUuid();
-        RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().id(rootNetworkUuid).caseInfos(new CaseInfos(caseUuid, originalCaseUuid, null, caseFormat)).build();
-
-        recreateNetwork(rootNetworkInfos, studyUuid, userId, null, true, rootNetwork.getReportUuid());
-    }
-
-    private void recreateNetwork(RootNetworkInfos rootNetworkInfos, UUID studyUuid, String userId, Map<String, Object> importParameters, boolean shouldLoadPreviousImportParameters, UUID reportId) {
-        caseService.assertCaseExists(rootNetworkInfos.getCaseInfos().getCaseUuid());
-        Map<String, Object> importParametersToUse = shouldLoadPreviousImportParameters
-            ? new HashMap<>(rootNetworkService.getImportParameters(rootNetworkInfos.getId()))
-            : importParameters;
-
-        persistNetwork(rootNetworkInfos, studyUuid, null, userId, importParametersToUse, CaseImportAction.NETWORK_RECREATION, reportId);
-    }
-
     public UUID duplicateStudy(UUID sourceStudyUuid, String userId) {
         Objects.requireNonNull(sourceStudyUuid);
 
@@ -579,7 +366,7 @@ public class StudyService {
             StudyEntity duplicatedStudy = duplicateStudy(basicStudyInfos, sourceStudyUuid, userId);
 
             rootNetworkService.getStudyRootNetworks(duplicatedStudy.getId()).forEach(rootNetworkEntity ->
-                    reindexRootNetwork(duplicatedStudy, rootNetworkEntity.getId())
+                    rootNetworkService.reindexRootNetwork(duplicatedStudy, rootNetworkEntity.getId())
             );
         } catch (Exception e) {
             LOGGER.error(e.toString(), e);
@@ -599,39 +386,6 @@ public class StudyService {
 
     public List<CreatedStudyBasicInfos> searchStudies(@NonNull String query) {
         return studyInfosService.search(query);
-    }
-
-    private UUID getNodeUuidToSearchIn(UUID initialNodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = initialNodeUuid;
-        if (inUpstreamBuiltParentNode) {
-            nodeUuidToSearchIn = networkModificationTreeService.doGetLastParentNodeBuiltUuid(initialNodeUuid, rootNetworkUuid);
-        }
-        return nodeUuidToSearchIn;
-    }
-
-    public List<EquipmentInfos> searchEquipments(@NonNull UUID nodeUuid, @NonNull UUID rootNetworkUuid, @NonNull String userInput,
-                                                 @NonNull EquipmentInfosService.FieldSelector fieldSelector, String equipmentType,
-                                                 boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        return equipmentInfosService.searchEquipments(networkUuid, variantId, userInput, fieldSelector, equipmentType);
-    }
-
-    public List<ModificationsSearchResultByNode> searchModifications(@NonNull UUID rootNetworkUuid, @NonNull String userInput) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        Map<UUID, Object> modificationsByGroup = networkModificationRestService.searchModifications(networkUuid, userInput);
-        return networkModificationTreeService.getNetworkModificationsByNodeInfos(modificationsByGroup);
-    }
-
-    @Transactional
-    public String getExportedNetworkModifications(UUID studyUuid, UUID nodeUuid) {
-        if (!networkModificationTreeService.getStudyUuidForNodeId(nodeUuid).equals(studyUuid)) {
-            throw new StudyException(NOT_ALLOWED);
-        }
-        UUID groupId = networkModificationTreeService.getModificationGroupUuid(nodeUuid);
-
-        return networkModificationRestService.getModificationsToExport(groupId);
     }
 
     private Optional<DeleteStudyInfos> doDeleteStudyIfNotCreationInProgress(UUID studyUuid) {
@@ -830,300 +584,32 @@ public class StudyService {
         return newStudy;
     }
 
-    public byte[] generateVoltageLevelSvg(String voltageLevelId, UUID nodeUuid, UUID rootNetworkUuid, Map<String, Object> sldRequestInfos) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        if (networkUuid == null) {
-            throw new StudyException(NOT_FOUND, "Root network not found");
-        }
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        if (networkStoreService.existVariant(networkUuid, variantId)) {
-            return singleLineDiagramService.generateVoltageLevelSvg(networkUuid, variantId, voltageLevelId, populateSldRequestInfos(sldRequestInfos, voltageLevelId, nodeUuid, rootNetworkUuid));
-        } else {
-            return null;
-        }
-    }
-
-    public String generateVoltageLevelSvgAndMetadata(String voltageLevelId, UUID nodeUuid, UUID rootNetworkUuid, Map<String, Object> sldRequestInfos) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        if (networkUuid == null) {
-            throw new StudyException(NOT_FOUND, "Root network not found");
-        }
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        if (networkStoreService.existVariant(networkUuid, variantId)) {
-            return singleLineDiagramService.generateVoltageLevelSvgAndMetadata(networkUuid, variantId, voltageLevelId, populateSldRequestInfos(sldRequestInfos, voltageLevelId, nodeUuid,
-                    rootNetworkUuid));
-        } else {
-            return null;
-        }
-    }
-
-    private Map<String, Object> populateSldRequestInfos(Map<String, Object> sldRequestInfos, String voltageLevelId, UUID nodeUuid, UUID rootNetworkUuid) {
-        List<CurrentLimitViolationInfos> violations = getCurrentLimitViolations(nodeUuid, rootNetworkUuid);
-        Map<String, Double> busIdToIccValues = getBusIdToIccValuesMap(voltageLevelId, nodeUuid, rootNetworkUuid);
-        sldRequestInfos.put(CURRENT_LIMIT_VIOLATIONS_INFOS, violations);
-        sldRequestInfos.put(BUS_ID_TO_ICC_VALUES, busIdToIccValues);
-        return sldRequestInfos;
-    }
-
-    private Map<String, Double> getBusIdToIccValuesMap(String voltageLevelId, UUID nodeUuid, UUID rootNetworkUuid) {
-        UUID shortCircuitResultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, SHORT_CIRCUIT);
-        return shortCircuitResultUuid != null ?
-            shortCircuitRestService.getVoltageLevelIccValues(shortCircuitResultUuid, voltageLevelId) : Map.of();
-    }
-
     private void persistNetwork(RootNetworkInfos rootNetworkInfos, UUID studyUuid, String variantId, String userId,
                                 Map<String, Object> importParameters, CaseImportAction caseImportAction, UUID reportId) {
         networkConversionService.persistNetwork(rootNetworkInfos, studyUuid, variantId, userId, reportId, importParameters, caseImportAction);
     }
 
-    public String getLinesGraphics(UUID networkUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> linesIds) {
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return geoDataService.getLinesGraphics(networkUuid, variantId, linesIds);
-    }
-
-    public String getSubstationsGraphics(UUID networkUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds) {
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return geoDataService.getSubstationsGraphics(networkUuid, variantId, substationsIds);
-    }
-
-    @Transactional
-    public String getNetworkElementsInfos(UUID studyUuid,
-                                          UUID nodeUuid,
-                                          UUID rootNetworkUuid,
-                                          List<String> substationsIds,
-                                          String infoType,
-                                          String elementType,
-                                          boolean inUpstreamBuiltParentNode,
-                                          List<Double> nominalVoltages) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
-        return networkMapService.getElementsInfos(
-            rootNetworkService.getNetworkUuid(rootNetworkUuid),
-            networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-            substationsIds,
-            elementType,
-            nominalVoltages,
-            infoType,
-            getOptionalParameters(elementType, studyEntity, loadFlowParameters));
-    }
-
-    @Transactional
-    public String getNetworkElementInfos(UUID studyUuid,
-                                         UUID nodeUuid,
-                                         UUID rootNetworkUuid,
-                                         String elementType,
-                                         InfoTypeParameters infoTypeParameters,
-                                         String elementId,
-                                         boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
-        return networkMapService.getElementInfos(
-            rootNetworkService.getNetworkUuid(rootNetworkUuid),
-            networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-            elementType,
-            infoTypeParameters.getInfoType(),
-            getSingleElementOptionalParameters(elementId, elementType, studyEntity, nodeUuid, rootNetworkUuid, loadFlowParameters),
-            elementId);
-    }
-
-    private Map<String, String> getSingleElementOptionalParameters(String elementId, String elementType, StudyEntity studyEntity, UUID nodeUuid, UUID rootNetworkUuid,
-            LoadFlowParameters loadFlowParameters) {
-        Map<String, String> additionalParameters = getOptionalParameters(elementType, studyEntity, loadFlowParameters);
-
-        if ("voltage_level".equalsIgnoreCase(elementType)) {
-            try {
-                additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_BUS_ID_TO_ICC_VALUES,
-                    UriUtils.encode(objectMapper.writeValueAsString(getBusIdToIccValuesMap(elementId, nodeUuid, rootNetworkUuid)), StandardCharsets.UTF_8)
-                );
-            } catch (JsonProcessingException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-
-        return additionalParameters;
-    }
-
-    private static Map<String, String> getOptionalParameters(String elementType, StudyEntity studyEntity, LoadFlowParameters loadFlowParameters) {
-        Map<String, String> additionalParameters = new HashMap<>();
-        additionalParameters.put(InfoTypeParameters.QUERY_PARAM_DC_POWERFACTOR, String.valueOf(loadFlowParameters.getDcPowerFactor()));
-        switch (elementType.toLowerCase()) {
-            case "branch" -> additionalParameters.put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
-            case "line" -> {
-                additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineOperationalLimitGroup()));
-                additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineBus()));
-            }
-            case "two_windings_transformer" -> additionalParameters.put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
-            case "generator" -> {
-                additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorRegulatingTerminal()));
-                additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorBus()));
-            }
-            case "battery" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal()));
-            case "bus" -> additionalParameters.put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusNetworkComponents()));
-        }
-        return additionalParameters;
-    }
-
-    public String getNetworkCountries(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return networkMapService.getCountries(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid));
-    }
-
-    public String getNetworkNominalVoltages(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return networkMapService.getNominalVoltages(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid));
-    }
-
-    public String getVoltageLevelEquipments(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String voltageLevelId) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        String equipmentPath = "voltage-levels" + StudyConstants.DELIMITER + voltageLevelId + StudyConstants.DELIMITER + "equipments";
-        return networkMapService.getEquipmentsMapData(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-                null, equipmentPath);
-    }
-
-    public String getHvdcLineShuntCompensators(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String hvdcId) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        return networkMapService.getHvdcLineShuntCompensators(networkUuid, variantId, hvdcId);
-    }
-
-    public String getBranchOr3WTVoltageLevelId(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String equipmentId, ThreeSides side) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        return networkMapService.getBranchOr3WTVoltageLevelId(networkUuid, variantId, equipmentId, side);
-    }
-
-    @Transactional
-    public String getAllMapData(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds) {
-        StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
-        Map<String, Map<String, String>> optionalParameters = new HashMap<>();
-        Stream.of(
-            String.valueOf(ElementType.BRANCH),
-            String.valueOf(ElementType.LINE),
-            String.valueOf(ElementType.TIE_LINE),
-            String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER),
-            String.valueOf(ElementType.BATTERY)
-            ).forEach(type -> optionalParameters.put(
-                type,
-                new HashMap<>(Map.of(InfoTypeParameters.QUERY_PARAM_DC_POWERFACTOR, String.valueOf(loadFlowParameters.getDcPowerFactor())))
-            ));
-        optionalParameters.get(String.valueOf(ElementType.BRANCH)).put(
-            InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-            String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
-        optionalParameters.get(String.valueOf(ElementType.LINE)).put(
-            InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-            String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineOperationalLimitGroup()));
-        optionalParameters.get(String.valueOf(ElementType.LINE)).put(
-            InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-            String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineBus()));
-        optionalParameters.get(String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER)).put(
-            InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-            String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
-        optionalParameters.put(String.valueOf(ElementType.GENERATOR),
-            Map.of(
-                InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorRegulatingTerminal()),
-                InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorBus())));
-        optionalParameters.put(String.valueOf(ElementType.BATTERY),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal())));
-        optionalParameters.put(String.valueOf(ElementType.BUS),
-            Map.of(
-                InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusNetworkComponents())));
-        return networkMapService.getAllElementsInfos(
-            rootNetworkService.getNetworkUuid(rootNetworkUuid),
-            networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid),
-            substationsIds,
-            optionalParameters);
-    }
-
-    public UUID exportNetwork(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, NodeExportInfos exportInfos, String format, CompressionType compression, String userId, String parametersJson) {
-        // Checks if we can write on target directory in gridexplore
-        if (exportInfos.exportToGridExplore()) {
-            directoryService.checkPermission(List.of(), exportInfos.directoryUuid(), userId, PermissionType.WRITE, false);
-            if (directoryService.elementExists(exportInfos.directoryUuid(), exportInfos.fileName(), DirectoryService.CASE)) {
-                throw new StudyException(ELEMENT_ALREADY_EXISTS, "export file name " + exportInfos.fileName() + " already exists in directory", Map.of("fileName", exportInfos.fileName()));
-            }
-        }
-
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        UUID exportUuid = networkConversionService.exportNetwork(networkUuid, studyUuid, variantId,
-            new NodeExportInfos(exportInfos.exportToGridExplore(), exportInfos.directoryUuid(), exportInfos.fileName(), exportInfos.description()), format, compression, userId, parametersJson);
-
-        networkModificationTreeService.updateExportNetworkStatus(nodeUuid, exportUuid, ExportNetworkStatus.RUNNING);
-        return exportUuid;
-    }
-
-    @Transactional(readOnly = true)
-    public void assertIsNodeNotReadOnly(UUID nodeUuid) {
-        Boolean isReadOnly = networkModificationTreeService.isReadOnly(nodeUuid);
-        if (Boolean.TRUE.equals(isReadOnly)) {
-            throw new StudyException(NOT_ALLOWED);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public void assertCanRunOnConstructionNode(UUID studyUuid, UUID nodeUuid, List<String> forbiddenProvidersOnConstructionNode, Function<UUID, String> providerGetter) {
-        if (networkModificationTreeService.isConstructionNode(nodeUuid)) {
-            String provider = providerGetter.apply(studyUuid);
-            if (forbiddenProvidersOnConstructionNode.contains(provider)) {
-                throw new StudyException(NOT_ALLOWED, provider + " must run only from a security type node !");
-            }
-        }
-    }
-
-    public void assertIsNodeExist(UUID studyUuid, UUID nodeUuid) {
-        assertIsNodeExist(studyUuid, nodeUuid, new StudyException(NOT_FOUND, "Node not found"));
-    }
-
-    public void assertIsNodeExist(UUID studyUuid, UUID nodeUuid, StudyException exception) {
-        if (!nodeRepository.existsByStudyIdAndNodeId(studyUuid, nodeUuid)) {
-            throw exception;
-        }
+    /**
+     * Modifications written into a study must be associated with all its root network tags, including the shared
+     * modifications they point to: the ones the user cannot write on, which they cannot associate with a new tag, must
+     * already be.
+     *
+     * @param containerUuids groups or composites whose content is written into the study: only the shared modifications
+     *                       their content refers to are checked, not the containers themselves
+     * @param modificationUuids modifications written into the study: the shared modifications they and their content
+     *                          refer to are checked
+     * @param sharedUuids shared modifications the study is given a reference to: they are checked themselves, along
+     *                    with the shared modifications their content refers to
+     */
+    private void assertCanWriteModificationsInStudy(UUID studyUuid, List<UUID> containerUuids, List<UUID> modificationUuids,
+                                                    List<UUID> sharedUuids, String userId) {
+        networkModificationRestService.assertRootNetworkTagsAllowed(containerUuids, modificationUuids, sharedUuids,
+                rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
     }
 
     public void assertIsStudyExist(UUID studyUuid) {
         if (!studyRepository.existsById(studyUuid)) {
-            throw new StudyException(NOT_FOUND, "Study not found");
-        }
-    }
-
-    public void assertIsStudyAndNodeExist(UUID studyUuid, UUID nodeUuid) {
-        assertIsStudyExist(studyUuid);
-        assertIsNodeExist(studyUuid, nodeUuid);
-    }
-
-    public void assertRootNodeOrBuiltNode(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid) {
-        if (!(networkModificationTreeService.getStudyRootNodeUuid(studyUuid).equals(nodeUuid)
-                || networkModificationTreeService.getNodeBuildStatus(nodeUuid, rootNetworkUuid).isBuilt())) {
-            throw new StudyException(NODE_NOT_BUILT);
+            throw new StudyException(NOT_FOUND, STUDY_NOT_FOUND);
         }
     }
 
@@ -1151,86 +637,12 @@ public class StudyService {
         }
     }
 
-    public ContingencyCount getContingencyCount(UUID studyUuid, List<UUID> contingencyListIds, UUID nodeUuid, UUID rootNetworkUuid) {
-        Objects.requireNonNull(studyUuid);
-        Objects.requireNonNull(contingencyListIds);
-        Objects.requireNonNull(nodeUuid);
-
-        UUID networkuuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return actionsService.getContingencyCount(networkuuid, variantId, contingencyListIds);
-    }
-
-    public List<LimitViolationInfos> getLimitViolations(@NonNull UUID nodeUuid, UUID rootNetworkUuid, String filters, String globalFilters, Sort sort) {
-        UUID networkuuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        UUID resultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, LOAD_FLOW);
-        return loadflowRestService.getLimitViolations(resultUuid, filters, globalFilters, sort, networkuuid, variantId);
-    }
-
-    public byte[] generateSubstationSvg(String substationId, UUID nodeUuid, UUID rootNetworkUuid, Map<String, Object> sldRequestInfos) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        if (networkUuid == null) {
-            throw new StudyException(NOT_FOUND, "Root network not found");
-        }
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        if (networkStoreService.existVariant(networkUuid, variantId)) {
-            List<CurrentLimitViolationInfos> violations = getCurrentLimitViolations(nodeUuid, rootNetworkUuid);
-            sldRequestInfos.put(CURRENT_LIMIT_VIOLATIONS_INFOS, violations);
-            return singleLineDiagramService.generateSubstationSvg(networkUuid, variantId, substationId, sldRequestInfos);
-        } else {
-            return null;
-        }
-    }
-
-    public String generateSubstationSvgAndMetadata(String substationId, UUID nodeUuid, UUID rootNetworkUuid, Map<String, Object> sldRequestInfos) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        if (networkUuid == null) {
-            throw new StudyException(NOT_FOUND, "Root network not found");
-        }
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        if (networkStoreService.existVariant(networkUuid, variantId)) {
-            List<CurrentLimitViolationInfos> violations = getCurrentLimitViolations(nodeUuid, rootNetworkUuid);
-            sldRequestInfos.put(CURRENT_LIMIT_VIOLATIONS_INFOS, violations);
-            return singleLineDiagramService.generateSubstationSvgAndMetadata(networkUuid, variantId, substationId, sldRequestInfos);
-        } else {
-            return null;
-        }
-    }
-
-    public String generateNetworkAreaDiagram(UUID nodeUuid, UUID rootNetworkUuid, Map<String, Object> nadRequestInfos) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        if (networkUuid == null) {
-            throw new StudyException(NOT_FOUND, "Root network not found");
-        }
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        if (networkStoreService.existVariant(networkUuid, variantId)) {
-            List<CurrentLimitViolationInfos> currentLimitViolationInfos = getCurrentLimitViolations(nodeUuid, rootNetworkUuid);
-            nadRequestInfos.put(CURRENT_LIMIT_VIOLATIONS_INFOS, currentLimitViolationInfos);
-            return singleLineDiagramService.generateNetworkAreaDiagram(networkUuid, variantId, nadRequestInfos);
-        } else {
-            return null;
-        }
-    }
-
     private void removeNadConfigs(List<UUID> nadConfigUuids) {
         try {
             nadConfigService.deleteNadConfigs(nadConfigUuids);
         } catch (Exception e) {
             LOGGER.error("Could not remove NAD configs with uuids:" + nadConfigUuids, e);
         }
-    }
-
-    private StudyEntity updateRootNetworkIndexationStatus(StudyEntity studyEntity, RootNetworkEntity rootNetworkEntity, RootNetworkIndexationStatus indexationStatus) {
-        rootNetworkEntity.setIndexationStatus(indexationStatus);
-        notificationService.emitRootNetworkIndexationStatusChanged(studyEntity.getId(), rootNetworkEntity.getId(), indexationStatus);
-        return studyEntity;
-    }
-
-    public StudyEntity updateRootNetworkIndexationStatus(UUID studyUuid, UUID rootNetworkUuid, RootNetworkIndexationStatus indexationStatus) {
-        return updateRootNetworkIndexationStatus(getStudy(studyUuid), rootNetworkService.getRootNetwork(rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, "Root network not found")),
-                indexationStatus);
     }
 
     private StudyEntity buildStudyEntity(UUID studyUuid, ComputationParameterUUIDs computationParameterUUIDs, UUID networkVisualizationParametersUuid,
@@ -1277,63 +689,10 @@ public class StudyService {
         return study;
     }
 
-    public List<String> getResultEnumValues(UUID nodeUuid, UUID rootNetworkUuid, ComputationType computationType, String enumName) {
-        Objects.requireNonNull(nodeUuid);
-        Objects.requireNonNull(enumName);
-        UUID resultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, computationType);
-        if (resultUuid != null) {
-            return switch (computationType) {
-                case LOAD_FLOW -> loadflowRestService.getEnumValues(enumName, resultUuid);
-                case SECURITY_ANALYSIS -> securityAnalysisRestService.getEnumValues(enumName, resultUuid);
-                case SHORT_CIRCUIT, SHORT_CIRCUIT_ONE_BUS -> shortCircuitRestService.getEnumValues(enumName, resultUuid);
-                default -> throw new StudyException(NOT_ALLOWED);
-            };
-        } else {
-            return new ArrayList<>();
-        }
-    }
-
     private StudyCreationRequestEntity insertStudyCreationRequestEntity(UUID studyUuid, String firstRootNetworkName) {
         StudyCreationRequestEntity studyCreationRequestEntity = new StudyCreationRequestEntity(
                 studyUuid == null ? UUID.randomUUID() : studyUuid, firstRootNetworkName);
         return studyCreationRequestRepository.save(studyCreationRequestEntity);
-    }
-
-    public String getVoltageLevelSubstationId(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        return networkMapService.getVoltageLevelSubstationId(networkUuid, variantId, voltageLevelId);
-    }
-
-    public List<IdentifiableInfos> getVoltageLevelBusesOrBusbarSections(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId,
-                                                                        String busPath) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return networkMapService.getVoltageLevelBusesOrBusbarSections(networkUuid, variantId, voltageLevelId, busPath);
-    }
-
-    public String getVoltageLevelTopologyInfos(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId,
-                                               String path) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return networkMapService.getVoltageLevelTopologyInfos(networkUuid, variantId, voltageLevelId, path);
-    }
-
-    public String getVoltageLevelSubstationId(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return getVoltageLevelSubstationId(nodeUuidToSearchIn, rootNetworkUuid, voltageLevelId);
-    }
-
-    public List<IdentifiableInfos> getVoltageLevelBusesOrBusbarSections(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return getVoltageLevelBusesOrBusbarSections(nodeUuidToSearchIn, rootNetworkUuid, voltageLevelId, "buses-or-busbar-sections");
-    }
-
-    public String getVoltageLevelTopologyInfos(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId, boolean inUpstreamBuiltParentNode, String path) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return getVoltageLevelTopologyInfos(nodeUuidToSearchIn, rootNetworkUuid, voltageLevelId, path);
     }
 
     @Transactional(readOnly = true)
@@ -1363,57 +722,10 @@ public class StudyService {
         }).orElse(Long.MAX_VALUE);
     }
 
-    @Transactional
-    public void unbuildStudyNode(@NonNull UUID studyUuid, @NonNull UUID nodeUuid, @NonNull UUID rootNetworkUuid, @NonNull String userId) {
-        if (networkModificationTreeService.getNodeBuildStatus(nodeUuid, rootNetworkUuid).isNotBuilt()) {
-            return;
-        }
-
-        // if loadflow was run on a security node, all children node might have been impacted with loadflow modifications
-        // we need to invalidate them all
-        if (networkModificationTreeService.isSecurityNodeWithLoadFlowDone(nodeUuid, rootNetworkUuid)) {
-            networkModificationTreeService.invalidateNodeTree(studyUuid, nodeUuid, rootNetworkUuid);
-        } else {
-            networkModificationTreeService.invalidateNode(studyUuid, nodeUuid, rootNetworkUuid);
-        }
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    @Transactional
-    public void unbuildNodeTree(@NonNull UUID studyUuid, UUID rootNodeUuid, @NonNull String userId) {
-        doUnbuildNodeTree(studyUuid, rootNodeUuid, false, userId);
-    }
-
-    private void doUnbuildNodeTree(UUID studyUuid, UUID rootNodeUuid, boolean skipDeleteVariants, @NonNull String userId) {
-        InvalidateNodeTreeParameters invalidateNodeTreeParameters = InvalidateNodeTreeParameters.ALL;
-        List<UUID> rootNetworkIds = rootNetworkService.getStudyRootNetworkIds(studyUuid);
-        List<CompletableFuture<Void>> futures = rootNetworkIds.stream()
-                .map(rnId -> studyServerExecutionService.runAsync(() ->
-                    networkModificationTreeService.invalidateNodeTree(studyUuid, rootNodeUuid, rnId, invalidateNodeTreeParameters, skipDeleteVariants)))
-                .toList();
-        CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
-        boolean noneMatchUnloading = rootNetworkIds.stream()
-                .map(rnId -> rootNetworkService.getRootNetwork(rnId).orElseThrow(() -> new StudyException(NOT_FOUND, "Root network not found")))
-                .noneMatch(rootNetwork -> rootNetwork.getLoadStatus() == RootNetworkLoadStatus.UNLOADING);
-        if (noneMatchUnloading) {
-            notificationService.emitElementUpdated(studyUuid, userId);
-        }
-    }
-
-    public void stopBuild(@NonNull UUID nodeUuid, UUID rootNetworkUuid) {
-        networkModificationRestService.stopBuild(nodeUuid, rootNetworkUuid);
-    }
-
     private void assertDuplicateStudyNode(UUID sourceStudyUuid, UUID targetStudyUuid, UUID nodeToCopyUuid, UUID referenceNodeUuid, InsertMode insertMode) {
         networkModificationTreeService.assertStudyContainsNode(sourceStudyUuid, nodeToCopyUuid);
         networkModificationTreeService.assertStudyContainsNode(targetStudyUuid, referenceNodeUuid);
         networkModificationTreeService.assertMoveOrDuplicateNode(nodeToCopyUuid, referenceNodeUuid, insertMode);
-    }
-
-    private void assertMoveStudyNode(UUID studyUuid, UUID nodeToMoveUuid, UUID referenceNodeUuid, InsertMode insertMode) {
-        networkModificationTreeService.assertStudyContainsNode(studyUuid, nodeToMoveUuid);
-        networkModificationTreeService.assertStudyContainsNode(studyUuid, referenceNodeUuid);
-        networkModificationTreeService.assertMoveOrDuplicateNode(nodeToMoveUuid, referenceNodeUuid, insertMode);
     }
 
     @Transactional
@@ -1432,544 +744,8 @@ public class StudyService {
         notificationService.emitElementUpdated(targetStudyUuid, userId);
     }
 
-    @Transactional
-    public void moveStudyNode(UUID studyUuid, UUID nodeToMoveUuid, UUID referenceNodeUuid, InsertMode insertMode, String userId) {
-        assertMoveStudyNode(studyUuid, nodeToMoveUuid, referenceNodeUuid, insertMode);
-
-        List<NodeEntity> oldChildren = null;
-        boolean shouldUnbuildChildren = networkModificationTreeService.hasModifications(nodeToMoveUuid, false);
-
-        //Unbuild previous children if necessary
-        if (shouldUnbuildChildren) {
-            oldChildren = networkModificationTreeService.getChildren(nodeToMoveUuid);
-        }
-
-        networkModificationTreeService.moveStudyNode(nodeToMoveUuid, referenceNodeUuid, insertMode);
-
-        //Unbuilding moved node or new children if necessary
-        if (shouldUnbuildChildren) {
-            networkModificationTreeService.invalidateNodeTree(studyUuid, nodeToMoveUuid);
-            oldChildren.forEach(child -> networkModificationTreeService.invalidateNodeTree(studyUuid, child.getIdNode()));
-        } else {
-            networkModificationTreeService.invalidateNode(studyUuid, nodeToMoveUuid);
-        }
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    private void assertDuplicateStudySubtree(UUID sourceStudyUuid, UUID targetStudyUuid, UUID parentNodeToCopyUuid, UUID referenceNodeUuid) {
-        networkModificationTreeService.assertStudyContainsNode(sourceStudyUuid, parentNodeToCopyUuid);
-        networkModificationTreeService.assertStudyContainsNode(targetStudyUuid, referenceNodeUuid);
-        networkModificationTreeService.assertMoveOrDuplicateSubtree(parentNodeToCopyUuid, referenceNodeUuid);
-    }
-
-    @Transactional
-    public void duplicateStudySubtree(UUID sourceStudyUuid, UUID targetStudyUuid, UUID parentNodeToCopyUuid, UUID referenceNodeUuid, String userId) {
-        assertDuplicateStudySubtree(sourceStudyUuid, targetStudyUuid, parentNodeToCopyUuid, referenceNodeUuid);
-        if (!sourceStudyUuid.equals(targetStudyUuid)) {
-            assertCanWriteModificationsInStudy(targetStudyUuid, networkModificationTreeService.getSubtreeModificationGroupUuids(parentNodeToCopyUuid),
-                    List.of(), List.of(), userId);
-        }
-        AbstractNode studySubTree = networkModificationTreeService.getStudySubtree(sourceStudyUuid, parentNodeToCopyUuid, null);
-        StudyEntity studyEntity = getStudy(targetStudyUuid);
-        UUID duplicatedNodeUuid = networkModificationTreeService.cloneStudyTree(studySubTree, referenceNodeUuid, studyEntity, userId);
-        notificationService.emitSubtreeInserted(targetStudyUuid, duplicatedNodeUuid, referenceNodeUuid);
-        notificationService.emitElementUpdated(targetStudyUuid, userId);
-    }
-
-    private void assertMoveStudySubtree(UUID studyUuid, UUID parentNodeToMoveUuid, UUID referenceNodeUuid) {
-        networkModificationTreeService.assertStudyContainsNode(studyUuid, parentNodeToMoveUuid);
-        networkModificationTreeService.assertStudyContainsNode(studyUuid, referenceNodeUuid);
-        networkModificationTreeService.assertMoveOrDuplicateSubtree(parentNodeToMoveUuid, referenceNodeUuid);
-    }
-
-    @Transactional
-    public void moveStudySubtree(UUID studyUuid, UUID parentNodeToMoveUuid, UUID referenceNodeUuid, String userId) {
-        assertMoveStudySubtree(studyUuid, parentNodeToMoveUuid, referenceNodeUuid);
-
-        List<UUID> allChildren = networkModificationTreeService.getChildrenUuids(parentNodeToMoveUuid);
-        if (allChildren.contains(referenceNodeUuid)) {
-            throw new StudyException(NOT_ALLOWED);
-        }
-
-        networkModificationTreeService.moveStudySubtree(parentNodeToMoveUuid, referenceNodeUuid);
-
-        rootNetworkService.getStudyRootNetworks(studyUuid).forEach(rootNetworkEntity -> {
-            UUID rootNetworkUuid = rootNetworkEntity.getId();
-            if (networkModificationTreeService.getNodeBuildStatus(parentNodeToMoveUuid, rootNetworkUuid).isBuilt()) {
-                networkModificationTreeService.invalidateNodeTree(studyUuid, parentNodeToMoveUuid);
-            }
-            allChildren.stream()
-                .filter(childUuid -> networkModificationTreeService.getNodeBuildStatus(childUuid, rootNetworkUuid).isBuilt())
-                .forEach(childUuid -> networkModificationTreeService.invalidateNodeTree(studyUuid, childUuid));
-        });
-
-        notificationService.emitSubtreeMoved(studyUuid, parentNodeToMoveUuid, referenceNodeUuid);
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    @Transactional
-    public void deleteNetworkModifications(UUID studyUuid, UUID nodeUuid, List<UUID> modificationsUuids, String userId) {
-        assertIsStudyExist(studyUuid);
-        List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
-        try {
-            if (!networkModificationTreeService.getStudyUuidForNodeId(nodeUuid).equals(studyUuid)) {
-                throw new StudyException(NOT_ALLOWED);
-            }
-            // the references of the deleted modifications are removed from directory-server through the DELETE notification network-modification-server emits
-            networkModificationRestService.deleteModificationsByUuids(modificationsUuids, userId);
-        } finally {
-            notificationService.emitModificationsDeleted(studyUuid, nodeUuid, childrenUuids);
-        }
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    private void removeNodesFromAliases(UUID studyUuid, List<UUID> nodeIds, boolean removeChildren) {
-        StudyEntity studyEntity = getStudy(studyUuid);
-        if (!CollectionUtils.isEmpty(studyEntity.getNodeAliases())) {
-            Set<UUID> allNodeIds = new HashSet<>(nodeIds);
-            if (removeChildren) {
-                nodeIds.forEach(n -> allNodeIds.addAll(networkModificationTreeService.getAllChildrenUuids(n)));
-            }
-            studyEntity.getNodeAliases().forEach(nodeAliasEmbeddable -> {
-                if (nodeAliasEmbeddable.getNodeId() != null && allNodeIds.contains(nodeAliasEmbeddable.getNodeId())) {
-                    nodeAliasEmbeddable.setNodeId(null);
-                }
-            });
-        }
-    }
-
-    public void unloadStudy(UUID studyUuid, String userId) {
-        AtomicReference<Long> startTime = new AtomicReference<>();
-        startTime.set(System.nanoTime());
-        // remove all stashed nodes and stashed network modifications
-        try {
-            deleteAllStashedElements(studyUuid, userId);
-        } catch (Exception e) {
-            LOGGER.error("Error while deleting stashed elements", e);
-        }
-        rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
-            try {
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
-                invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
-            } catch (Exception e) {
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
-                LOGGER.error("Error while invalidating study root network", e);
-            }
-        });
-        LOGGER.trace("Study {} nodes builds deleted and root node invalidated in : {} milliseconds", studyUuid, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime.get()));
-    }
-
-    public void deleteAllStashedElements(UUID studyId, String userId) {
-        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
-        List<NodeEntity> stashedNodes = new ArrayList<>();
-        List<NodeEntity> notStashedNodes = new ArrayList<>();
-        for (NodeEntity nodeEntity : nodes) {
-            if (nodeEntity.isStashed()) {
-                stashedNodes.add(nodeEntity);
-            } else {
-                notStashedNodes.add(nodeEntity);
-            }
-        }
-
-        // remove stashed modification on not stashed nodes
-        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
-                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
-        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
-                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
-                .toList();
-        networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
-
-        // remove stashed nodes and their modifications
-        self.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
-    }
-
-    @Transactional
-    public void deleteNodes(UUID studyUuid, List<UUID> nodeIds, boolean deleteChildren, String userId, boolean emitNotification) {
-        removeNodesFromAliases(studyUuid, nodeIds, deleteChildren);
-
-        DeleteNodeInfos deleteNodeInfos = new DeleteNodeInfos();
-        for (UUID nodeId : nodeIds) {
-            AtomicReference<Long> startTime = new AtomicReference<>(null);
-            startTime.set(System.nanoTime());
-
-            boolean invalidateChildrenBuild = !deleteChildren && networkModificationTreeService.hasModifications(nodeId, false);
-            List<NodeEntity> childrenNodes = networkModificationTreeService.getChildren(nodeId);
-            networkModificationTreeService.doDeleteNode(nodeId, deleteChildren, deleteNodeInfos);
-
-            if (invalidateChildrenBuild) {
-                childrenNodes.forEach(nodeEntity -> networkModificationTreeService.invalidateNodeTree(studyUuid, nodeEntity.getIdNode()));
-            }
-
-            if (startTime.get() != null && LOGGER.isTraceEnabled()) {
-                LOGGER.trace("Delete node '{}' of study '{}' : {} seconds", nodeId.toString().replaceAll("[\n\r]", "_"), studyUuid,
-                    TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
-            }
-        }
-
-        deleteNodesInfos(deleteNodeInfos, userId);
-        if (emitNotification) {
-            notificationService.emitElementUpdated(studyUuid, userId);
-        }
-    }
-
-    private void deleteNodesInfos(DeleteNodeInfos deleteNodeInfos, String userId) {
-        List<CompletableFuture<?>> futures = new ArrayList<>();
-        futures.add(studyServerExecutionService.runAsync(() -> deleteNodeInfos.getVariantIds().forEach(networkStoreService::deleteVariants)));
-        List<UUID> modificationGroupUuids = deleteNodeInfos.getModificationGroupUuids();
-        List<UUID> removedNodeUuids = deleteNodeInfos.getRemovedNodeUuids();
-        List<Pair<UUID, UUID>> modificationGroupUuidsNodeUuids = IntStream.range(0, modificationGroupUuids.size())
-                .mapToObj(index -> Pair.of(modificationGroupUuids.get(index), removedNodeUuids.get(index)))
-                .toList();
-        futures.add(studyServerExecutionService.runAsync(() -> modificationGroupUuidsNodeUuids.forEach(
-                groupUuidNodeUuid -> networkModificationRestService.deleteModificationsByGroup(groupUuidNodeUuid.getFirst(), userId))
-        ));
-        futures.add(studyServerExecutionService.runAsync(() -> deleteNodeInfos.getRemovedNodeUuids().forEach(dynamicSimulationEventService::deleteEventsByNodeId)));
-        futures.addAll(rootNetworkNodeInfoService.getRemoteDeletions(deleteNodeInfos));
-        // Do not wait completion and do not throw exception
-        CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
-    }
-
-    @Transactional
-    public void stashNode(UUID studyUuid, UUID nodeId, boolean stashChildren, String userId) {
-        removeNodesFromAliases(studyUuid, List.of(nodeId), stashChildren);
-
-        AtomicReference<Long> startTime = new AtomicReference<>(null);
-        startTime.set(System.nanoTime());
-
-        boolean unbuildChildren = stashChildren || networkModificationTreeService.hasModifications(nodeId, false);
-        List<UUID> rootNetworkUuids = rootNetworkService.getStudyRootNetworks(studyUuid).stream()
-                .map(RootNetworkEntity::getId)
-                .toList();
-
-        if (unbuildChildren) {
-            rootNetworkUuids.forEach(rootNetworkId ->
-                networkModificationTreeService.invalidateNodeTree(studyUuid, nodeId, rootNetworkId));
-        } else {
-            rootNetworkUuids.forEach(rootNetworkId ->
-                networkModificationTreeService.invalidateNode(studyUuid, nodeId, rootNetworkId)
-            );
-        }
-
-        networkModificationTreeService.doStashNode(nodeId, stashChildren, userId);
-
-        if (startTime.get() != null) {
-            LOGGER.trace("Delete node '{}' of study '{}' : {} seconds", nodeId, studyUuid,
-                    TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
-        }
-
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    public List<Pair<AbstractNode, Integer>> getStashedNodes(UUID studyId) {
-        return networkModificationTreeService.getStashedNodes(studyId);
-    }
-
-    public void restoreNodes(UUID studyId, List<UUID> nodeIds, UUID anchorNodeId, String userId) {
-        networkModificationTreeService.assertIsRootOrConstructionNode(anchorNodeId);
-        networkModificationTreeService.restoreNode(studyId, nodeIds, anchorNodeId);
-        notificationService.emitElementUpdated(studyId, userId);
-    }
-
-    private void reindexRootNetwork(StudyEntity study, UUID rootNetworkUuid) {
-        CreatedStudyBasicInfos studyInfos = toCreatedStudyBasicInfos(study);
-        // reindex root network for study in elasticsearch
-        studyInfosService.recreateStudyInfos(studyInfos);
-        RootNetworkEntity rootNetwork = rootNetworkService.getRootNetwork(rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, "Root network not found"));
-        if (rootNetwork.getLoadStatus() != RootNetworkLoadStatus.LOADED) {
-            LOGGER.info("Root network '{}' is not loaded, skipping reindexation", rootNetworkUuid);
-            return;
-        }
-        // Reset indexation status
-        updateRootNetworkIndexationStatus(study, rootNetwork, RootNetworkIndexationStatus.INDEXING_ONGOING);
-        try {
-            networkConversionService.reindexStudyNetworkEquipments(rootNetworkService.getNetworkUuid(rootNetworkUuid));
-            updateRootNetworkIndexationStatus(study, rootNetwork, RootNetworkIndexationStatus.INDEXED);
-        } catch (Exception e) {
-            // Allow to retry indexation
-            updateRootNetworkIndexationStatus(study, rootNetwork, RootNetworkIndexationStatus.NOT_INDEXED);
-            throw e;
-        }
-        LOGGER.info("Study with id = '{}' has been reindexed", study.getId());
-    }
-
-    @Transactional
-    public void reindexRootNetwork(UUID studyUuid, UUID rootNetworkUuid) {
-        reindexRootNetwork(getStudy(studyUuid), rootNetworkUuid);
-    }
-
     StudyEntity getStudy(UUID studyUuid) {
         return studyRepository.findById(studyUuid).orElseThrow(() -> new StudyException(NOT_FOUND, STUDY_NOT_FOUND));
-    }
-
-    @Transactional
-    public RootNetworkIndexationStatus getRootNetworkIndexationStatus(UUID studyUuid, UUID rootNetworkUuid) {
-        StudyEntity study = getStudy(studyUuid);
-        RootNetworkEntity rootNetwork = rootNetworkService.getRootNetwork(rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, "Root network not found"));
-        if (rootNetwork.getIndexationStatus() == RootNetworkIndexationStatus.INDEXED
-                && !networkConversionService.checkStudyIndexationStatus(rootNetworkService.getNetworkUuid(rootNetworkUuid))) {
-            updateRootNetworkIndexationStatus(study, rootNetwork, RootNetworkIndexationStatus.NOT_INDEXED);
-        }
-        return rootNetwork.getIndexationStatus();
-    }
-
-    @Transactional
-    public void duplicateNetworkModifications(
-        UUID targetStudyUuid,
-        UUID targetNodeUuid,
-        List<UUID> modificationsUuids,
-        String userId) {
-        assertCanWriteModificationsInStudy(targetStudyUuid, List.of(), modificationsUuids, List.of(), userId);
-        duplicateModificationsOrInsertComposites(targetStudyUuid, targetNodeUuid,
-            (groupUuid, modificationApplicationContexts) -> {
-                NetworkModificationsResult result = networkModificationRestService.duplicateModifications(groupUuid, Pair.of(modificationsUuids, modificationApplicationContexts), userId);
-                directoryService.createSharingLinks(networkModificationRestService.getChildrenModificationsReferences(result.modificationUuids()), targetStudyUuid, targetNodeUuid, userId);
-                return result;
-            },
-            userId);
-    }
-
-    /**
-     * Moves a composite modification of a node out of the study : it is stored as an element in the directory server,
-     * and replaced in the node by a reference to this now shared composite modification.
-     */
-    @Transactional(readOnly = true)
-    public void shareCompositeNetworkModification(UUID studyUuid, UUID nodeUuid, UUID modificationUuid, String name,
-                                                  String description, UUID parentDirectoryUuid, String userId) {
-        UUID groupUuid = networkModificationTreeService.getModificationGroupUuid(nodeUuid);
-        List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
-        try {
-            // the applied modifications are left unchanged : the node does not need to be rebuilt
-            ModificationReference newReference = networkModificationRestService.extractCompositeModificationToShare(groupUuid, modificationUuid, name, description);
-            // the composite modification keeps its uuid when extracted, so it is shared under that same uuid
-            // description is null as it is provided by the referenced modification
-            directoryService.createElement(parentDirectoryUuid, null, modificationUuid, name, DirectoryService.MODIFICATION, userId, true);
-            // extraction replaced the local composite by a new reference modification, in the node group or in a parent
-            // composite: register it on the shared element
-            directoryService.createSharingLinks(List.of(newReference), studyUuid, nodeUuid, userId);
-        } finally {
-            notificationService.emitModificationsUpdated(studyUuid, nodeUuid, childrenUuids);
-        }
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    @Transactional
-    public void insertCompositeNetworkModifications(
-        UUID targetStudyUuid,
-        UUID targetNodeUuid,
-        List<CompositeInfos> compositesInfos,
-        String userId,
-        StudyConstants.CompositeModificationsActionType action) {
-        boolean isInsert = action == StudyConstants.CompositeModificationsActionType.INSERT;
-        assertCanWriteCompositesInStudy(targetStudyUuid, compositesInfos, isInsert, userId);
-        duplicateModificationsOrInsertComposites(
-                targetStudyUuid,
-                targetNodeUuid,
-                (groupUuid, modificationApplicationContexts) -> {
-                    NetworkModificationsResult result = networkModificationRestService.insertCompositeModifications(groupUuid, action, Pair.of(compositesInfos, modificationApplicationContexts));
-                    if (isInsert) {
-                        createCompositesReferences(compositesInfos, result.modificationUuids(), targetStudyUuid, targetNodeUuid, userId);
-                    }
-                    return result;
-                },
-                userId
-        );
-    }
-
-    /**
-     * Only an INSERT of a composite marked as shared gives the study a reference to it: the shared composite is checked
-     * itself. Any other composite is copied: only its content is checked, the composite being passed as its container.
-     */
-    private void assertCanWriteCompositesInStudy(UUID studyUuid, List<CompositeInfos> compositesInfos, boolean isInsert, String userId) {
-        Map<Boolean, List<UUID>> uuidsByShared = compositesInfos.stream()
-                .collect(Collectors.partitioningBy(composite -> isInsert && composite.isShared(),
-                        Collectors.mapping(CompositeInfos::id, Collectors.toList())));
-        List<UUID> sharedCompositeUuids = uuidsByShared.get(true);
-        List<UUID> copiedCompositeUuids = uuidsByShared.get(false);
-        assertCanWriteModificationsInStudy(studyUuid, copiedCompositeUuids, List.of(), sharedCompositeUuids, userId);
-    }
-
-    private void createCompositesReferences(List<CompositeInfos> compositesInfos, List<UUID> insertedModificationUuids,
-                                            UUID studyUuid, UUID nodeUuid, String userId) {
-        Map<UUID, List<ReferenceAttributes>> referencesAttributesByCompositeId = new LinkedHashMap<>();
-        for (int i = 0; i < compositesInfos.size(); i++) {
-            CompositeInfos composite = compositesInfos.get(i);
-            if (!composite.isShared()) {
-                continue;
-            }
-            referencesAttributesByCompositeId.computeIfAbsent(composite.id(), k -> new ArrayList<>())
-                    .add(ReferenceAttributes.createReferenceAttributes(
-                            insertedModificationUuids.get(i), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE));
-        }
-        for (Map.Entry<UUID, List<ReferenceAttributes>> entry : referencesAttributesByCompositeId.entrySet()) {
-            directoryService.createSharingLinks(entry.getKey(), entry.getValue(), false, userId);
-        }
-    }
-
-    private void duplicateModificationsOrInsertComposites(
-        UUID targetStudyUuid,
-        UUID targetNodeUuid,
-        BiFunction<UUID, List<ModificationApplicationContext>, NetworkModificationsResult> handleModifications,
-        String userId) {
-        networkModificationTreeService.invalidateNodeTreeWithLF(targetStudyUuid, targetNodeUuid, ComputationsInvalidationMode.ALL);
-        List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(targetNodeUuid);
-        try {
-            networkModificationTreeService.assertStudyContainsNode(targetStudyUuid, targetNodeUuid);
-
-            List<RootNetworkEntity> studyRootNetworkEntities = rootNetworkService.getStudyRootNetworks(targetStudyUuid);
-            UUID groupUuid = networkModificationTreeService.getModificationGroupUuid(targetNodeUuid);
-
-            List<ModificationApplicationContext> modificationApplicationContexts = studyRootNetworkEntities.stream()
-                .map(rootNetworkEntity -> rootNetworkNodeInfoService.getNetworkModificationApplicationContext(rootNetworkEntity.getId(), targetNodeUuid, rootNetworkEntity.getNetworkUuid()))
-                .toList();
-
-            NetworkModificationsResult networkModificationResults = handleModifications.apply(groupUuid, modificationApplicationContexts);
-
-            handleNetworkModificationApplyResult(targetStudyUuid, targetNodeUuid, networkModificationResults, studyRootNetworkEntities);
-        } finally {
-            notificationService.emitModificationsUpdated(targetStudyUuid, targetNodeUuid, childrenUuids);
-        }
-        notificationService.emitElementUpdated(targetStudyUuid, userId);
-    }
-
-    private void handleNetworkModificationApplyResult(UUID targetStudyUuid, UUID targetNodeUuid,
-                                                      NetworkModificationsResult networkModificationResults,
-                                                      List<RootNetworkEntity> studyRootNetworkEntities) {
-        if (networkModificationResults != null) {
-            int index = 0;
-            // for each NetworkModificationResult, send an impact notification - studyRootNetworkEntities are ordered in the same way as networkModificationResults
-            for (Optional<NetworkModificationResult> modificationResultOpt : networkModificationResults.modificationResults()) {
-                if (modificationResultOpt.isPresent() && studyRootNetworkEntities.get(index) != null) {
-                    networkModificationTreeService.handleNetworkModificationApplyResult(targetStudyUuid, targetNodeUuid, studyRootNetworkEntities.get(index).getId(), modificationResultOpt.get());
-                }
-                index++;
-            }
-        }
-    }
-
-    private ReportPage getParentNodesReportLogs(UUID nodeUuid, UUID rootNetworkUuid, String messageFilter, Set<String> severityLevels, boolean paged, Pageable pageable) {
-        List<UUID> nodeIds = nodesTree(nodeUuid);
-        Map<UUID, UUID> modificationReportsMap = networkModificationTreeService.getModificationReports(nodeUuid, rootNetworkUuid);
-
-        List<UUID> reportUuids = nodeIds.stream()
-            .map(nodeId -> Optional.ofNullable(modificationReportsMap.get(nodeId))
-                    .or(() -> networkModificationTreeService.getReportUuid(nodeId, rootNetworkUuid)))
-            .filter(Optional::isPresent)
-            .map(Optional::get)
-            .toList();
-        return reportService.getPagedMultipleReportLogs(reportUuids, messageFilter, severityLevels, paged, pageable);
-    }
-
-    @Transactional(readOnly = true)
-    public ReportPage getReportLogs(UUID nodeUuid, UUID rootNetworkUuid, UUID reportId, String messageFilter, Set<String> severityLevels, boolean paged, Pageable pageable) {
-        if (reportId != null) {
-            return reportService.getPagedReportLogs(reportId, messageFilter, severityLevels, paged, pageable);
-        }
-        return getParentNodesReportLogs(nodeUuid, rootNetworkUuid, messageFilter, severityLevels, paged, pageable);
-    }
-
-    private String getSearchTermMatchesInParentNodesFilteredLogs(UUID nodeUuid, UUID rootNetworkUuid, Set<String> severityLevels, String messageFilter, String searchTerm, int pageSize) {
-        List<UUID> nodeIds = nodesTree(nodeUuid);
-        Map<UUID, UUID> modificationReportsMap = networkModificationTreeService.getModificationReports(nodeUuid, rootNetworkUuid);
-
-        List<UUID> reportUuids = nodeIds.stream()
-            .map(nodeId -> Optional.ofNullable(modificationReportsMap.get(nodeId))
-                    .or(() -> networkModificationTreeService.getReportUuid(nodeId, rootNetworkUuid)))
-            .filter(Optional::isPresent)
-            .map(Optional::get)
-            .toList();
-        return reportService.getSearchTermMatchesInMultipleFilteredLogs(reportUuids, severityLevels, messageFilter, searchTerm, pageSize);
-    }
-
-    @Transactional(readOnly = true)
-    public String getSearchTermMatchesInFilteredLogs(UUID nodeUuid, UUID rootNetworkUuid, UUID reportId, Set<String> severityLevels, String messageFilter, String searchTerm, int pageSize) {
-        if (reportId != null) {
-            return reportService.getSearchTermMatchesInFilteredLogs(reportId, severityLevels, messageFilter, searchTerm, pageSize);
-        }
-        return getSearchTermMatchesInParentNodesFilteredLogs(nodeUuid, rootNetworkUuid, severityLevels, messageFilter, searchTerm, pageSize);
-    }
-
-    private Set<String> getParentNodesAggregatedReportSeverities(UUID nodeUuid, UUID rootNetworkUuid) {
-        List<UUID> nodeIds = nodesTree(nodeUuid);
-        Set<String> severities = new HashSet<>();
-        Map<UUID, UUID> modificationReportsMap = networkModificationTreeService.getModificationReports(nodeUuid, rootNetworkUuid);
-
-        for (UUID nodeId : nodeIds) {
-            Optional<UUID> reportId = Optional.ofNullable(modificationReportsMap.get(nodeId))
-                    .or(() -> networkModificationTreeService.getReportUuid(nodeId, rootNetworkUuid));
-
-            reportId.ifPresent(uuid ->
-                    severities.addAll(reportService.getReportAggregatedSeverities(uuid))
-            );
-        }
-        return severities;
-    }
-
-    @Transactional(readOnly = true)
-    public Set<String> getAggregatedReportSeverities(UUID nodeUuid, UUID rootNetworkUuid, UUID reportId) {
-        if (reportId != null) {
-            return reportService.getReportAggregatedSeverities(reportId);
-        }
-        return getParentNodesAggregatedReportSeverities(nodeUuid, rootNetworkUuid);
-    }
-
-    @Transactional(readOnly = true)
-    public List<Report> getParentNodesReport(UUID nodeUuid, UUID rootNetworkUuid, boolean nodeOnlyReport, ReportType reportType, Set<String> severityLevels) {
-        AbstractNode nodeInfos = networkModificationTreeService.getNode(nodeUuid, rootNetworkUuid);
-
-        if (isNonRootNodeWithComputationReportType(nodeInfos, reportType)) {
-            UUID reportUuid = getReportUuidForNode(nodeUuid, rootNetworkUuid, reportType);
-            return reportUuid != null ? List.of(reportService.getReport(reportUuid, nodeUuid.toString(), severityLevels)) : Collections.emptyList();
-        } else if (nodeOnlyReport) {
-            return getNodeOnlyReport(nodeUuid, rootNetworkUuid, severityLevels);
-        } else {
-            return getAllModificationReports(nodeUuid, rootNetworkUuid, severityLevels);
-        }
-    }
-
-    private boolean isNonRootNodeWithComputationReportType(AbstractNode nodeInfos, ReportType reportType) {
-        return nodeInfos.getType() != NodeType.ROOT && reportType != ReportType.NETWORK_MODIFICATION;
-    }
-
-    private UUID getReportUuidForNode(UUID nodeUuid, UUID rootNetworkUuid, ReportType reportType) {
-        return networkModificationTreeService.getComputationReports(nodeUuid, rootNetworkUuid).get(reportType.name());
-    }
-
-    private List<Report> getNodeOnlyReport(UUID nodeUuid, UUID rootNetworkUuid, Set<String> severityLevels) {
-        return networkModificationTreeService.getReportUuid(nodeUuid, rootNetworkUuid)
-                .map(uuid -> List.of(reportService.getReport(uuid, nodeUuid.toString(), severityLevels)))
-                .orElse(Collections.emptyList());
-    }
-
-    private List<Report> getAllModificationReports(UUID nodeUuid, UUID rootNetworkUuid, Set<String> severityLevels) {
-        List<UUID> nodeIds = nodesTree(nodeUuid);
-        List<Report> modificationReports = new ArrayList<>();
-        Map<UUID, UUID> modificationReportsMap = networkModificationTreeService.getModificationReports(nodeUuid, rootNetworkUuid);
-
-        for (UUID nodeId : nodeIds) {
-            Optional<UUID> reportId = Optional.ofNullable(modificationReportsMap.get(nodeId))
-                    .or(() -> networkModificationTreeService.getReportUuid(nodeId, rootNetworkUuid));
-
-            reportId.ifPresent(uuid ->
-                    modificationReports.add(reportService.getReport(uuid, nodeId.toString(), severityLevels))
-            );
-        }
-
-        return modificationReports;
-    }
-
-    private List<UUID> nodesTree(UUID nodeUuid) {
-        List<UUID> nodeIds = new ArrayList<>();
-        nodeIds.add(nodeUuid);
-        Optional<UUID> parentUuid = networkModificationTreeService.getParentNodeUuid(nodeUuid);
-
-        while (parentUuid.isPresent()) {
-            nodeIds.add(parentUuid.get());
-            parentUuid = networkModificationTreeService.getParentNodeUuid(parentUuid.get());
-        }
-
-        Collections.reverse(nodeIds);
-        return nodeIds;
     }
 
     public void notify(@NonNull UUID studyUuid) {
@@ -2148,118 +924,6 @@ public class StudyService {
 
     // --- Dynamic Mapping service methods END --- //
 
-    public String getNetworkElementsIds(UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds, boolean inUpstreamBuiltParentNode, String equipmentType, List<Double> nominalVoltages) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return networkMapService.getElementsIds(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-                substationsIds, equipmentType, nominalVoltages);
-    }
-
-    @Transactional(readOnly = true)
-    public String getVoltageInitModifications(@NonNull UUID nodeUuid, @NonNull UUID rootNetworkUuid) {
-        // get modifications group uuid associated to voltage init results
-        UUID resultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, ComputationType.VOLTAGE_INITIALIZATION);
-        if (resultUuid == null) {
-            throw new StudyException(NO_VOLTAGE_INIT_RESULTS_FOR_NODE, String.format("Missing results for rootNetwork %s on node %s", rootNetworkUuid, nodeUuid));
-        }
-        UUID voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
-        return networkModificationRestService.getModifications(voltageInitModificationsGroupUuid, false, false, null);
-    }
-
-    @Transactional
-    public void insertVoltageInitModifications(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
-        // get modifications group uuid associated to voltage init results
-        UUID resultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, ComputationType.VOLTAGE_INITIALIZATION);
-        if (resultUuid == null) {
-            throw new StudyException(NO_VOLTAGE_INIT_RESULTS_FOR_NODE, String.format("Missing results for rootNetwork %s on node %s", rootNetworkUuid, nodeUuid));
-        }
-        UUID voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
-
-        List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
-        try {
-            networkModificationTreeService.assertStudyContainsNode(studyUuid, nodeUuid);
-
-            networkModificationTreeService.invalidateNodeTreeWithLF(studyUuid, nodeUuid, rootNetworkUuid, InvalidateNodeTreeParameters.ComputationsInvalidationMode.PRESERVE_VOLTAGE_INIT_RESULTS);
-
-            // voltageInit modification should apply only on the root network where the computation has been made:
-            // - application context will point to the computation root network only
-            // - after creation, we deactivate the new modification for all other root networks
-            List<RootNetworkEntity> studyRootNetworkEntities = rootNetworkService.getStudyRootNetworks(studyUuid);
-            List<ModificationApplicationContext> modificationApplicationContexts = new ArrayList<>();
-            List<String> rootNetworkTagsToDeactivate = new ArrayList<>();
-            studyRootNetworkEntities.forEach(rootNetworkEntity -> {
-                if (rootNetworkUuid.equals(rootNetworkEntity.getId())) {
-                    modificationApplicationContexts.add(rootNetworkNodeInfoService.getNetworkModificationApplicationContext(rootNetworkEntity.getId(), nodeUuid, rootNetworkEntity.getNetworkUuid()));
-                } else {
-                    rootNetworkTagsToDeactivate.add(rootNetworkEntity.getTag());
-                }
-            });
-            // duplicate the modification created by voltageInit server into the current node
-            NetworkModificationsResult networkModificationResults = networkModificationRestService.duplicateModificationsFromGroup(networkModificationTreeService.getModificationGroupUuid(nodeUuid),
-                    voltageInitModificationsGroupUuid, Pair.of(List.of(), modificationApplicationContexts), userId);
-
-            // We expect a single voltageInit modification in the result list
-            if (networkModificationResults != null && networkModificationResults.modificationUuids().size() == 1) {
-                List<UUID> createdModificationUuids = List.of(networkModificationResults.modificationUuids().getFirst());
-                rootNetworkTagsToDeactivate.forEach(rootNetworkTag ->
-                    networkModificationRestService.updateRootNetworkApplicability(createdModificationUuids, rootNetworkTag, false, userId));
-                // The modification was applied only on rootNetworkUuid, so the single result must be attributed to it
-                networkModificationResults.modificationResults().getFirst()
-                    .ifPresent(result -> networkModificationTreeService.handleNetworkModificationApplyResult(studyUuid, nodeUuid, rootNetworkUuid, result));
-            }
-
-            voltageInitRestService.resetModificationsGroupUuid(resultUuid);
-
-            // send notification voltage init result has changed
-            notificationService.emitStudyChanged(studyUuid, nodeUuid, rootNetworkUuid, NotificationService.UPDATE_TYPE_VOLTAGE_INIT_RESULT);
-        } finally {
-            notificationService.emitModificationsUpdated(studyUuid, nodeUuid, childrenUuids);
-        }
-        notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    @Transactional(readOnly = true)
-    public String evaluateFilter(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String filter) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return filterService.evaluateFilter(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid), filter);
-    }
-
-    @Transactional(readOnly = true)
-    public List<String> evaluateGlobalFilter(@NonNull final UUID nodeUuid, @NonNull final UUID rootNetworkUuid,
-                                             @NonNull final List<EquipmentType> equipmentTypes, @NonNull final GlobalFilter filter) {
-        return filterService.evaluateGlobalFilter(
-            rootNetworkService.getNetworkUuid(rootNetworkUuid),
-            networkModificationTreeService.getVariantId(getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, true), rootNetworkUuid),
-            equipmentTypes,
-            filter
-        );
-    }
-
-    @Transactional
-    public String getNetworkElementsInfosFromFilters(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, EquipmentType equipmentType, String infoType, List<UUID> filterUuids) {
-        // Get the requested info for the filtered equipment ids
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, true);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        // Get the list of equipment ids that match the filter
-        List<String> equipmentIds = filterService.evaluateFiltersToNetworkElementIds(networkUuid, filterUuids, variantId);
-        LoadFlowParameters loadFlowParameters = loadFlowService.getCommonParameters(studyEntity);
-
-        return networkMapService.getElementsInfosByIds(
-            networkUuid,
-            variantId,
-            String.valueOf(equipmentType),
-            infoType,
-            getOptionalParameters(String.valueOf(equipmentType), studyEntity, loadFlowParameters),
-            equipmentIds
-        );
-    }
-
-    @Transactional(readOnly = true)
-    public String exportFilter(UUID rootNetworkUuid, UUID filterUuid) {
-        return filterService.exportFilter(rootNetworkService.getNetworkUuid(rootNetworkUuid), filterUuid);
-    }
-
     @Transactional(readOnly = true)
     public String exportFilterFromFirstRootNetwork(UUID studyUuid, UUID filterUuid) {
         StudyEntity studyEntity = getStudy(studyUuid);
@@ -2272,74 +936,12 @@ public class StudyService {
         return filterService.evaluateFilters(studyEntity.getFirstRootNetwork().getNetworkUuid(), filters);
     }
 
-    public String exportFilters(UUID rootNetworkUuid, List<UUID> filtersUuid, UUID nodeUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        return filterService.exportFilters(rootNetworkService.getNetworkUuid(rootNetworkUuid), filtersUuid, variantId);
-    }
-
-    @Transactional
-    public NetworkModificationNode createNode(UUID studyUuid, UUID nodeId, NetworkModificationNode nodeInfo, InsertMode insertMode, String userId) {
-        StudyEntity study = getStudy(studyUuid);
-        networkModificationTreeService.assertCreateNode(nodeId, nodeInfo.getNodeType(), insertMode);
-        NetworkModificationNode newNode = networkModificationTreeService.createNode(study, nodeId, nodeInfo, insertMode, userId);
-
-        UUID parentUuid = networkModificationTreeService.getParentNodeUuid(newNode.getId()).orElse(null);
-        notificationService.emitNodeInserted(study.getId(), parentUuid, newNode.getId(), insertMode, nodeId);
-        // userId is null when creating initial nodes, we don't need to send element update notifications in this case
-        if (userId != null) {
-            notificationService.emitElementUpdated(study.getId(), userId);
-        }
-        return newNode;
-    }
-
-    @Transactional(readOnly = true)
-    public List<UUID> getRootNetworksToBuildNewNode(UUID studyUuid, UUID parentNodeUuid, NetworkModificationNode newNode) {
-        if (!newNode.isSecurityNode() || !networkModificationTreeService.isRootOrConstructionNode(parentNodeUuid)) {
-            return List.of();
-        }
-        return rootNetworkService.getStudyRootNetworks(studyUuid).stream().map(RootNetworkEntity::getId).toList();
-    }
-
-    @Transactional
-    public NetworkModificationNode createSequence(UUID studyUuid, UUID parentNodeUuid, NodeSequenceType nodeSequenceType, String userId) {
-        StudyEntity study = getStudy(studyUuid);
-        networkModificationTreeService.assertIsRootOrConstructionNode(parentNodeUuid);
-
-        NetworkModificationNode newParentNode = networkModificationTreeService.createTreeNodeFromNodeSequence(study, parentNodeUuid, nodeSequenceType);
-
-        notificationService.emitSubtreeInserted(study.getId(), newParentNode.getId(), parentNodeUuid);
-        // userId is null when creating initial nodes, we don't need to send element update notifications in this case
-        if (userId != null) {
-            notificationService.emitElementUpdated(study.getId(), userId);
-        }
-        return newParentNode;
-    }
-
     private List<RootNetworkInfos> getStudyRootNetworksInfos(UUID studyUuid) {
         List<RootNetworkEntity> rootNetworkEntities = rootNetworkService.getStudyRootNetworks(studyUuid);
         // using the Hibernate First-Level Cache or Persistence Context
         // cf.https://vladmihalcea.com/spring-data-jpa-multiplebagfetchexception/
         rootNetworkService.getRootNetworkInfosWithLinksInfos(studyUuid);
         return rootNetworkEntities.stream().map(rootNetworkEntity -> rootNetworkEntity.toDto(objectMapper)).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<BasicRootNetworkInfos> getAllBasicRootNetworkInfos(UUID studyUuid) {
-        return Stream
-            .concat(
-                getExistingRootNetworkInfos(studyUuid).stream(),
-                rootNetworkService.geRootNetworkRequests(studyUuid).stream().filter(s -> s.getActionRequest() == RootNetworkAction.ROOT_NETWORK_CREATION).map(RootNetworkRequestEntity::toBasicDto))
-            .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<BasicRootNetworkInfos> getExistingBasicRootNetworkInfos(UUID studyUuid) {
-        return getExistingRootNetworkInfos(studyUuid);
-    }
-
-    private List<BasicRootNetworkInfos> getExistingRootNetworkInfos(UUID studyUuid) {
-        return rootNetworkService.getStudyRootNetworks(studyUuid).stream().map(RootNetworkEntity::toBasicDto).toList();
     }
 
     @Transactional(readOnly = true)
@@ -2510,49 +1112,6 @@ public class StudyService {
             }
         });
         return studyEntity.isPresent();
-    }
-
-    private List<CurrentLimitViolationInfos> getCurrentLimitViolations(UUID nodeUuid, UUID rootNetworkUuid) {
-        UUID resultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, LOAD_FLOW);
-        if (resultUuid == null) {
-            return List.of();
-        }
-        return loadflowRestService.getCurrentLimitViolations(resultUuid)
-            .stream()
-            .map(l -> new CurrentLimitViolationInfos(l.getSubjectId(), null))
-            .toList();
-    }
-
-    public Map<ComputationType, String> getAllComputationsStatus(@NonNull UUID studyUuid, @NonNull UUID rootNetworkUuid, @NonNull UUID nodeUuid) {
-        assertIsStudyExist(studyUuid);
-        Map<ComputationType, String> allComputationStatus = new EnumMap<>(ComputationType.class);
-        allComputationStatus.put(LOAD_FLOW, rootNetworkNodeInfoService.getLoadFlowStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(SECURITY_ANALYSIS, rootNetworkNodeInfoService.getSecurityAnalysisStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(PCC_MIN, rootNetworkNodeInfoService.getPccMinStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(ASYMMETRICAL_LOAD, rootNetworkNodeInfoService.getAsymmetricalLoadStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(LOGICAL_CONTROLS, rootNetworkNodeInfoService.getLogicalControlsStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(DYNAMIC_MARGIN_CALCULATION, rootNetworkNodeInfoService.getDynamicMarginCalculationStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(DYNAMIC_SECURITY_ANALYSIS, rootNetworkNodeInfoService.getDynamicSecurityAnalysisStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(DYNAMIC_SIMULATION, rootNetworkNodeInfoService.getDynamicSimulationStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(STATE_ESTIMATION, rootNetworkNodeInfoService.getStateEstimationStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(SENSITIVITY_ANALYSIS, rootNetworkNodeInfoService.getSensitivityAnalysisStatus(nodeUuid, rootNetworkUuid));
-        allComputationStatus.put(SHORT_CIRCUIT_ONE_BUS, rootNetworkNodeInfoService.getShortCircuitAnalysisStatus(nodeUuid, rootNetworkUuid, ShortcircuitAnalysisType.ONE_BUS));
-        allComputationStatus.put(SHORT_CIRCUIT, rootNetworkNodeInfoService.getShortCircuitAnalysisStatus(nodeUuid, rootNetworkUuid, ShortcircuitAnalysisType.ALL_BUSES));
-        allComputationStatus.put(VOLTAGE_INITIALIZATION, rootNetworkNodeInfoService.getVoltageInitStatus(nodeUuid, rootNetworkUuid));
-        return allComputationStatus;
-    }
-
-    public void invalidateStudyRootNetwork(UUID studyUuid, UUID rootNetworkUuid, String userId, boolean updateCase) {
-        rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkUuid);
-        var rootNodeUuid = networkModificationTreeService.getStudyRootNodeUuid(studyUuid);
-        // First we unbuild all nodes
-        doUnbuildNodeTree(studyUuid, rootNodeUuid, true, userId);
-        // Then we erase data linked to root node on all root networks
-        rootNetworkService.invalidateRootNetworkRemoteInfos(List.of(rootNetworkService.getRootNetworkInfos(rootNetworkUuid)), true, false);
-        if (!updateCase) {
-            rootNetworkService.updateRootNetworkIndexationStatus(studyUuid, rootNetworkUuid, RootNetworkIndexationStatus.NOT_INDEXED);
-        }
-        notificationService.emitRootNetworksUpdated(studyUuid);
     }
 
     public UUID consumeQuota(ComputationType computationType, String userId) {

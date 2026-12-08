@@ -14,8 +14,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
+import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
-import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.logicalcontrols.LogicalControlsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,16 +39,16 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.COMPUTE;
 @Tag(name = "Study server - Logical controls")
 public class LogicalControlsController {
     private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
-    private final StudyService studyService;
     private final LogicalControlsService logicalControlsService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
+    private final NetworkModificationTreeService networkModificationTreeService;
 
-    public LogicalControlsController(RootNetworkNodeInfoService rootNetworkNodeInfoService, StudyService studyService, LogicalControlsService logicalControlsService,
-                                     NodeActivityRunnerService nodeActivityRunnerService) {
+    public LogicalControlsController(RootNetworkNodeInfoService rootNetworkNodeInfoService, LogicalControlsService logicalControlsService,
+                                     NodeActivityRunnerService nodeActivityRunnerService, NetworkModificationTreeService networkModificationTreeService) {
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
-        this.studyService = studyService;
         this.logicalControlsService = logicalControlsService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
+        this.networkModificationTreeService = networkModificationTreeService;
     }
 
     @PostMapping(value = "/run")
@@ -58,7 +58,7 @@ public class LogicalControlsController {
     public ResponseEntity<Void> runLogicalControls(@Parameter(description = "studyUuid") @PathVariable("studyUuid") UUID studyUuid,
                                                    @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                                    @Parameter(description = "nodeUuid") @PathVariable("nodeUuid") UUID nodeUuid) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // no quota on this computation
         nodeActivityRunnerService.runWith(COMPUTE, studyUuid, rootNetworkUuid, List.of(nodeUuid),
@@ -93,7 +93,7 @@ public class LogicalControlsController {
         if (request.getParameterMap().containsKey(QUERY_PARAM_FILTERS) || request.getParameterMap().containsKey(QUERY_PARAM_SORT)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only global filters are supported on logical controls results");
         }
-        studyService.assertIsRootNetworkAndNodeInStudy(studyUuid, rootNetworkUuid, nodeUuid);
+        networkModificationTreeService.assertIsRootNetworkAndNodeInStudy(studyUuid, rootNetworkUuid, nodeUuid);
         String result = logicalControlsService.getLogicalControlsResult(nodeUuid, rootNetworkUuid, globalFilters);
         return result != null ? ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(result) :
                 ResponseEntity.noContent().build();

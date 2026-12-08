@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
+import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.securityanalysis.SecurityAnalysisResultType;
@@ -44,13 +45,16 @@ public class SecurityAnalysisController {
     private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
     private final SecurityAnalysisService securityAnalysisService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
+    private final NetworkModificationTreeService networkModificationTreeService;
 
     public SecurityAnalysisController(StudyService studyService, RootNetworkNodeInfoService rootNetworkNodeInfoService,
-                                      SecurityAnalysisService securityAnalysisService, NodeActivityRunnerService nodeActivityRunnerService) {
+                                      SecurityAnalysisService securityAnalysisService, NodeActivityRunnerService nodeActivityRunnerService,
+                                      NetworkModificationTreeService networkModificationTreeService) {
         this.studyService = studyService;
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
         this.securityAnalysisService = securityAnalysisService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
+        this.networkModificationTreeService = networkModificationTreeService;
     }
 
     @PostMapping(value = "/run")
@@ -60,7 +64,7 @@ public class SecurityAnalysisController {
     public ResponseEntity<Void> runSecurityAnalysis(@Parameter(description = "studyUuid") @PathVariable("studyUuid") UUID studyUuid,
                                                     @Parameter(description = "rootNetworkUuid") @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                                     @Parameter(description = "nodeUuid") @PathVariable("nodeUuid") UUID nodeUuid) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         QuotaRunner.runComputationWithQuota(studyService, SECURITY_ANALYSIS, userId, quotaId ->
             nodeActivityRunnerService.runWith(COMPUTE, studyUuid, rootNetworkUuid, List.of(nodeUuid),

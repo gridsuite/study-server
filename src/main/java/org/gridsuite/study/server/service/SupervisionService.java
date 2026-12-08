@@ -110,6 +110,8 @@ public class SupervisionService {
     private final RestClient restClient;
 
     public static final String SUPERVISION_USER = "Supervision";
+    private final NodeService studyNodeService;
+    private final RootNetworkStudyService rootNetworkStudyService;
 
     public SupervisionService(StudyService studyService,
                               NetworkModificationTreeService networkModificationTreeService, LoadFlowService loadFlowService,
@@ -133,7 +135,7 @@ public class SupervisionService {
                               RootNetworkService rootNetworkService,
                               StudyRepository studyRepository,
                               NetworkModificationRestService networkModificationService,
-                              RestClient restClient) {
+                              RestClient restClient, NodeService studyNodeService, RootNetworkStudyService rootNetworkStudyService) {
 
         this.studyService = studyService;
         this.networkModificationTreeService = networkModificationTreeService;
@@ -159,6 +161,8 @@ public class SupervisionService {
         this.studyRepository = studyRepository;
         this.networkModificationService = networkModificationService;
         this.restClient = restClient;
+        this.studyNodeService = studyNodeService;
+        this.rootNetworkStudyService = rootNetworkStudyService;
     }
 
     @Transactional
@@ -487,7 +491,7 @@ public class SupervisionService {
     public void unbuildAllNodes(UUID studyUuid) {
         AtomicReference<Long> startTime = new AtomicReference<>();
         startTime.set(System.nanoTime());
-        studyService.unbuildNodeTree(studyUuid, networkModificationTreeService.getStudyRootNodeUuid(studyUuid), SUPERVISION_USER);
+        studyNodeService.unbuildNodeTree(studyUuid, networkModificationTreeService.getStudyRootNodeUuid(studyUuid), SUPERVISION_USER);
 
         LOGGER.trace("Nodes builds deletion for study {} in : {} seconds", studyUuid, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
     }
@@ -515,7 +519,7 @@ public class SupervisionService {
         studyService.getStudies().forEach(study -> {
             List<RootNetworkInfos> rootNetworkInfos = rootNetworkService.getRootNetworkInfosWithLinksInfos(study.getId());
             for (RootNetworkInfos rootNetworkInfo : rootNetworkInfos) {
-                studyService.updateRootNetworkIndexationStatus(study.getId(), rootNetworkInfo.getId(), RootNetworkIndexationStatus.NOT_INDEXED);
+                rootNetworkStudyService.updateRootNetworkIndexationStatus(study.getId(), rootNetworkInfo.getId(), RootNetworkIndexationStatus.NOT_INDEXED);
             }
         });
     }
@@ -535,4 +539,3 @@ public class SupervisionService {
         }
     }
 }
-

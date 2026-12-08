@@ -9,6 +9,7 @@ package org.gridsuite.study.server.controller;
 import org.gridsuite.study.server.networkmodificationtree.dto.InsertMode;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.service.StudyService;
+import org.gridsuite.study.server.service.TreeService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,9 @@ class DuplicateTreeAuthorizationTest {
     private final UUID subtree = UUID.randomUUID();
     private final UUID reference = UUID.randomUUID();
     private AnnotationConfigApplicationContext context;
-    private StudyController controller;
+    private TreeController controller;
+    private StudyController studyController;
+    private TreeService treeService;
     private StudyService studyService;
     private NodeActivityRunnerService nodeActivityRunnerService;
     private AuthorizationStub authorization;
@@ -39,11 +42,14 @@ class DuplicateTreeAuthorizationTest {
     @BeforeEach
     void setUp() {
         context = new AnnotationConfigApplicationContext();
+        context.getBeanFactory().registerSingleton("treeService", mock(TreeService.class));
         context.getBeanFactory().registerSingleton("studyService", mock(StudyService.class));
         context.getBeanFactory().registerSingleton("nodeActivityRunnerService", mock(NodeActivityRunnerService.class));
         context.register(Config.class);
         context.refresh();
-        controller = context.getBean(StudyController.class);
+        controller = context.getBean(TreeController.class);
+        studyController = context.getBean(StudyController.class);
+        treeService = context.getBean(TreeService.class);
         studyService = context.getBean(StudyService.class);
         nodeActivityRunnerService = context.getBean(NodeActivityRunnerService.class);
         doAnswer(invocation -> {
@@ -66,21 +72,21 @@ class DuplicateTreeAuthorizationTest {
         authorization.writable = target;
         authorization.readable = source;
         assertEquals(200, controller.duplicateSubtree(target, source, subtree, reference).getStatusCode().value());
-        verify(studyService).duplicateStudySubtree(source, target, subtree, reference, "user");
+        verify(treeService).duplicateStudySubtree(source, target, subtree, reference, "user");
     }
 
     @Test
     void deniesCopyWithoutTargetWriteAccess() {
         authorization.readable = source;
         assertThrows(AccessDeniedException.class, () -> controller.duplicateSubtree(target, source, subtree, reference));
-        verifyNoInteractions(studyService);
+        verifyNoInteractions(treeService);
     }
 
     @Test
     void deniesCopyWithoutSourceReadAccess() {
         authorization.writable = target;
         assertThrows(AccessDeniedException.class, () -> controller.duplicateSubtree(target, source, subtree, reference));
-        verifyNoInteractions(studyService);
+        verifyNoInteractions(treeService);
     }
 
     @Test
@@ -88,21 +94,21 @@ class DuplicateTreeAuthorizationTest {
         authorization.writable = target;
         authorization.readable = target;
         assertEquals(200, controller.duplicateSubtree(target, target, subtree, reference).getStatusCode().value());
-        verify(studyService).duplicateStudySubtree(target, target, subtree, reference, "user");
+        verify(treeService).duplicateStudySubtree(target, target, subtree, reference, "user");
     }
 
     @Test
     void allowsNodeCopyWithoutSourceWhenTargetIsReadableAndWritable() {
         authorization.writable = target;
         authorization.readable = target;
-        assertEquals(200, controller.duplicateNode(target, null, subtree, reference, InsertMode.CHILD).getStatusCode().value());
+        assertEquals(200, studyController.duplicateNode(target, null, subtree, reference, InsertMode.CHILD).getStatusCode().value());
         verify(studyService).duplicateStudyNode(target, target, subtree, reference, InsertMode.CHILD, "user");
     }
 
     @Test
     void deniesNodeCopyWithoutSourceWhenTargetIsNotReadable() {
         authorization.writable = target;
-        assertThrows(AccessDeniedException.class, () -> controller.duplicateNode(target, null, subtree, reference, InsertMode.CHILD));
+        assertThrows(AccessDeniedException.class, () -> studyController.duplicateNode(target, null, subtree, reference, InsertMode.CHILD));
         verifyNoInteractions(studyService, nodeActivityRunnerService);
     }
 
@@ -110,7 +116,7 @@ class DuplicateTreeAuthorizationTest {
     void allowsNodeCopyFromReadableSource() {
         authorization.writable = target;
         authorization.readable = source;
-        assertEquals(200, controller.duplicateNode(target, source, subtree, reference, InsertMode.CHILD).getStatusCode().value());
+        assertEquals(200, studyController.duplicateNode(target, source, subtree, reference, InsertMode.CHILD).getStatusCode().value());
         verify(studyService).duplicateStudyNode(source, target, subtree, reference, InsertMode.CHILD, "user");
     }
 
@@ -118,14 +124,14 @@ class DuplicateTreeAuthorizationTest {
     void deniesNodeCopyFromUnreadableSource() {
         authorization.writable = target;
         authorization.readable = target;
-        assertThrows(AccessDeniedException.class, () -> controller.duplicateNode(target, source, subtree, reference, InsertMode.CHILD));
+        assertThrows(AccessDeniedException.class, () -> studyController.duplicateNode(target, source, subtree, reference, InsertMode.CHILD));
         verifyNoInteractions(studyService, nodeActivityRunnerService);
     }
 
     @Test
     void deniesNodeCopyWithoutTargetWriteAccess() {
         authorization.readable = target;
-        assertThrows(AccessDeniedException.class, () -> controller.duplicateNode(target, null, subtree, reference, InsertMode.CHILD));
+        assertThrows(AccessDeniedException.class, () -> studyController.duplicateNode(target, null, subtree, reference, InsertMode.CHILD));
         verifyNoInteractions(studyService, nodeActivityRunnerService);
     }
 
@@ -151,8 +157,13 @@ class DuplicateTreeAuthorizationTest {
         }
 
         @Bean
+        TreeController treeController(TreeService treeService, NodeActivityRunnerService nodeActivityRunnerService) {
+            return new TreeController(null, nodeActivityRunnerService, null, null, treeService);
+        }
+
+        @Bean
         StudyController studyController(StudyService studyService, NodeActivityRunnerService nodeActivityRunnerService) {
-            return new StudyController(studyService, null, null, null, null, null, null, null, nodeActivityRunnerService, null, null, null, null, null);
+            return new StudyController(studyService, null, null, null, null, null, null, nodeActivityRunnerService, null, null, null);
         }
     }
 }
