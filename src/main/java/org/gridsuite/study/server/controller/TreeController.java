@@ -26,13 +26,14 @@ import org.gridsuite.study.server.service.networkmodification.NetworkModificatio
 import org.springframework.data.util.Pair;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import static org.gridsuite.study.server.StudyConstants.HEADER_USER_ID;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.*;
 
 /**
@@ -67,12 +68,13 @@ public class TreeController {
         @ApiResponse(responseCode = "200", description = "The node was successfully created"),
         @ApiResponse(responseCode = "403", description = "The node can't be copied above the root node nor around itself"),
         @ApiResponse(responseCode = "404", description = "The source study or node doesn't exist")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> cutAndPasteNode(@PathVariable("studyUuid") UUID studyUuid,
                                                 @Parameter(description = "The node we want to cut") @RequestParam("nodeToCutUuid") UUID nodeToCutUuid,
                                                 @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid,
                                                 @Parameter(description = "The position where the node will be pasted relative to the reference node")
-                                                @RequestParam(name = "insertMode") InsertMode insertMode,
-                                                @RequestHeader(HEADER_USER_ID) String userId) {
+                                                @RequestParam(name = "insertMode") InsertMode insertMode) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationTreeService.assertIsNodeNotReadOnly(nodeToCutUuid);
         // the node leaves its former parent, so its own children are reparented there whatever the insert mode
         List<UUID> heldNodes = Stream.concat(Stream.of(nodeToCutUuid), insertMode.isChild() ? Stream.empty() : Stream.of(referenceNodeUuid)).distinct().toList();
@@ -86,6 +88,7 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "network modification tree"),
         @ApiResponse(responseCode = "404", description = "The study or the node not found")})
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<RootNode> getNetworkModificationTree(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                                                @Parameter(description = "root network uuid") @RequestParam(value = "rootNetworkUuid", required = false) UUID rootNetworkUuid) {
         RootNode rootNode = networkModificationTreeService.getStudyTreeWithReferencesInfos(studyUuid, rootNetworkUuid);
@@ -97,6 +100,7 @@ public class TreeController {
     @GetMapping(value = "/node-activities")
     @Operation(summary = "Get the activities running in a study")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "The running activities, empty when the study is idle"))
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<List<NodeActivityInfos>> getNodeActivities(
             @Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(nodeActivityService.getActivities(studyUuid));
@@ -108,10 +112,11 @@ public class TreeController {
         @ApiResponse(responseCode = "200", description = "The subtree was successfully created"),
         @ApiResponse(responseCode = "403", description = "The subtree can't be copied above the root node nor around itself"),
         @ApiResponse(responseCode = "404", description = "The source study or subtree doesn't exist")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> cutAndPasteNodeSubtree(@PathVariable("studyUuid") UUID studyUuid,
            @Parameter(description = "The parent node of the subtree we want to cut") @RequestParam("subtreeToCutParentNodeUuid") UUID subtreeToCutParentNodeUuid,
-           @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid,
-           @RequestHeader(HEADER_USER_ID) String userId) {
+           @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationTreeService.assertIsNodeNotReadOnly(subtreeToCutParentNodeUuid);
         // a subtree always attaches as a child at the destination, reparenting nothing there
         nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, List.of(subtreeToCutParentNodeUuid),
@@ -125,12 +130,13 @@ public class TreeController {
         @ApiResponse(responseCode = "200", description = "The subtree was successfully created"),
         @ApiResponse(responseCode = "403", description = "The subtree can't be copied above the root node nor around itself"),
         @ApiResponse(responseCode = "404", description = "The source study or subtree doesn't exist")})
+    @PreAuthorize("@authorizationService.canWrite(#targetStudyUuid) and @authorizationService.canRead(#sourceStudyUuid)")
     public ResponseEntity<Void> duplicateSubtree(@Parameter(description = "The study where we want to copy the node") @PathVariable("studyUuid") UUID targetStudyUuid,
                                                  @Parameter(description = "The copied node original study") @RequestParam(value = "sourceStudyUuid") UUID sourceStudyUuid,
                                                  @Parameter(description = "The parent node of the subtree we want to cut")
                                                  @RequestParam("subtreeToCopyParentNodeUuid") UUID subtreeToCopyParentNodeUuid,
-                                                 @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid,
-                                                 @RequestHeader(HEADER_USER_ID) String userId) {
+                                                 @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // added as a child of the reference, and the origin subtree is only read: nothing to hold
         treeService.duplicateStudySubtree(sourceStudyUuid, targetStudyUuid, subtreeToCopyParentNodeUuid, referenceNodeUuid, userId);
         return ResponseEntity.ok().build();
@@ -141,12 +147,13 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The node has been added"),
         @ApiResponse(responseCode = "404", description = "The study or the node not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<NetworkModificationNode> createNode(@RequestBody NetworkModificationNode node,
                                                               @Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                                               @Parameter(description = "parent id of the node created") @PathVariable(name = "id") UUID referenceId,
                                                               @Parameter(description = "node is inserted before the given node ID") @RequestParam(name = "mode", required = false,
-                                                                      defaultValue = "CHILD") InsertMode insertMode,
-                                                              @RequestHeader(HEADER_USER_ID) String userId) {
+                                                                      defaultValue = "CHILD") InsertMode insertMode) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
 
         NetworkModificationNode newNode = nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, insertMode.isChild() ? List.of() : List.of(referenceId),
                 () -> treeService.createNode(studyUuid, referenceId, node, insertMode, userId));
@@ -160,11 +167,12 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The node sequence has been added"),
         @ApiResponse(responseCode = "404", description = "The study or the node not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<NetworkModificationNode> createSequence(
             @Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
             @Parameter(description = "parent id of the node created") @PathVariable(name = "id") UUID referenceId,
-            @Parameter(description = "sequence to create") @RequestParam("sequenceType") NodeSequenceType nodeSequenceType,
-            @RequestHeader(HEADER_USER_ID) String userId) {
+            @Parameter(description = "sequence to create") @RequestParam("sequenceType") NodeSequenceType nodeSequenceType) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // a sequence is added as a child at every level, so it reparents nothing and holds nothing
         NetworkModificationNode sequenceParentNode = treeService.createSequence(studyUuid, referenceId, nodeSequenceType, userId);
         buildNewNode(studyUuid, referenceId, sequenceParentNode, userId);
@@ -176,10 +184,11 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Nodes have been successfully deleted"),
         @ApiResponse(responseCode = "404", description = "The study or the nodes not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> deleteNodes(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                             @Parameter(description = "ids of children to remove") @RequestParam("ids") List<UUID> nodeIds,
-                                            @Parameter(description = "deleteChildren") @RequestParam(value = "deleteChildren", defaultValue = "false") boolean deleteChildren,
-                                            @RequestHeader(HEADER_USER_ID) String userId) {
+                                            @Parameter(description = "deleteChildren") @RequestParam(value = "deleteChildren", defaultValue = "false") boolean deleteChildren) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         nodeActivityRunnerService.runWith(DELETE_NODES, studyUuid, nodeIds,
                 () -> treeService.deleteNodes(studyUuid, nodeIds, deleteChildren, userId, true));
         return ResponseEntity.ok().build();
@@ -191,10 +200,11 @@ public class TreeController {
         @ApiResponse(responseCode = "200", description = "The node has been successfully moved to trash"),
         @ApiResponse(responseCode = "403", description = "The node can't be moved to trash"),
         @ApiResponse(responseCode = "404", description = "The study or the node not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> stashNode(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                           @Parameter(description = "id of child to delete (move to trash)") @PathVariable("id") UUID nodeId,
-                                          @Parameter(description = "to stash a node with its children") @RequestParam(value = "stashChildren", defaultValue = "false") boolean stashChildren,
-                                          @RequestHeader(HEADER_USER_ID) String userId) {
+                                          @Parameter(description = "to stash a node with its children") @RequestParam(value = "stashChildren", defaultValue = "false") boolean stashChildren) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationTreeService.assertIsNodeNotReadOnly(nodeId);
         nodeActivityRunnerService.runWith(DELETE_NODES, studyUuid, List.of(nodeId),
                 () -> treeService.stashNode(studyUuid, nodeId, stashChildren, userId));
@@ -205,6 +215,7 @@ public class TreeController {
     @Operation(summary = "Get the list of nodes in the trash for a given study")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The list of nodes in the trash")})
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<List<Pair<AbstractNode, Integer>>> getStashedNodes(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid) {
         return ResponseEntity.ok().body(treeService.getStashedNodes(studyUuid));
     }
@@ -213,10 +224,11 @@ public class TreeController {
     @Operation(summary = "restore nodes below the given anchor node")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The list of nodes in the trash")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> restoreNodes(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                              @Parameter(description = "ids of nodes to restore") @RequestParam("ids") List<UUID> nodeIds,
-                                             @Parameter(description = "id of node below which the node will be restored") @RequestParam("anchorNodeId") UUID anchorNodeId,
-                                             @RequestHeader(HEADER_USER_ID) String userId) {
+                                             @Parameter(description = "id of node below which the node will be restored") @RequestParam("anchorNodeId") UUID anchorNodeId) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // the restored nodes land under the anchor, so it is held exactly as an insertion under it would be
         nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, List.of(anchorNodeId),
                 () -> treeService.restoreNodes(studyUuid, nodeIds, anchorNodeId, userId));
@@ -228,9 +240,10 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The node has been updated"),
         @ApiResponse(responseCode = "404", description = "The study or the node not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> updateNode(@RequestBody NetworkModificationNode node,
-                                           @Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
-                                           @RequestHeader(HEADER_USER_ID) String userId) {
+                                           @Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationTreeService.updateNode(studyUuid, node, userId);
         return ResponseEntity.ok().build();
     }
@@ -240,10 +253,11 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The node column positions have been updated"),
         @ApiResponse(responseCode = "404", description = "The study or a node was not found")})
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> updateNodesColumnPositions(@RequestBody List<NetworkModificationNode> children,
                                                            @Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
-                                                           @Parameter(description = "parent node uuid") @PathVariable("parentUuid") UUID parentUuid,
-                                                           @RequestHeader(HEADER_USER_ID) String userId) {
+                                                           @Parameter(description = "parent node uuid") @PathVariable("parentUuid") UUID parentUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationTreeService.updateNodesColumnPositions(studyUuid, parentUuid, children, userId);
         return ResponseEntity.ok().build();
     }
@@ -253,6 +267,7 @@ public class TreeController {
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "simplified nodes (without children"),
         @ApiResponse(responseCode = "404", description = "The study or the node not found")})
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<AbstractNode> getNode(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                                 @Parameter(description = "node uuid") @PathVariable("id") UUID nodeId,
                                                 @Parameter(description = "root network uuid") @RequestParam(value = "rootNetworkUuid", required = false) UUID rootNetworkUuid) {

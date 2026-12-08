@@ -8,6 +8,7 @@ package org.gridsuite.study.server.studycontroller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.study.server.controller.NodeController;
 import org.gridsuite.study.server.controller.RootNetworkStudyController;
 import org.gridsuite.study.server.controller.StudyController;
@@ -27,8 +28,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -46,6 +49,8 @@ import static org.mockito.Mockito.*;
  */
 @SpringBootTest
 @DisableElasticsearch
+@Import(AllowAllAuthTestConfiguration.class)
+@WithMockUser(username = "userId")
 class StudyControllerRebuildNodeTest {
 
     @Autowired
@@ -102,7 +107,7 @@ class StudyControllerRebuildNodeTest {
 
     @Test
     void testCreateNetworkModification() {
-        studyNodeController.createNetworkModification(studyUuid, nodeUuid, "modificationBody", userId);
+        studyNodeController.createNetworkModification(studyUuid, nodeUuid, "modificationBody");
 
         verify(networkModificationService, times(1)).createNetworkModification(studyUuid, nodeUuid, "modificationBody", userId);
         verify(networkModificationService, times(1)).buildNode(studyUuid, nodeUuid, rootNetworkUuid, userId);
@@ -115,7 +120,7 @@ class StudyControllerRebuildNodeTest {
 
         doReturn(Map.of(nodeUuid, Set.of(rootNetworkUuid))).when(networkModificationService).getSecurityNodesToRebuild(studyUuid, nodeUuid, originNodeUuid);
 
-        studyNodeController.moveModifications(studyUuid, nodeUuid, originNodeUuid, modificationMoveInfos, userId);
+        studyNodeController.moveModifications(studyUuid, nodeUuid, originNodeUuid, modificationMoveInfos);
 
         verify(networkModificationService, times(1)).moveNetworkModifications(studyUuid, originNodeUuid, nodeUuid, modificationMoveInfos, false, userId);
         verify(networkModificationService, times(1)).buildNode(eq(studyUuid), eq(nodeUuid), any(), eq(userId));
@@ -123,7 +128,7 @@ class StudyControllerRebuildNodeTest {
 
     @Test
     void updateNetworkModification() {
-        studyNodeController.updateNetworkModification(studyUuid, nodeUuid, modificationUuid, "modificationAttributes", userId);
+        studyNodeController.updateNetworkModification(studyUuid, nodeUuid, modificationUuid, "modificationAttributes");
 
         verify(networkModificationService, times(1)).updateNetworkModification(studyUuid, "modificationAttributes", nodeUuid, modificationUuid, userId);
         verify(networkModificationService, times(1)).buildNode(eq(studyUuid), eq(nodeUuid), any(), eq(userId));
@@ -132,7 +137,7 @@ class StudyControllerRebuildNodeTest {
     @Test
     void stashNetworkModification() {
         List<UUID> modificationUuids = List.of(UUID.randomUUID());
-        studyNodeController.stashNetworkModifications(studyUuid, nodeUuid, modificationUuids, true, userId);
+        studyNodeController.stashNetworkModifications(studyUuid, nodeUuid, modificationUuids, true);
 
         verify(networkModificationService, times(1)).stashNetworkModifications(studyUuid, nodeUuid, modificationUuids, userId);
         verify(networkModificationService, times(1)).buildNode(eq(studyUuid), eq(nodeUuid), any(), eq(userId));
@@ -141,7 +146,7 @@ class StudyControllerRebuildNodeTest {
     @Test
     void restoreNetworkModification() {
         List<UUID> modificationUuids = List.of(UUID.randomUUID());
-        studyNodeController.stashNetworkModifications(studyUuid, nodeUuid, modificationUuids, false, userId);
+        studyNodeController.stashNetworkModifications(studyUuid, nodeUuid, modificationUuids, false);
 
         verify(networkModificationService, times(1)).restoreNetworkModifications(studyUuid, nodeUuid, modificationUuids, userId);
         verify(networkModificationService, times(1)).buildNode(eq(studyUuid), eq(nodeUuid), any(), eq(userId));
@@ -151,7 +156,7 @@ class StudyControllerRebuildNodeTest {
     @Test
     void updateNetworkModificationActivation() {
         List<UUID> modificationUuids = List.of(UUID.randomUUID());
-        studyNodeController.updateNetworkModificationsActivation(studyUuid, nodeUuid, modificationUuids, true, userId);
+        studyNodeController.updateNetworkModificationsActivation(studyUuid, nodeUuid, modificationUuids, true);
 
         verify(networkModificationService, times(1)).updateNetworkModificationsActivation(studyUuid, nodeUuid, modificationUuids, userId, true);
         verify(networkModificationService, times(1)).buildNode(eq(studyUuid), eq(nodeUuid), any(), eq(userId));
@@ -161,7 +166,7 @@ class StudyControllerRebuildNodeTest {
     void testUpdateNetworkModificationsNameAndDescription() throws JsonProcessingException {
         Map<String, Map<String, String>> metadataMap = Map.of("message", Map.of("name", "newName", "description", "newDescription"));
         String metadata = mapper.writeValueAsString(metadataMap);
-        studyNodeController.updateModificationNameAndDescription(studyUuid, nodeUuid, modificationUuid, metadata, userId);
+        studyNodeController.updateModificationNameAndDescription(studyUuid, nodeUuid, modificationUuid, metadata);
 
         verify(networkModificationService, times(1))
                 .updateNetworkModificationNameAndDescription(studyUuid, nodeUuid, modificationUuid, metadata, userId);
@@ -170,7 +175,7 @@ class StudyControllerRebuildNodeTest {
     @Test
     void testUpdateNetworkModificationApplicabilityByRootNetwork() {
         Set<UUID> modificationUuids = Set.of(UUID.randomUUID());
-        rootNetworkStudyController.updateNetworkModificationsApplicability(studyUuid, rootNetworkUuid, nodeUuid, modificationUuids, true, userId);
+        rootNetworkStudyController.updateNetworkModificationsApplicability(studyUuid, rootNetworkUuid, nodeUuid, modificationUuids, true);
 
         verify(networkModificationService, times(1)).updateNetworkModificationsApplicabilityInRootNetwork(studyUuid, nodeUuid, rootNetworkUuid, modificationUuids, userId, true);
         verify(networkModificationService, times(1)).buildNode(eq(studyUuid), eq(nodeUuid), any(), eq(userId));
@@ -178,7 +183,7 @@ class StudyControllerRebuildNodeTest {
 
     @Test
     void testUnshareModificationReference() {
-        ResponseEntity<Void> response = studyNodeController.unshareModificationReference(modificationUuid, studyUuid, nodeUuid, userId);
+        ResponseEntity<Void> response = studyNodeController.unshareModificationReference(modificationUuid, studyUuid, nodeUuid);
 
         Assertions.assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(networkModificationService, times(1)).unshareModificationReferences(studyUuid, Map.of(nodeUuid, List.of(modificationUuid)), userId);
@@ -188,7 +193,7 @@ class StudyControllerRebuildNodeTest {
 
     @Test
     void testUnshareAllReferencesInNode() {
-        ResponseEntity<Void> response = studyNodeController.unshareAllModificationReferencesInNode(studyUuid, nodeUuid, userId);
+        ResponseEntity<Void> response = studyNodeController.unshareAllModificationReferencesInNode(studyUuid, nodeUuid);
 
         Assertions.assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(networkModificationTreeService, times(1)).assertIsStudyAndNodeExist(studyUuid, nodeUuid);
@@ -198,7 +203,7 @@ class StudyControllerRebuildNodeTest {
 
     @Test
     void testUnshareAllReferencesInStudy() {
-        ResponseEntity<Void> response = studyController.unshareAllModificationReferences(studyUuid, userId);
+        ResponseEntity<Void> response = studyController.unshareAllModificationReferences(studyUuid);
 
         Assertions.assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(studyService, times(1)).assertIsStudyExist(studyUuid);

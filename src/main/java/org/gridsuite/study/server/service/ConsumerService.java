@@ -42,6 +42,7 @@ import org.springframework.stereotype.Service;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -412,8 +413,22 @@ public class ConsumerService {
         if (!shouldCheckOperationQuotas || quotaType == null) {
             return;
         }
-        userAdminService.releaseQuota(userId, resultUuid);
-        notificationService.emitQuotaChange(userId, quotaType);
+        /* Todo: it's a temporary workaround to make sure we release the quota even if we get here before the quota
+            is not registered yet. It can sometime happen with a fast computation (race condition).
+            delete this retry when we can make sure that the quota is available at this point */
+        if (userAdminService.releaseQuota(userId, resultUuid)) {
+            notificationService.emitQuotaChange(userId, quotaType);
+        } else {
+            CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
+                LOGGER.warn("Retrying to release quota for user {} and result {}, first attempted failed", userId, resultUuid);
+                if (userAdminService.releaseQuota(userId, resultUuid)) {
+                    notificationService.emitQuotaChange(userId, quotaType);
+                    LOGGER.info("Release of quota for user {} and result {} succeeded after one retry", userId, resultUuid);
+                } else {
+                    LOGGER.warn("Release of quota for user {} and result {} failed even after one delayed retry", userId, resultUuid);
+                }
+            });
+        }
     }
 
     public void consumeCalculationStopped(Message<String> msg, ComputationType computationType) {
@@ -940,15 +955,23 @@ public class ConsumerService {
         String userId = message.getHeaders().get(HEADER_USER_ID, String.class);
         List<ModificationReference> references = message.getPayload();
 
+        // DELETE does not need the node owning the group: it may already be gone, typically when the group
+        // deletion was itself triggered by a node or a study deletion. Resolving it anyway would make the whole
+        // handler fail before cleaning up the references, leaving them dangling in directory-server.
+        if (action == SharingLinkAction.DELETE) {
+            directoryService.removeSharingLinks(references, userId);
+            return;
+        }
+
         NodeInfos nodeInfos = networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid);
         switch (action) {
-            case DELETE -> directoryService.removeSharingLinks(references, userId);
             case CREATE ->
                 directoryService.createSharingLinks(references, nodeInfos.studyUuid(), nodeInfos.nodeUuid(), false, userId);
             case RECREATE ->
                 directoryService.createSharingLinks(references, nodeInfos.studyUuid(), nodeInfos.nodeUuid(), true, userId);
             case UPDATE ->
                 directoryService.updateSharingLinks(references, nodeInfos.studyUuid(), nodeInfos.nodeUuid(), userId);
+            default -> throw new IllegalStateException("Unexpected action: " + action);
         }
     }
 
