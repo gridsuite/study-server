@@ -109,14 +109,15 @@ public class UserAdminService {
     }
 
     @Transactional
-    public void releaseQuota(String sub, UUID resultUuid) {
+    public boolean releaseQuota(String sub, UUID resultUuid) {
         if (resultUuid == null) {
-            return;
+            return true;
         }
-        quotaConsumptionRepository.findById(resultUuid).ifPresent(mapping -> {
+        return quotaConsumptionRepository.findById(resultUuid).map(mapping -> {
             releaseQuotaId(sub, mapping.getQuotaId());
             quotaConsumptionRepository.delete(mapping);
-        });
+            return true;
+        }).orElse(false);
     }
 
     public void releaseFailedQuotaId(String sub, UUID quotaId) {

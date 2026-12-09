@@ -65,6 +65,7 @@ import org.springframework.data.util.Pair;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.util.UriUtils;
 
 import java.io.UncheckedIOException;
@@ -421,7 +422,8 @@ public class StudyService {
      * write on, which they cannot associate with a new tag, must already be.
      */
     private void assertCanAddRootNetworkTag(UUID studyUuid, String newTag, String userId) {
-        networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(), List.of(newTag), userId);
+        networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(),
+                List.of(newTag), userId);
     }
 
     /**
@@ -447,6 +449,19 @@ public class StudyService {
         return groupUuids.isEmpty()
                 ? SharedModificationsWriteAccess.NO_SHARED_MODIFICATION
                 : networkModificationRestService.getReferencedModificationsWriteAccess(groupUuids, userId);
+    }
+
+    /**
+     * @return the tags the user may give to a new or renamed root network of the study: when restricted by shared
+     * modifications the user cannot write on, the tags they all are already associated with, but the ones already
+     * used in the study
+     */
+    public RestrictionsOnTags getRootNetworkTagsNamingRestrictions(UUID studyUuid, String userId) {
+        List<UUID> groupUuids = getStudyModificationGroupUuids(studyUuid);
+        if (groupUuids.isEmpty()) {
+            return RestrictionsOnTags.UNRESTRICTED;
+        }
+        return networkModificationRestService.getRootNetworkTagsNamingRestrictions(groupUuids, rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
     }
 
     private List<UUID> getStudyModificationGroupUuids(UUID studyUuid) {
@@ -2165,7 +2180,13 @@ public class StudyService {
         if (resultUuid == null) {
             throw new StudyException(NO_VOLTAGE_INIT_RESULTS_FOR_NODE, String.format("Missing results for rootNetwork %s on node %s", rootNetworkUuid, nodeUuid));
         }
-        UUID voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
+        UUID voltageInitModificationsGroupUuid;
+        try {
+            voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
+        } catch (HttpClientErrorException.NotFound _) {
+            LOGGER.info("No voltage-init modifications group for result {} on node {}, skipping insertion", resultUuid, nodeUuid);
+            return;
+        }
 
         List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
         try {
