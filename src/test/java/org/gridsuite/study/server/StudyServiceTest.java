@@ -140,13 +140,11 @@ class StudyServiceTest {
         doThrow(statusUpdateFailure).when(networkModificationTreeService)
                 .updateExportNetworkStatus(nodeUuid, exportUuid, ExportNetworkStatus.RUNNING);
 
-        AtomicReference<UUID> acceptedExportUuid = new AtomicReference<>();
         RuntimeException actual = assertThrows(RuntimeException.class, () -> studyService.exportNetwork(
                 studyUuid, nodeUuid, rootNetworkUuid, new NodeExportInfos(false, null, "file", null),
-                "format", CompressionType.ZIP, userId, null, acceptedExportUuid::set));
+                "format", CompressionType.ZIP, userId, null, exportUuid));
 
         assertSame(statusUpdateFailure, actual);
-        assertEquals(exportUuid, acceptedExportUuid.get());
         verify(networkModificationTreeService, never())
                 .updateExportNetworkStatus(nodeUuid, exportUuid, ExportNetworkStatus.FAILED);
     }

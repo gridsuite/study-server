@@ -215,35 +215,12 @@ class StudyTest extends StudyTestBase {
 
     @Test
     void testExportNetworkQuotaReachedError() throws Exception {
-        MvcResult result;
-        String resultAsString;
         String userId = "userId";
 
         ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", true);
 
-        //empty list
-        List<CreatedStudyBasicInfos> createdStudyBasicInfosList = studyService.getStudies();
-
-        assertTrue(createdStudyBasicInfosList.isEmpty());
-
-        //empty list
-        mockMvc.perform(get("/v1/study_creation_requests")).andExpectAll(status().isOk(),
-                content().contentType(MediaType.APPLICATION_JSON), content().string("[]"));
-
-        //insert a study
-        UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
         UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
-
-        // check the study
-        result = mockMvc.perform(get("/v1/studies/{studyUuid}", studyUuid))
-                .andExpectAll(status().isOk(), content().contentType(MediaType.APPLICATION_JSON)).andReturn();
-
-        resultAsString = result.getResponse().getContentAsString();
-        StudyInfos infos = mapper.readValue(resultAsString, StudyInfos.class);
-
-        assertThat(infos, createMatcherStudyInfos(studyUuid));
-
-        UUID studyNameUserIdUuid = studyRepository.findAll().get(0).getId();
 
         //export a network to grid explore (quota consumed)
         UUID directoryUuid = UUID.randomUUID();
@@ -251,9 +228,9 @@ class StudyTest extends StudyTestBase {
         wireMockStubs.directoryServer.stubCheckPermission(List.of(), directoryUuid, userId, PermissionType.WRITE, false, HttpStatus.OK.value());
         wireMockStubs.directoryServer.stubElementExists(directoryUuid, fileName, DirectoryService.CASE, HttpStatus.NO_CONTENT.value());
         wireMockStubs.networkConversionServer.stubExportNetwork(NETWORK_UUID, fileName, mapper.writeValueAsString(UUID.randomUUID()), HttpStatus.OK.value());
-        UUID rootNodeUuid = getRootNodeUuid(studyNameUserIdUuid);
+        UUID rootNodeUuid = getRootNodeUuid(studyUuid);
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
-                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
+                studyUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
                 .param("fileName", fileName)
                 .param("exportToGridExplore", Boolean.TRUE.toString())
                 .param("parentDirectoryUuid", directoryUuid.toString()))
@@ -265,7 +242,7 @@ class StudyTest extends StudyTestBase {
         //quota exceeded: the export to grid explore must fail
         wireMockStubs.userAdminServer.stubConsumeQuotaExceeded(userId);
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
-                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
+                studyUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
                 .param("fileName", fileName)
                 .param("exportToGridExplore", Boolean.TRUE.toString())
                 .param("parentDirectoryUuid", directoryUuid.toString()))
@@ -274,7 +251,7 @@ class StudyTest extends StudyTestBase {
         //a computer download doesn't trigger quota
         UUID stubNetworkExportId = wireMockStubs.networkConversionServer.stubNetworkExport(NETWORK_UUID_STRING, "XIIDM", UUID.randomUUID().toString());
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName",
-                studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")).andExpect(status().isOk());
+                studyUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")).andExpect(status().isOk());
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
                 Map.of("fileName", WireMock.equalTo("myFileName")));
     }

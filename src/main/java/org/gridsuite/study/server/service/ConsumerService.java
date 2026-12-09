@@ -395,7 +395,7 @@ public class ConsumerService {
 
                     // free quota
                     if (userId != null && resultUuid != null) {
-                        handleQuotaEnd(computationType, userId, resultUuid);
+                        releaseQuota(computationType, userId, resultUuid);
                     }
 
                     // send notification for failed computation
@@ -405,8 +405,12 @@ public class ConsumerService {
         }
     }
 
-    private void handleQuotaEnd(ComputationType computationType, String userId, UUID resultUuid) {
+    private void releaseQuota(ComputationType computationType, String userId, UUID resultUuid) {
         QuotaType quotaType = QuotaType.mapFromComputationType(computationType);
+        releaseQuota(quotaType, userId, resultUuid);
+    }
+
+    private void releaseQuota(QuotaType quotaType, String userId, UUID resultUuid) {
         if (!shouldCheckOperationQuotas || quotaType == null) {
             return;
         }
@@ -433,7 +437,7 @@ public class ConsumerService {
                 String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
                 if (resultId != null && userId != null) {
                     UUID resultUuid = UUID.fromString(resultId);
-                    handleQuotaEnd(computationType, userId, resultUuid);
+                    releaseQuota(computationType, userId, resultUuid);
                 }
 
                 LOGGER.info("{} stopped for node '{}'", computationType.getLabel(), receiverObj.getNodeUuid());
@@ -517,7 +521,7 @@ public class ConsumerService {
                 // free quota
                 String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
                 if (userId != null) {
-                    handleQuotaEnd(computationType, userId, resultUuid);
+                    releaseQuota(computationType, userId, resultUuid);
                 }
 
                 // send notifications
@@ -896,21 +900,14 @@ public class ConsumerService {
                 errorMessage = StringUtils.defaultIfEmpty(e.getMessage(), "Unknown error");
                 LOGGER.error(e.toString(), e);
             } finally {
-                networkModificationTreeService.updateExportNetworkStatus(exportUuid, errorMessage == null ? ExportNetworkStatus.SUCCESS : ExportNetworkStatus.FAILED);
-                if (exportToGridExplore && !StringUtils.isEmpty(errorMessage)) {
-                    releaseExportQuota(userId, exportUuid);
+                boolean failed = StringUtils.isNotEmpty(errorMessage);
+                networkModificationTreeService.updateExportNetworkStatus(exportUuid, failed ? ExportNetworkStatus.FAILED : ExportNetworkStatus.SUCCESS);
+                if (exportToGridExplore && failed) {
+                    releaseQuota(QuotaType.CASES, userId, exportUuid);
                 }
                 notificationService.emitNetworkExportFinished(studyUuid, exportUuid, fileName, exportToGridExplore, userId, errorMessage);
             }
         }
-    }
-
-    private void releaseExportQuota(String userId, UUID exportUuid) {
-        if (!shouldCheckOperationQuotas) {
-            return;
-        }
-        userAdminService.releaseQuota(userId, exportUuid);
-        notificationService.emitQuotaChange(userId, QuotaType.CASES);
     }
 
     public void createCase(String s3Key, NodeExportInfos nodeExport, String userId, String exportContentType) {

@@ -119,13 +119,8 @@ public class UserAdminService {
         });
     }
 
-    // Not transactional: the refund must not depend of the quota consumption
     public void releaseFailedQuotaId(String sub, UUID quotaId) {
         releaseQuotaId(sub, quotaId);
-        try {
-            quotaConsumptionRepository.findByQuotaId(quotaId).ifPresent(quotaConsumptionRepository::delete);
-        } catch (Exception e) {
-            LOGGER.error("Could not remove quota consumption mapping for quota '{}'", quotaId, e);
-        }
+        quotaConsumptionRepository.findByQuotaId(quotaId).ifPresent(quotaConsumptionRepository::delete);
     }
 }
