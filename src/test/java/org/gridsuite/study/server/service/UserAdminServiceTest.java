@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
@@ -128,7 +129,7 @@ class UserAdminServiceTest {
         userAdminService.registerQuotaConsumption(resultUuid, quotaId);
         assertTrue(quotaConsumptionRepository.findById(resultUuid).isPresent());
 
-        userAdminService.releaseQuota(USER_ID, resultUuid);
+        assertTrue(userAdminService.releaseQuota(USER_ID, resultUuid));
 
         verify(restClient.post(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/" + quotaId + "/release$"));
         assertTrue(quotaConsumptionRepository.findById(resultUuid).isEmpty());
@@ -136,7 +137,14 @@ class UserAdminServiceTest {
 
     @Test
     void testReleaseQuotaIsNoOpWhenNoMappingRegistered() {
-        userAdminService.releaseQuota(USER_ID, UUID.randomUUID());
+        assertFalse(userAdminService.releaseQuota(USER_ID, UUID.randomUUID()));
+
+        verify(restClient, times(0)).post();
+    }
+
+    @Test
+    void testReleaseQuotaWithNullResultUuid() {
+        assertTrue(userAdminService.releaseQuota(USER_ID, null));
 
         verify(restClient, times(0)).post();
     }
