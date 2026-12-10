@@ -13,6 +13,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.powsybl.network.store.client.NetworkStoreService;
 import com.powsybl.ws.commons.error.PowsyblWsProblemDetail;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.study.server.ContextConfigurationWithTestChannel;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
@@ -51,8 +52,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.GenericMessage;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -81,6 +84,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @DisableElasticsearch
 @ContextConfigurationWithTestChannel
+@Import(AllowAllAuthTestConfiguration.class)
+@WithMockUser(username = "userId")
 class RootNetworkTest {
     private static final String USER_ID = "userId";
     // 1st root network
@@ -221,8 +226,7 @@ class RootNetworkTest {
                 .caseInfos(new CaseInfos(null, caseUuid, null, caseFormat)).importParameters(importParameters).build();
 
         // request execution - returns RootNetworkRequestInfos
-        String response = mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
-                        .header("userId", USER_ID).content(objectMapper.writeValueAsString(rootNetworkInfos))
+        String response = mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId()).content(objectMapper.writeValueAsString(rootNetworkInfos))
                         .header("content-type", "application/json"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -249,7 +253,6 @@ class RootNetworkTest {
         RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().name("rootNetworkName").tag("rn1").caseInfos(new CaseInfos(null, caseUuid, null, caseFormat)).build();
 
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", UUID.randomUUID())
-                        .header("userId", USER_ID)
                         .content(objectMapper.writeValueAsString(rootNetworkInfos))
                         .header("content-type", "application/json"))
                 .andExpect(status().isNotFound());
@@ -274,7 +277,6 @@ class RootNetworkTest {
 
         // request execution - returns RootNetworkRequestInfos
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
-                .header("userId", USER_ID)
                .content(objectMapper.writeValueAsString(rootNetworkInfos))
                .header("content-type", "application/json"))
             .andExpect(status().isInternalServerError());
@@ -312,7 +314,6 @@ class RootNetworkTest {
         RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().name("rootNetworkName5").tag("rn5").caseInfos(new CaseInfos(null, caseUuid, null, caseFormat)).build();
 
         MvcResult result = mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
-                        .header("userId", USER_ID)
                         .content(objectMapper.writeValueAsString(rootNetworkInfos))
                         .header("content-type", "application/json"))
                 .andExpect(status().isForbidden())
@@ -331,8 +332,7 @@ class RootNetworkTest {
         studyRepository.save(studyEntity);
 
         // test name existence
-        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?name={rootNetworkName}", studyEntity.getId(), "rootNetworkName")
-                .header("userId", USER_ID))
+        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?name={rootNetworkName}", studyEntity.getId(), "rootNetworkName"))
             .andExpect(status().isOk());
 
         // execute request to create root network with name "rootNetworkName" - should fail since this name already exists within the same study
@@ -340,14 +340,12 @@ class RootNetworkTest {
         String caseFormat = "newCaseFormat";
         RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().name("rootNetworkName").tag("rn1").caseInfos(new CaseInfos(null, caseUuid, null, caseFormat)).build();
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
-                .header("userId", USER_ID)
                 .content(objectMapper.writeValueAsString(rootNetworkInfos))
                 .header("content-type", "application/json"))
             .andExpect(status().isForbidden());
 
         // test name non existence
-        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?name={rootNetworkName}", studyEntity.getId(), "rootNetworkNameNotExist")
-                .header("userId", USER_ID))
+        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?name={rootNetworkName}", studyEntity.getId(), "rootNetworkNameNotExist"))
             .andExpect(status().isNoContent());
     }
 
@@ -358,8 +356,7 @@ class RootNetworkTest {
         studyRepository.save(studyEntity);
 
         // test tag existence
-        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?tag={rootNetworkTag}", studyEntity.getId(), "dum")
-                .header("userId", USER_ID))
+        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?tag={rootNetworkTag}", studyEntity.getId(), "dum"))
             .andExpect(status().isOk());
 
         // execute request to create root network with tag "dum" - should fail since this tag already exists within the same study
@@ -368,7 +365,6 @@ class RootNetworkTest {
         String tag = "dum"; // dummy Study default tag
         RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().name("rootNetworkNewName").tag(tag).caseInfos(new CaseInfos(null, caseUuid, null, caseFormat)).build();
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
-                        .header("userId", USER_ID)
                         .content(objectMapper.writeValueAsString(rootNetworkInfos))
                         .header("content-type", "application/json"))
                 .andExpect(status().isForbidden());
@@ -376,14 +372,12 @@ class RootNetworkTest {
         tag = "thisisatagName"; // forbidden size tag
         rootNetworkInfos.setTag(tag);
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
-            .header("userId", USER_ID)
             .content(objectMapper.writeValueAsString(rootNetworkInfos))
             .header("content-type", "application/json"))
             .andExpect(status().isForbidden());
 
         // test tag non existence
-        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?tag={rootNetworkTag}", studyEntity.getId(), "xxxx")
-                .header("userId", USER_ID))
+        mockMvc.perform(head("/v1/studies/{studyUuid}/root-networks?tag={rootNetworkTag}", studyEntity.getId(), "xxxx"))
             .andExpect(status().isNoContent());
     }
 
@@ -559,8 +553,7 @@ class RootNetworkTest {
 
         mockMvc.perform(delete("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(List.of(rootNetworkEntityToDeleteUuid)))
-                .header("userId", USER_ID))
+                .content(objectMapper.writeValueAsString(List.of(rootNetworkEntityToDeleteUuid))))
             .andExpect(status().isOk());
 
         // after deletion, check we have only 1 root network for study
@@ -577,14 +570,14 @@ class RootNetworkTest {
         verify(dynamicSecurityAnalysisRestService, times(1)).deleteResults(List.of(DYNAMIC_SECURITY_ANALYSIS_RESULT_UUID));
         verify(dynamicMarginCalculationRestService, times(1)).deleteResults(List.of(DYNAMIC_MARGIN_CALCULATION_RESULT_UUID));
         // check LOADFLOW_RESULT_UUID2 is also deleted
-        verify(loadFlowRestService, times(1)).deleteLoadFlowResults(argThat(list -> new HashSet<>(list).equals(Set.of(LOADFLOW_RESULT_UUID, LOADFLOW_RESULT_UUID2))));
-        verify(securityAnalysisService, times(1)).deleteSecurityAnalysisResults(List.of(SECURITY_ANALYSIS_RESULT_UUID));
-        verify(shortCircuitService, times(1)).deleteShortCircuitAnalysisResults(List.of(SHORT_CIRCUIT_ANALYSIS_RESULT_UUID));
-        verify(shortCircuitService, times(1)).deleteShortCircuitAnalysisResults(List.of(ONE_BUS_SHORT_CIRCUIT_ANALYSIS_RESULT_UUID));
-        verify(stateEstimationService, times(1)).deleteStateEstimationResults(List.of(STATE_ESTIMATION_RESULT_UUID));
-        verify(pccMinService, times(1)).deletePccMinResults(List.of(PCC_MIN_RESULT_UUID));
-        verify(sensitivityAnalysisService, times(1)).deleteSensitivityAnalysisResults(List.of(SENSITIVITY_ANALYSIS_RESULT_UUID));
-        verify(voltageInitService, times(1)).deleteVoltageInitResults(List.of(VOLTAGE_INIT_RESULT_UUID), SUPERVISION_USER);
+        verify(loadFlowRestService, times(1)).deleteResults(argThat(list -> new HashSet<>(list).equals(Set.of(LOADFLOW_RESULT_UUID, LOADFLOW_RESULT_UUID2))));
+        verify(securityAnalysisService, times(1)).deleteResults(List.of(SECURITY_ANALYSIS_RESULT_UUID));
+        verify(shortCircuitService, times(1)).deleteResults(List.of(SHORT_CIRCUIT_ANALYSIS_RESULT_UUID));
+        verify(shortCircuitService, times(1)).deleteResults(List.of(ONE_BUS_SHORT_CIRCUIT_ANALYSIS_RESULT_UUID));
+        verify(stateEstimationService, times(1)).deleteResults(List.of(STATE_ESTIMATION_RESULT_UUID));
+        verify(pccMinService, times(1)).deleteResults(List.of(PCC_MIN_RESULT_UUID));
+        verify(sensitivityAnalysisService, times(1)).deleteResults(List.of(SENSITIVITY_ANALYSIS_RESULT_UUID));
+        verify(voltageInitService, times(1)).deleteResults(List.of(VOLTAGE_INIT_RESULT_UUID), SUPERVISION_USER);
     }
 
     @Test
@@ -610,8 +603,7 @@ class RootNetworkTest {
         // try to delete all root networks
         mockMvc.perform(delete("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(List.of(firstRootNetworkUuid, secondRootNetworkUuid)))
-                .header("userId", USER_ID))
+                .content(objectMapper.writeValueAsString(List.of(firstRootNetworkUuid, secondRootNetworkUuid))))
             .andExpect(status().isForbidden());
 
         assertEquals(2, studyService.getExistingBasicRootNetworkInfos(studyEntity.getId()).size());
@@ -619,8 +611,7 @@ class RootNetworkTest {
         // try to delete unknown root network
         mockMvc.perform(delete("/v1/studies/{studyUuid}/root-networks", studyEntity.getId())
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(List.of(UUID.randomUUID())))
-                .header("userId", USER_ID))
+                .content(objectMapper.writeValueAsString(List.of(UUID.randomUUID()))))
             .andExpect(status().isNotFound());
 
         assertEquals(2, studyService.getExistingBasicRootNetworkInfos(studyEntity.getId()).size());
@@ -641,7 +632,6 @@ class RootNetworkTest {
         mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}",
                 studyEntity.getId(), rootNetworkUuid)
                 .contentType(APPLICATION_JSON)
-                .header("userId", USER_ID)
                 .content(objectMapper.writeValueAsString(updatedRootNetworkInfos))
         ).andExpect(status().isOk());
 
@@ -665,7 +655,6 @@ class RootNetworkTest {
                 studyEntity.getId(), rootNetworkUuid)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updatedRootNetworkInfos))
-                .header("userId", USER_ID)
         ).andExpect(status().isOk());
 
         RootNetworkEntity updatedRootNetwork = rootNetworkService.getRootNetwork(rootNetworkUuid).orElse(null);
@@ -689,7 +678,6 @@ class RootNetworkTest {
                 studyEntity.getId(), rootNetworkUuid)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updatedRootNetworkInfos))
-                .header("userId", USER_ID)
         ).andExpect(status().isOk());
 
         RootNetworkEntity updatedRootNetwork = rootNetworkService.getRootNetwork(rootNetworkUuid).orElse(null);
@@ -733,7 +721,6 @@ class RootNetworkTest {
                 studyEntity.getId(), rootNetworkInfos.getId())
                 .contentType(APPLICATION_JSON)
                  .content(objectMapper.writeValueAsString(rootNetworkUpdateInfos))
-                .header("userId", USER_ID)
         ).andExpect(status().isOk());
 
         ArgumentCaptor<RootNetworkInfos> rootNetworkInfosCaptor = ArgumentCaptor.forClass(RootNetworkInfos.class);
@@ -777,8 +764,7 @@ class RootNetworkTest {
         UUID newCaseUuid = UUID.randomUUID();
         String newCaseFormat = "newCaseFormat";
         StudyEntity studyEntity = TestUtils.createDummyStudy(NETWORK_UUID, CASE_UUID, CASE_NAME, CASE_FORMAT, REPORT_UUID);
-        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/network?caseFormat={newCaseFormat}", studyEntity.getId(), UUID.randomUUID(), newCaseUuid, newCaseFormat)
-                .header("userId", "userId"))
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/network?caseFormat={newCaseFormat}", studyEntity.getId(), UUID.randomUUID(), newCaseUuid, newCaseFormat))
             .andExpect(status().isNotFound());
 
         // check case uuid has not been changed
@@ -1003,6 +989,44 @@ class RootNetworkTest {
             .tag("dum")
             .build().toEntity(objectMapper);
         studyEntity.addRootNetwork(rootNetworkEntity);
+    }
+
+    @Test
+    void testGetRootNetworkTags() {
+        UUID studyWithTwoTags = createStudy("R2");
+        UUID studyWithOneTag = createStudy(null);
+        createStudy("R4"); // not requested
+        UUID monoRootStudyUuid = createStudy(null);
+        StudyEntity monoRootStudy = studyRepository.findById(monoRootStudyUuid).orElseThrow();
+        monoRootStudy.setMonoRoot(true);
+        studyRepository.save(monoRootStudy);
+
+        // a study has each tag once even when given twice, mono-root ones included, and an unknown study is ignored
+        Map<UUID, List<String>> tagsByStudy = rootNetworkService.getRootNetworkTags(
+            List.of(studyWithTwoTags, studyWithTwoTags, studyWithOneTag, monoRootStudyUuid, UUID.randomUUID()));
+        assertEquals(Set.of(studyWithTwoTags, studyWithOneTag, monoRootStudyUuid), tagsByStudy.keySet());
+        assertEquals(Set.of("dum", "R2"), Set.copyOf(tagsByStudy.get(studyWithTwoTags)));
+        assertEquals(2, tagsByStudy.get(studyWithTwoTags).size());
+        assertEquals(List.of("dum"), tagsByStudy.get(studyWithOneTag));
+        assertEquals(List.of("dum"), tagsByStudy.get(monoRootStudyUuid));
+        assertEquals(Map.of(), rootNetworkService.getRootNetworkTags(List.of(UUID.randomUUID())));
+        assertEquals(Map.of(), rootNetworkService.getRootNetworkTags(List.of()));
+    }
+
+    private UUID createStudy(String extraTag) {
+        StudyEntity studyEntity = TestUtils.createDummyStudy(NETWORK_UUID, CASE_UUID, CASE_NAME, CASE_FORMAT, REPORT_UUID);
+        if (extraTag != null) {
+            createDummyRootNetwork(studyEntity, RootNetworkInfos.builder()
+                .id(UUID.randomUUID())
+                .name(CASE_NAME2)
+                .importParameters(Map.of())
+                .caseInfos(new CaseInfos(CASE_UUID2, CASE_UUID, CASE_NAME2, CASE_FORMAT2))
+                .networkInfos(new NetworkInfos(NETWORK_UUID2, NETWORK_ID2))
+                .reportUuid(REPORT_UUID2)
+                .tag(extraTag)
+                .build());
+        }
+        return studyRepository.save(studyEntity).getId();
     }
 
     @AfterEach

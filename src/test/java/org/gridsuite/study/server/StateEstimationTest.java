@@ -11,13 +11,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.powsybl.commons.exceptions.UncheckedInterruptedException;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
 import mockwebserver3.Dispatcher;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
 import mockwebserver3.RecordedRequest;
-import mockwebserver3.junit5.internal.MockWebServerExtension;
+import mockwebserver3.junit5.StartStop;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import org.gridsuite.study.server.dto.NodeReceiver;
@@ -39,7 +40,6 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +47,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.stream.binder.test.InputDestination;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -54,6 +55,7 @@ import org.springframework.http.MediaType;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -75,11 +77,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * @author David Braquart <david.braquart at rte-france.com>
  */
-@ExtendWith(MockWebServerExtension.class)
 @AutoConfigureMockMvc
 @SpringBootTest
 @DisableElasticsearch
 @ContextConfigurationWithTestChannel
+@Import(AllowAllAuthTestConfiguration.class)
+@WithMockUser(username = "userId")
 class StateEstimationTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StateEstimationTest.class);
@@ -144,6 +147,8 @@ class StateEstimationTest {
     private TestUtils studyTestUtils;
     @Autowired
     private ConsumerService consumerService;
+    @StartStop
+    final MockWebServer server = new MockWebServer();
 
     @AllArgsConstructor
     private static final class StudyNodeIds {
@@ -153,7 +158,7 @@ class StateEstimationTest {
     }
 
     @BeforeEach
-    void setup(final MockWebServer server) throws Exception {
+    void setup() throws Exception {
         objectWriter = objectMapper.writer().withDefaultPrettyPrinter();
 
         // Ask the server for its URL. You'll need this to make HTTP requests.
@@ -174,8 +179,9 @@ class StateEstimationTest {
             @Override
             @NotNull
             public MockResponse dispatch(RecordedRequest request) {
-                String path = Objects.requireNonNull(request.getPath());
+                String path = Objects.requireNonNull(request.getTarget());
                 String method = Objects.requireNonNull(request.getMethod());
+                String[] targetParts = path.split("%");
 
                 if (path.matches("/v1/networks/" + NETWORK_UUID_STRING + "/run-and-save\\?reportUuid=.*&reporterId=.*&reportType=StateEstimation&variantId=" + VARIANT_ID + "&receiver=.*")) {
                     // estim with success
@@ -187,8 +193,8 @@ class StateEstimationTest {
                 } else if (path.matches("/v1/networks/" + NETWORK_UUID_STRING + "/run-and-save\\?reportUuid=.*&reporterId=.*&reportType=StateEstimation&variantId=" + VARIANT_ID_2 + "&receiver=.*")) {
                     // estim with failure
                     input.send(MessageBuilder.withPayload("")
-                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + request.getPath().split("%")[5].substring(4) + "%22%2C%20%22rootNetworkUuid%22%3A%20%22" + request.getPath().split("%")[
-                                    11].substring(4) + "%22%2C%20%22userId%22%3A%22userId%22%7D")
+                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + targetParts[5].substring(4) + "%22%2C%20%22rootNetworkUuid%22%3A%20%22" + targetParts[11].substring(4)
+                                    + "%22%2C%20%22userId%22%3A%22userId%22%7D")
                             .build(), ESTIM_FAILED_DESTINATION);
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), estimErrorResultUuidStr);
                 } else if (path.matches("/v1/results/" + STATE_ESTIMATION_RESULT_UUID)) {
@@ -198,20 +204,22 @@ class StateEstimationTest {
                 } else if (path.matches("/v1/results/" + STATE_ESTIMATION_RESULT_UUID + "/stop.*")) {
                     input.send(MessageBuilder.withPayload("")
                             .setHeader("resultUuid", STATE_ESTIMATION_RESULT_UUID)
-                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + request.getPath().split("%")[5].substring(4) + "%22%2C%20%22rootNetworkUuid%22%3A%20%22" + request.getPath().split("%")[
-                                    11].substring(4) + "%22%2C%20%22userId%22%3A%22userId%22%7D")
+                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + targetParts[5].substring(4) + "%22%2C%20%22rootNetworkUuid%22%3A%20%22" + targetParts[11].substring(4)
+                                    + "%22%2C%20%22userId%22%3A%22userId%22%7D")
                             .build(), ESTIM_STOPPED_DESTINATION);
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/supervision/results-count")) {
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), "1");
                 } else if (path.matches("/v1/reports")) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/results\\?resultsUuids.*")) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
+                } else if (path.matches("/v1/supervision/results")) {
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/parameters/" + WRONG_STATE_ESTIMATION_PARAMETERS_UUID_STRING)) {
-                    return new MockResponse(404);
+                    return new MockResponse.Builder().code(404).build();
                 } else if (path.matches("/v1/parameters/" + STATE_ESTIMATION_PARAMETERS_UUID + "/reset") && "PUT".equals(method)) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/parameters/" + STATE_ESTIMATION_PARAMETERS_UUID)) {
                     if ("GET".equals(method)) {
                         return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), estimParametersJson);
@@ -226,9 +234,9 @@ class StateEstimationTest {
                 } else if (path.matches("/v1/users/.*/profile") && "GET".equals(method)) {
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), "{}");
                 } else if (path.matches("/v1/users/.*/quota/.*") && "POST".equals(method)) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else {
-                    return new MockResponse.Builder().code(418).body("Unhandled method+path: " + request.getMethod() + " " + request.getPath()).build();
+                    return new MockResponse.Builder().code(418).body("Unhandled method+path: " + request.getMethod() + " " + request.getTarget()).build();
                 }
             }
         };
@@ -273,8 +281,7 @@ class StateEstimationTest {
     }
 
     private void runEstim(final MockWebServer server, StudyNodeIds ids) throws Exception {
-        mockMvc.perform(post(STATE_ESTIMATION_URL_BASE + "run", ids.studyId, ids.rootNetworkUuid, ids.nodeId)
-                        .header("userId", "userId"))
+        mockMvc.perform(post(STATE_ESTIMATION_URL_BASE + "run", ids.studyId, ids.rootNetworkUuid, ids.nodeId))
                 .andExpect(status().isOk());
 
         consumeEstimResult(ids, STATE_ESTIMATION_RESULT_UUID);
@@ -309,7 +316,7 @@ class StateEstimationTest {
         jsonObject.put("modificationGroupUuid", modificationGroupUuid);
         mnBodyJson = jsonObject.toString();
 
-        mockMvc.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid).content(mnBodyJson).contentType(MediaType.APPLICATION_JSON).header("userId", "userId"))
+        mockMvc.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid).content(mnBodyJson).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
         var mess = TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION);
         assertNotNull(mess);
@@ -323,7 +330,7 @@ class StateEstimationTest {
     }
 
     @AfterEach
-    void tearDown(final MockWebServer server) {
+    void tearDown() {
         studyRepository.findAll().forEach(s -> networkModificationTreeService.doDeleteTree(s.getId()));
         studyRepository.deleteAll();
         List<String> destinations = List.of(STUDY_UPDATE_DESTINATION, ESTIM_RESULT_JSON_DESTINATION, ESTIM_STOPPED_DESTINATION, ESTIM_FAILED_DESTINATION);
@@ -336,7 +343,7 @@ class StateEstimationTest {
     }
 
     @Test
-    void testComputation(final MockWebServer server) throws Exception {
+    void testComputation() throws Exception {
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID, "node 1", null);
         runEstim(server, ids);
 
@@ -354,7 +361,7 @@ class StateEstimationTest {
     }
 
     @Test
-    void testResultsDeletion(final MockWebServer server) throws Exception {
+    void testResultsDeletion() throws Exception {
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID, "node 1", null);
         runEstim(server, ids);
 
@@ -374,30 +381,28 @@ class StateEstimationTest {
                         .queryParam("dryRun", "false"))
                 .andExpect(status().isOk());
         var requests = TestUtils.getRequestsDone(2, server);
-        assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/results\\?resultsUuids")));
+        assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/supervision/results")));
         assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/reports")));
         // no more result
         assertEquals(0, rootNetworkNodeInfoRepository.findAllByLoadFlowResultUuidNotNull().size());
     }
 
     @Test
-    void testStop(final MockWebServer server) throws Exception {
+    void testStop() throws Exception {
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID, "node 1", null);
         runEstim(server, ids);
 
         // stop running estim
-        mockMvc.perform(put(STATE_ESTIMATION_URL_BASE + "stop", ids.studyId, ids.rootNetworkUuid, ids.nodeId)
-                .header("userId", "userId")).andExpect(status().isOk());
+        mockMvc.perform(put(STATE_ESTIMATION_URL_BASE + "stop", ids.studyId, ids.rootNetworkUuid, ids.nodeId)).andExpect(status().isOk());
         checkUpdateModelStatusMessagesReceived(ids.studyId, NotificationService.UPDATE_TYPE_STATE_ESTIMATION_STATUS, NotificationService.UPDATE_TYPE_STATE_ESTIMATION_RESULT);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/results/" + STATE_ESTIMATION_RESULT_UUID + "/stop\\?receiver=.*nodeUuid.*")));
     }
 
     @Test
-    void testFailure(final MockWebServer server) throws Exception {
+    void testFailure() throws Exception {
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID_2, "node 2", null);
 
-        mockMvc.perform(post(STATE_ESTIMATION_URL_BASE + "run", ids.studyId, ids.rootNetworkUuid, ids.nodeId)
-                        .header("userId", "userId"))
+        mockMvc.perform(post(STATE_ESTIMATION_URL_BASE + "run", ids.studyId, ids.rootNetworkUuid, ids.nodeId))
                 .andExpect(status().isOk());
         checkUpdateModelStatusMessagesReceived(ids.studyId, NotificationService.UPDATE_TYPE_STATE_ESTIMATION_FAILED);
         checkUpdateModelStatusMessagesReceived(ids.studyId, NotificationService.UPDATE_TYPE_STATE_ESTIMATION_STATUS);
@@ -407,11 +412,11 @@ class StateEstimationTest {
     }
 
     @Test
-    void testStateEstimationParameters(final MockWebServer server) throws Exception {
+    void testStateEstimationParameters() throws Exception {
         String estimParametersJson = TestUtils.resourceToString(ESTIM_PARAMETERS_FILE);
 
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID, "node 1", null);
-        createOrUpdateParametersAndDoChecks(ids.studyId, estimParametersJson, "userId", HttpStatus.OK);
+        createOrUpdateParametersAndDoChecks(ids.studyId, estimParametersJson, HttpStatus.OK);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters")));
 
         //insert a study
@@ -425,7 +430,7 @@ class StateEstimationTest {
 
         assertEquals(estimParametersJson, mvcResult.getResponse().getContentAsString());
 
-        createOrUpdateParametersAndDoChecks(ids2.studyId, estimParametersJson, "userId", HttpStatus.OK);
+        createOrUpdateParametersAndDoChecks(ids2.studyId, estimParametersJson, HttpStatus.OK);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/" + STATE_ESTIMATION_PARAMETERS_UUID_STRING)));
 
         //checking update is registered
@@ -437,11 +442,11 @@ class StateEstimationTest {
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/" + STATE_ESTIMATION_PARAMETERS_UUID_STRING)));
 
         //update state estimation parameters
-        createOrUpdateParametersAndDoChecks(ids2.studyId, estimParametersJson, "userId", HttpStatus.OK);
+        createOrUpdateParametersAndDoChecks(ids2.studyId, estimParametersJson, HttpStatus.OK);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/" + STATE_ESTIMATION_PARAMETERS_UUID_STRING)));
 
         //reset state estimation parameters to default ones
-        resetParametersAndDoChecks(ids2.studyId, "userId");
+        resetParametersAndDoChecks(ids2.studyId);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/" + STATE_ESTIMATION_PARAMETERS_UUID_STRING + "/reset")));
 
         // insert a study with a wrong state estimation parameters uuid
@@ -455,19 +460,18 @@ class StateEstimationTest {
     }
 
     @Test
-    void testResetStateEstimationParametersWithNoExistingParameters(final MockWebServer server) throws Exception {
+    void testResetStateEstimationParametersWithNoExistingParameters() throws Exception {
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID, "node 1", null);
 
-        resetParametersAndDoChecks(ids.studyId, "userId");
+        resetParametersAndDoChecks(ids.studyId);
 
         assertEquals(STATE_ESTIMATION_PARAMETERS_UUID, studyRepository.findById(ids.studyId).orElseThrow().getStateEstimationParametersUuid());
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/default")));
     }
 
-    private void createOrUpdateParametersAndDoChecks(UUID studyNameUserIdUuid, String parameters, String userId, HttpStatusCode status) throws Exception {
+    private void createOrUpdateParametersAndDoChecks(UUID studyNameUserIdUuid, String parameters, HttpStatusCode status) throws Exception {
         mockMvc.perform(
                 post("/v1/studies/{studyUuid}/state-estimation/parameters", studyNameUserIdUuid)
-                    .header("userId", userId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(parameters))
             .andExpect(status().is(status.value()));
@@ -475,10 +479,9 @@ class StateEstimationTest {
         checkParametersChangedMessagesReceived(studyNameUserIdUuid);
     }
 
-    private void resetParametersAndDoChecks(UUID studyNameUserIdUuid, String userId) throws Exception {
+    private void resetParametersAndDoChecks(UUID studyNameUserIdUuid) throws Exception {
         mockMvc.perform(
-                post("/v1/studies/{studyUuid}/state-estimation/parameters/reset", studyNameUserIdUuid)
-                    .header("userId", userId))
+                post("/v1/studies/{studyUuid}/state-estimation/parameters/reset", studyNameUserIdUuid))
             .andExpect(status().isOk());
 
         checkParametersChangedMessagesReceived(studyNameUserIdUuid);
@@ -496,11 +499,10 @@ class StateEstimationTest {
     }
 
     @Test
-    void testDebugComputation(final MockWebServer server) throws Exception {
+    void testDebugComputation() throws Exception {
         StudyNodeIds ids = createStudyAndNode(VARIANT_ID, "node 1", null);
         mockMvc.perform(post(STATE_ESTIMATION_URL_BASE + "run", ids.studyId, ids.rootNetworkUuid, ids.nodeId)
-                        .param("debug", "true")
-                        .header("userId", "userId"))
+                        .param("debug", "true"))
                 .andExpect(status().isOk());
         consumeEstimResult(ids, STATE_ESTIMATION_RESULT_UUID);
         assertTrue(TestUtils.getRequestsDone(1,

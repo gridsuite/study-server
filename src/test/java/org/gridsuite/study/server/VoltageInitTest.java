@@ -16,12 +16,13 @@ import com.powsybl.iidm.network.IdentifiableType;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VariantManagerConstants;
 import com.powsybl.network.store.client.NetworkStoreService;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import lombok.SneakyThrows;
 import mockwebserver3.Dispatcher;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
 import mockwebserver3.RecordedRequest;
-import mockwebserver3.junit5.internal.MockWebServerExtension;
+import mockwebserver3.junit5.StartStop;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import org.gridsuite.study.server.dto.LoadFlowStatus;
@@ -66,7 +67,8 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +76,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.stream.binder.test.InputDestination;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -81,11 +84,13 @@ import org.springframework.http.MediaType;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.client.HttpServerErrorException;
 
 import java.util.*;
 import java.util.stream.IntStream;
@@ -102,6 +107,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -116,11 +122,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
  */
-@ExtendWith(MockWebServerExtension.class)
 @AutoConfigureMockMvc
 @SpringBootTest
 @DisableElasticsearch
 @ContextConfigurationWithTestChannel
+@Import(AllowAllAuthTestConfiguration.class)
+@WithMockUser(username = "userId")
 class VoltageInitTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(VoltageInitTest.class);
@@ -297,6 +304,8 @@ class VoltageInitTest {
 
     @Autowired
     private VoltageInitResultConsumer voltageInitResultConsumer;
+    @StartStop
+    final MockWebServer server = new MockWebServer();
 
     //output destinations
     private final String studyUpdateDestination = "study.update";
@@ -308,7 +317,7 @@ class VoltageInitTest {
     private final String elementUpdateDestination = "element.update";
 
     @BeforeEach
-    void setup(final MockWebServer server) throws Exception {
+    void setup() throws Exception {
         objectWriter = objectMapper.writer().withDefaultPrettyPrinter();
 
         Network network = Network.create("test", "IIDM");
@@ -342,7 +351,7 @@ class VoltageInitTest {
             @Override
             @NotNull
             public MockResponse dispatch(RecordedRequest request) {
-                String path = Objects.requireNonNull(request.getPath());
+                String path = Objects.requireNonNull(request.getTarget());
                 String method = Objects.requireNonNull(request.getMethod());
                 if (path.matches("/v1/networks/" + NETWORK_UUID_STRING + "/run-and-save\\?receiver=.*&reportUuid=.*&reporterId=.*&variantId=" + VARIANT_ID_3 + "&rootNetworkName=.*&nodeName=.*")) {
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), voltageInitResultUuidStr2);
@@ -373,28 +382,31 @@ class VoltageInitTest {
                     String resultUuid = path.matches(".*variantId=" + VARIANT_ID_2 + ".*") ? VOLTAGE_INIT_OTHER_NODE_RESULT_UUID : VOLTAGE_INIT_RESULT_UUID;
                     input.send(MessageBuilder.withPayload("")
                             .setHeader("resultUuid", resultUuid)
-                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + request.getPath().split("%")[5].substring(4) + "%22%2C%20%22rootNetworkUuid%22%3A%20%22" + request.getPath().split("%")[
+                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + request.getTarget().split("%")[5]
+                                    .substring(4) + "%22%2C%20%22rootNetworkUuid%22%3A%20%22" + request.getTarget().split("%")[
                                     11].substring(4) + "%22%2C%20%22userId%22%3A%22userId%22%7D")
                             .build(), voltageInitStoppedDestination);
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/results/" + VOLTAGE_INIT_CANCEL_FAILED_UUID + "/stop.*")) {
                     input.send(MessageBuilder.withPayload("")
                             .setHeader("resultUuid", VOLTAGE_INIT_CANCEL_FAILED_UUID)
-                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + request.getPath().split("%")[5].substring(4) + "%22%7D")
+                            .setHeader("receiver", "%7B%22nodeUuid%22%3A%22" + request.getTarget().split("%")[5].substring(4) + "%22%7D")
                             .setHeader("userId", "userId")
                             .setHeader("message", "voltage init could not be cancel")
                             .build(), voltageInitCancelFailedDestination);
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/results/invalidate-status.*")) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/parameters/" + WRONG_VOLTAGE_INIT_PARAMETERS_UUID_STRING)) {
-                    return new MockResponse(404);
+                    return new MockResponse.Builder().code(404).build();
                 } else if (path.matches("/v1/results\\?resultsUuids.*")) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
+                } else if (path.matches("/v1/supervision/results")) {
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/supervision/results-count")) {
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), "1");
                 } else if (path.matches("/v1/reports")) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/parameters")) {
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), objectMapper.writeValueAsString(VOLTAGE_INIT_PARAMETERS_UUID_STRING));
                 } else if (path.matches("/v1/users/" + NO_PROFILE_USER_ID + "/profile")) {
@@ -416,9 +428,9 @@ class VoltageInitTest {
                     }
                 } else if (path.matches("/v1/parameters/" + PROFILE_VOLTAGE_INIT_INVALID_PARAMETERS_UUID_STRING + "/duplicate") && "POST".equals(method)) {
                     // params duplication request KO
-                    return new MockResponse(404);
+                    return new MockResponse.Builder().code(404).build();
                 } else if (path.matches("/v1/parameters/" + PROFILE_VOLTAGE_INIT_INVALID_PARAMETERS_UUID_STRING) && "GET".equals(method)) {
-                    return new MockResponse(404);
+                    return new MockResponse.Builder().code(404).build();
                 } else if (path.matches("/v1/parameters/" + PROFILE_VOLTAGE_INIT_VALID_PARAMETERS_UUID_STRING + "/duplicate") && "POST".equals(method)) {
                     // params duplication request OK
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), DUPLICATED_PARAMS_JSON);
@@ -430,14 +442,14 @@ class VoltageInitTest {
                 } else if (path.matches("/v1/parameters/default") && "POST".equals(method)) {
                     return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE), objectMapper.writeValueAsString(VOLTAGE_INIT_PARAMETERS_UUID));
                 } else if (path.matches("/v1/network-modifications/index\\?networkUuid=.*") && "DELETE".equals(method)) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/network-modifications/root-network-applicability\\?.*") && "PUT".equals(method)) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/users/.*/quota/.*") && "POST".equals(method)) {
-                    return new MockResponse(200);
+                    return new MockResponse.Builder().code(200).build();
                 } else {
-                    LOGGER.error("Unhandled method+path: {} {}", request.getMethod(), request.getPath());
-                    return new MockResponse.Builder().code(418).body("Unhandled method+path: " + request.getMethod() + " " + request.getPath()).build();
+                    LOGGER.error("Unhandled method+path: {} {}", request.getMethod(), request.getTarget());
+                    return new MockResponse.Builder().code(418).body("Unhandled method+path: " + request.getMethod() + " " + request.getTarget()).build();
                 }
             }
 
@@ -453,10 +465,9 @@ class VoltageInitTest {
         doAnswer(invocation -> List.of()).when(networkModificationTreeService).getHighestNodeUuids(any(), any());
     }
 
-    private void createOrUpdateParametersAndDoChecks(UUID studyNameUserIdUuid, StudyVoltageInitParameters parameters, String userId, HttpStatusCode status) throws Exception {
+    private void createOrUpdateParametersAndDoChecks(UUID studyNameUserIdUuid, StudyVoltageInitParameters parameters, HttpStatusCode status) throws Exception {
         mockMvc.perform(
                 post("/v1/studies/{studyUuid}/voltage-init/parameters", studyNameUserIdUuid)
-                        .header("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(parameters)))
             .andExpect(status().is(status.value()));
@@ -464,10 +475,9 @@ class VoltageInitTest {
         checkParametersChangedMessagesReceived(studyNameUserIdUuid);
     }
 
-    private void resetParametersAndDoChecks(UUID studyNameUserIdUuid, String userId, HttpStatusCode status) throws Exception {
+    private void resetParametersAndDoChecks(UUID studyNameUserIdUuid, HttpStatusCode status) throws Exception {
         mockMvc.perform(
-                post("/v1/studies/{studyUuid}/voltage-init/parameters/reset", studyNameUserIdUuid)
-                        .header("userId", userId))
+                post("/v1/studies/{studyUuid}/voltage-init/parameters/reset", studyNameUserIdUuid))
             .andExpect(status().is(status.value()));
 
         checkParametersChangedMessagesReceived(studyNameUserIdUuid);
@@ -486,7 +496,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testVoltageInitParameters(final MockWebServer server) throws Exception {
+    void testVoltageInitParameters() throws Exception {
         //insert a study
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, null, false);
         UUID studyNameUserIdUuid = studyEntity.getId();
@@ -499,7 +509,7 @@ class VoltageInitTest {
 
         StudyVoltageInitParameters parameters = createStudyVoltageInitParameters(false, VOLTAGE_INIT_PARAMETERS_INFOS);
 
-        createOrUpdateParametersAndDoChecks(studyNameUserIdUuid, parameters, "userId", HttpStatus.OK);
+        createOrUpdateParametersAndDoChecks(studyNameUserIdUuid, parameters, HttpStatus.OK);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters")));
 
         //checking update is registered
@@ -511,7 +521,7 @@ class VoltageInitTest {
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/" + VOLTAGE_INIT_PARAMETERS_UUID_STRING)));
 
         //update voltage init parameters
-        createOrUpdateParametersAndDoChecks(studyNameUserIdUuid, parameters, "userId", HttpStatus.OK);
+        createOrUpdateParametersAndDoChecks(studyNameUserIdUuid, parameters, HttpStatus.OK);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/parameters/" + VOLTAGE_INIT_PARAMETERS_UUID_STRING)));
 
         // insert a study with a wrong voltage init parameters uuid
@@ -526,7 +536,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testUpdatingParametersWithSameComputationParametersDoesNotInvalidate(final MockWebServer server) throws Exception {
+    void testUpdatingParametersWithSameComputationParametersDoesNotInvalidate() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), false);
         // Just changing applyModifications value but keeping the same computing parameters
         StudyVoltageInitParameters studyVoltageInitParameters = StudyVoltageInitParameters.builder()
@@ -536,7 +546,6 @@ class VoltageInitTest {
 
         mockMvc.perform(
             post("/v1/studies/{studyUuid}/voltage-init/parameters", studyEntity.getId())
-                .header("userId", "userId")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(studyVoltageInitParameters))).andExpect(
             status().isOk());
@@ -550,7 +559,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testApplyModificationsWhenParameterIsActivated(final MockWebServer server) throws Exception {
+    void testApplyModificationsWhenParameterIsActivated() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(
             NETWORK_UUID,
             CASE_UUID,
@@ -563,8 +572,7 @@ class VoltageInitTest {
             UUID.randomUUID(), VARIANT_ID_2, "node 1");
         //run a voltage init analysis
         mockMvc.perform(
-            put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyEntity.getId(), firstRootNetworkUuid, modificationNode1.getId()).header("userId",
-                    "userId")
+            put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyEntity.getId(), firstRootNetworkUuid, modificationNode1.getId())
             )
             .andExpect(status().isOk());
 
@@ -586,7 +594,76 @@ class VoltageInitTest {
     }
 
     @Test
-    void testVoltageInit(final MockWebServer server) throws Exception {
+    void testSkipAutomaticModificationsWhenGroupIsMissing() throws Exception {
+        StudyEntity study = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, true);
+        UUID studyUuid = study.getId();
+        UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = createNetworkModificationNode(studyUuid, getRootNode(studyUuid).getId(),
+            UUID.randomUUID(), VARIANT_ID_2, "node 1", NetworkModificationNodeType.CONSTRUCTION, BuildStatus.BUILT).getId();
+
+        runVoltageInit(studyUuid, rootNetworkUuid, nodeUuid).andExpect(status().isOk());
+        assertRunAndSaveRequestDone(server, VARIANT_ID_2);
+        server.setDispatcher(new Dispatcher() {
+            @Override
+            @NotNull
+            public MockResponse dispatch(RecordedRequest request) {
+                return new MockResponse.Builder().code(404).build();
+            }
+        });
+
+        consumeVoltageInitResult(studyUuid, rootNetworkUuid, nodeUuid, VOLTAGE_INIT_RESULT_UUID, false);
+
+        assertEquals(Set.of("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid"),
+            TestUtils.getRequestsDone(1, server));
+        assertEquals(UUID.fromString(VOLTAGE_INIT_RESULT_UUID),
+            rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, VOLTAGE_INITIALIZATION));
+        assertTrue(networkModificationTreeService.getNodeBuildStatus(nodeUuid, rootNetworkUuid).isBuilt());
+        verify(networkModificationTreeService, never()).invalidateNodeTreeWithLF(any(), any(), any(), any());
+        verify(networkModificationService, never()).duplicateModificationsFromGroup(any(), any(), any(), any());
+        assertNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination, 100));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {404, 500})
+    void testInsertVoltageInitModificationsWithUnavailableGroup(int statusCode) throws Exception {
+        StudyEntity study = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, false);
+        UUID studyUuid = study.getId();
+        UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = createNetworkModificationNode(studyUuid, getRootNode(studyUuid).getId(),
+            UUID.randomUUID(), VARIANT_ID_2, "node 1", NetworkModificationNodeType.CONSTRUCTION, BuildStatus.BUILT).getId();
+
+        runVoltageInit(studyUuid, rootNetworkUuid, nodeUuid).andExpect(status().isOk());
+        consumeVoltageInitResult(studyUuid, rootNetworkUuid, nodeUuid, VOLTAGE_INIT_RESULT_UUID, false);
+        assertRunAndSaveRequestDone(server, VARIANT_ID_2);
+        server.setDispatcher(new Dispatcher() {
+            @Override
+            @NotNull
+            public MockResponse dispatch(RecordedRequest request) {
+                return new MockResponse.Builder().code(statusCode).build();
+            }
+        });
+
+        if (statusCode == 404) {
+            mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init",
+                studyUuid, rootNetworkUuid, nodeUuid)).andExpect(status().isOk());
+        } else {
+            HttpServerErrorException exception = assertThrows(HttpServerErrorException.class,
+                () -> studyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, "userId"));
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
+        }
+
+        assertEquals(Set.of("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid"),
+            TestUtils.getRequestsDone(1, server));
+        assertEquals(UUID.fromString(VOLTAGE_INIT_RESULT_UUID),
+            rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, VOLTAGE_INITIALIZATION));
+        assertTrue(networkModificationTreeService.getNodeBuildStatus(nodeUuid, rootNetworkUuid).isBuilt());
+        verify(networkModificationTreeService, never()).invalidateNodeTreeWithLF(any(), any(), any(), any());
+        verify(networkModificationService, never()).duplicateModificationsFromGroup(any(), any(), any(), any());
+        assertNull(TestUtils.receiveStudyUpdate(output, studyUpdateDestination, 100));
+    }
+
+    @Test
+    void testVoltageInit() throws Exception {
         //insert a study
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), false);
         UUID studyNameUserIdUuid = studyEntity.getId();
@@ -605,14 +682,12 @@ class VoltageInitTest {
         UUID modificationNode3Uuid = modificationNode3.getId();
 
         // run a voltage init on root node (not allowed)
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid)
-                        .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid))
                 .andExpect(status().isForbidden());
 
         //run a voltage init analysis
         mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode3Uuid)
-                        .param("debug", "true")
-                        .header("userId", "userId"))
+                        .param("debug", "true"))
                 .andExpect(status().isOk());
 
         consumeVoltageInitResult(studyNameUserIdUuid, firstRootNetworkUuid, modificationNode3Uuid, VOLTAGE_INIT_RESULT_UUID, true);
@@ -645,7 +720,6 @@ class VoltageInitTest {
 
         mockMvc.perform(
                 post("/v1/studies/{studyUuid}/voltage-init/parameters", studyNameUserIdUuid)
-                        .header("userId", "userId")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createStudyVoltageInitParameters(false, VOLTAGE_INIT_PARAMETERS_INFOS_2)))).andExpect(
                 status().isOk());
@@ -659,16 +733,14 @@ class VoltageInitTest {
         output.receive(1000);
 
         // stop voltage init analysis
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode3Uuid)
-                .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode3Uuid))
                 .andExpect(status().isOk());
 
         checkUpdateModelStatusMessagesReceived(studyNameUserIdUuid, firstRootNetworkUuid, NotificationService.UPDATE_TYPE_VOLTAGE_INIT_STATUS, NotificationService.UPDATE_TYPE_VOLTAGE_INIT_RESULT);
 
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/stop\\?receiver=.*nodeUuid.*")));
 
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode2Uuid)
-                        .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode2Uuid))
                 .andExpect(status().isOk());
 
         consumeVoltageInitFailed(studyNameUserIdUuid, firstRootNetworkUuid, modificationNode2Uuid);
@@ -712,7 +784,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testVoltageInitCancelFail(final MockWebServer server) throws Exception {
+    void testVoltageInitCancelFail() throws Exception {
         //insert a study
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), false);
         UUID studyNameUserIdUuid = studyEntity.getId();
@@ -735,8 +807,7 @@ class VoltageInitTest {
         UUID modificationNode4Uuid = modificationNode4.getId();
 
         //run a voltage init analysis
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode4Uuid)
-                        .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode4Uuid))
                 .andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(1,
                 server).stream().anyMatch(r -> r.matches("/v1/networks/" + NETWORK_UUID_STRING + "/run-and-save\\?receiver=.*&reportUuid=.*&reporterId=.*&variantId=" + VARIANT_ID_3
@@ -745,15 +816,14 @@ class VoltageInitTest {
         consumeVoltageInitResult(studyNameUserIdUuid, firstRootNetworkUuid, modificationNode4Uuid, VOLTAGE_INIT_CANCEL_FAILED_UUID, false);
 
         // stop voltage init analysis fail
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode4Uuid)
-                        .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode4Uuid))
                 .andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/results/" + VOLTAGE_INIT_CANCEL_FAILED_UUID + "/stop\\?receiver=.*nodeUuid.*")));
         checkCancelFailedMessagesReceived(studyNameUserIdUuid, modificationNode4Uuid, "userId");
     }
 
     @Test
-    void testVoltageInitApplyingModificationsBlocksItsChildren(final MockWebServer server) throws Exception {
+    void testVoltageInitApplyingModificationsBlocksItsChildren() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), true);
         UUID studyUuid = studyEntity.getId();
         UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
@@ -770,7 +840,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testVoltageInitNotApplyingModificationsLeavesItsChildrenFree(final MockWebServer server) throws Exception {
+    void testVoltageInitNotApplyingModificationsLeavesItsChildrenFree() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), false);
         UUID studyUuid = studyEntity.getId();
         UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
@@ -788,8 +858,7 @@ class VoltageInitTest {
     }
 
     private ResultActions runVoltageInit(UUID studyUuid, UUID rootNetworkUuid, UUID nodeUuid) throws Exception {
-        return mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyUuid, rootNetworkUuid, nodeUuid)
-                .header("userId", "userId"));
+        return mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyUuid, rootNetworkUuid, nodeUuid));
     }
 
     private void assertRunAndSaveRequestDone(final MockWebServer server, String variantId) {
@@ -799,7 +868,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testInsertVoltageInitModifications(final MockWebServer server) throws Exception {
+    void testInsertVoltageInitModifications() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), false);
         UUID studyNameUserIdUuid = studyEntity.getId();
         UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyNameUserIdUuid);
@@ -820,8 +889,7 @@ class VoltageInitTest {
 
         // clone and insert voltage-init modification to modificationNode3Uuid
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyNameUserIdUuid, firstRootNetworkUuid,
-                modificationNode3Uuid)
-            .header("userId", "userId")).andExpect(status().isOk());
+                modificationNode3Uuid)).andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(3, server).stream().allMatch(r ->
             r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid") ||
             r.matches("/v1/groups/.*/network-modifications/copy\\?sourceContainerUuid=.*")
@@ -834,8 +902,7 @@ class VoltageInitTest {
         when(loadFlowRestService.getLoadFlowStatus(any())).thenReturn(LoadFlowStatus.CONVERGED);
         doReturn(null).when(networkModificationService).duplicateModificationsFromGroup(any(), any(), any(), any());
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyNameUserIdUuid, firstRootNetworkUuid,
-                modificationNode3Uuid)
-            .header("userId", "userId")).andExpect(status().isOk());
+                modificationNode3Uuid)).andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(5, server).stream().allMatch(r ->
             r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid") ||
                 r.matches("/v1/results\\?resultsUuids=" + VOLTAGE_INIT_RESULT_UUID) ||
@@ -852,8 +919,7 @@ class VoltageInitTest {
 
         // clone and insert voltage-init modification in a construction node (modificationNode2Uuid) -> invalidate only children (modificationNode3Uuid)
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyNameUserIdUuid, firstRootNetworkUuid,
-                modificationNode2Uuid)
-            .header("userId", "userId")).andExpect(status().isOk());
+                modificationNode2Uuid)).andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(4, server).stream().allMatch(r ->
             r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid") ||
                 r.matches("/v1/groups/.*/network-modifications/copy\\?sourceContainerUuid=.*") ||
@@ -866,8 +932,7 @@ class VoltageInitTest {
         // clone and insert again voltage-init modification to modificationNode2Uuid, with LF result-> invalidate only children (construction node)
         when(loadFlowRestService.getLoadFlowStatus(any())).thenReturn(LoadFlowStatus.CONVERGED);
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyNameUserIdUuid, firstRootNetworkUuid,
-                modificationNode2Uuid)
-            .header("userId", "userId")).andExpect(status().isOk());
+                modificationNode2Uuid)).andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(4, server).stream().allMatch(r ->
             r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid") ||
                 r.matches("/v1/groups/.*/network-modifications/copy.*") ||
@@ -882,8 +947,7 @@ class VoltageInitTest {
         // run a voltage init analysis
         reset(loadFlowRestService);
         reset(networkModificationService);
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyUuid, rootNetworkUuid, nodeUuuid)
-                .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyUuid, rootNetworkUuid, nodeUuuid))
             .andExpect(status().isOk());
         assertTrue(networkModificationTreeService.getNodeBuildStatus(nodeUuuid, rootNetworkUuid).isBuilt());
 
@@ -895,8 +959,8 @@ class VoltageInitTest {
         ));
 
         // just retrieve modifications list from modificationNode3Uuid
-        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyUuid, rootNetworkUuid, nodeUuuid)
-            .header("userId", "userId")).andExpect(status().isOk());
+        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyUuid, rootNetworkUuid, nodeUuuid))
+            .andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(2, server).stream().allMatch(r ->
             r.matches("/v1/containers/" + MODIFICATIONS_GROUP_UUID + "/network-modifications\\?onlyStashed=false&onlyMetadata=false") ||
                 r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid")
@@ -904,7 +968,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testInsertVoltageInitModificationsWithTwoRootNetworks(final MockWebServer server) throws Exception {
+    void testInsertVoltageInitModificationsWithTwoRootNetworks() throws Exception {
         StudyEntity study = StudyEntity.builder()
                 .id(UUID.randomUUID())
                 .voltageInitParametersUuid(UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING))
@@ -943,8 +1007,7 @@ class VoltageInitTest {
         UUID studyUuid = study.getId();
 
         // run a voltage init analysis on 1st root network
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyUuid, firstRootNetworkUuid, nodeUuid)
-                        .header("userId", "userId"))
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run", studyUuid, firstRootNetworkUuid, nodeUuid))
                 .andExpect(status().isOk());
 
         consumeVoltageInitResult(studyUuid, firstRootNetworkUuid, nodeUuid, VOLTAGE_INIT_RESULT_UUID, false);
@@ -954,8 +1017,8 @@ class VoltageInitTest {
                         + "&rootNetworkName=.*&nodeName=.*")));
 
         // clone and insert voltage-init modification
-        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyUuid, firstRootNetworkUuid, nodeUuid)
-                .header("userId", "userId")).andExpect(status().isOk());
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyUuid, firstRootNetworkUuid, nodeUuid))
+            .andExpect(status().isOk());
         assertTrue(TestUtils.getRequestsDone(4, server).stream().allMatch(r ->
                 r.matches("/v1/results/" + VOLTAGE_INIT_RESULT_UUID + "/modifications-group-uuid") ||
                         r.matches("/v1/groups/[^?]*/network-modifications/copy\\?sourceContainerUuid=.*") ||
@@ -977,8 +1040,8 @@ class VoltageInitTest {
             List.of(VOLTAGE_INIT_MODIFICATION_UUID), rootNetworkService.getRootNetworkTag(secondRootNetworkUuid), false, "userId");
 
         // Error case: try to generate the voltageInit modification on the second root network (where no computation has been made)
-        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyUuid, secondRootNetworkUuid, nodeUuid)
-                .header("userId", "userId")).andExpect(status().isNotFound());
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init", studyUuid, secondRootNetworkUuid, nodeUuid))
+            .andExpect(status().isNotFound());
     }
 
     NodeEntity insertRootNode(StudyEntity study, UUID nodeId) {
@@ -1059,7 +1122,7 @@ class VoltageInitTest {
     }
 
     @Test
-    void testNotResetedUuidResultWhenVoltageInitFailed() throws Exception {
+    void testNotResetUuidResultWhenVoltageInitFailed() throws Exception {
         UUID resultUuid = UUID.randomUUID();
         StudyEntity studyEntity = insertDummyStudy(UUID.randomUUID(), UUID.randomUUID(), UUID.fromString(VOLTAGE_INIT_PARAMETERS_UUID_STRING), false);
         UUID rootNetworkUuid = studyEntity.getFirstRootNetwork().getId();
@@ -1133,7 +1196,7 @@ class VoltageInitTest {
             .andExpect(status().isOk());
 
         var requests = TestUtils.getRequestsDone(2, server);
-        assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/results\\?resultsUuids")));
+        assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/supervision/results")));
         assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/reports")));
         assertEquals(0, rootNetworkNodeInfoRepository.findAllByVoltageInitResultUuidNotNull().size());
     }
@@ -1160,15 +1223,16 @@ class VoltageInitTest {
                 status().isNoContent());
 
         // stop non-existing voltage init analysis
-        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode1Uuid)
-                .header("userId", "userId")).andExpect(status().isOk());
+        mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode1Uuid))
+            .andExpect(status().isOk());
     }
 
     @Test
-    void testResetVoltageInitParametersUserHasNoProfile(final MockWebServer server) throws Exception {
+    @WithMockUser(username = NO_PROFILE_USER_ID)
+    void testResetVoltageInitParametersUserHasNoProfile() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, false);
         UUID studyNameUserIdUuid = studyEntity.getId();
-        resetParametersAndDoChecks(studyNameUserIdUuid, NO_PROFILE_USER_ID, HttpStatus.OK);
+        resetParametersAndDoChecks(studyNameUserIdUuid, HttpStatus.OK);
 
         var requests = TestUtils.getRequestsDone(2, server);
         assertTrue(requests.stream().anyMatch(r -> r.equals("/v1/users/" + NO_PROFILE_USER_ID + "/profile")));
@@ -1176,10 +1240,11 @@ class VoltageInitTest {
     }
 
     @Test
-    void testResetVoltageInitParametersUserHasNoParamsInProfile(final MockWebServer server) throws Exception {
+    @WithMockUser(username = NO_PARAMS_IN_PROFILE_USER_ID)
+    void testResetVoltageInitParametersUserHasNoParamsInProfile() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, false);
         UUID studyNameUserIdUuid = studyEntity.getId();
-        resetParametersAndDoChecks(studyNameUserIdUuid, NO_PARAMS_IN_PROFILE_USER_ID, HttpStatus.OK);
+        resetParametersAndDoChecks(studyNameUserIdUuid, HttpStatus.OK);
 
         var requests = TestUtils.getRequestsDone(2, server);
         assertTrue(requests.stream().anyMatch(r -> r.equals("/v1/users/" + NO_PARAMS_IN_PROFILE_USER_ID + "/profile")));
@@ -1187,10 +1252,11 @@ class VoltageInitTest {
     }
 
     @Test
-    void testResetVoltageInitParametersUserHasInvalidParamsInProfile(final MockWebServer server) throws Exception {
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
+    void testResetVoltageInitParametersUserHasInvalidParamsInProfile() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, false);
         UUID studyNameUserIdUuid = studyEntity.getId();
-        resetParametersAndDoChecks(studyNameUserIdUuid, INVALID_PARAMS_IN_PROFILE_USER_ID, HttpStatus.NO_CONTENT);
+        resetParametersAndDoChecks(studyNameUserIdUuid, HttpStatus.NO_CONTENT);
 
         var requests = TestUtils.getRequestsDone(3, server);
         assertTrue(requests.stream().anyMatch(r -> r.equals("/v1/users/" + INVALID_PARAMS_IN_PROFILE_USER_ID + "/profile")));
@@ -1199,7 +1265,8 @@ class VoltageInitTest {
     }
 
     @Test
-    void testResetVoltageInitParametersUserHasValidParamsInProfile(final MockWebServer server) throws Exception {
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
+    void testResetVoltageInitParametersUserHasValidParamsInProfile() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, VOLTAGE_INIT_PARAMETERS_UUID, false);
         UUID studyUuid = studyEntity.getId();
         UUID rootNodeUuid = getRootNode(studyUuid).getId();
@@ -1208,11 +1275,11 @@ class VoltageInitTest {
 
         // run computation
         mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/voltage-init/run",
-                        studyEntity.getId(), firstRootNetworkUuid, modificationNode1.getId()).header("userId", "userId"))
+                        studyEntity.getId(), firstRootNetworkUuid, modificationNode1.getId()))
                 .andExpect(status().isOk());
         consumeVoltageInitResult(studyEntity.getId(), firstRootNetworkUuid, modificationNode1.getId(), VOLTAGE_INIT_RESULT_UUID, false);
 
-        resetParametersAndDoChecks(studyUuid, VALID_PARAMS_IN_PROFILE_USER_ID, HttpStatus.OK);
+        resetParametersAndDoChecks(studyUuid, HttpStatus.OK);
 
         var requests = TestUtils.getRequestsDone(5, server);
         assertTrue(requests.stream().anyMatch(r -> r.matches("/v1/networks/" + NETWORK_UUID_STRING
@@ -1224,10 +1291,11 @@ class VoltageInitTest {
     }
 
     @Test
-    void testResetVoltageInitParametersUserHasValidParamsInProfileButNoExistingVoltageInitParams(final MockWebServer server) throws Exception {
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
+    void testResetVoltageInitParametersUserHasValidParamsInProfileButNoExistingVoltageInitParams() throws Exception {
         StudyEntity studyEntity = insertDummyStudy(NETWORK_UUID, CASE_UUID, null, false);
         UUID studyNameUserIdUuid = studyEntity.getId();
-        resetParametersAndDoChecks(studyNameUserIdUuid, VALID_PARAMS_IN_PROFILE_USER_ID, HttpStatus.OK);
+        resetParametersAndDoChecks(studyNameUserIdUuid, HttpStatus.OK);
 
         var requests = TestUtils.getRequestsDone(2, server);
         assertTrue(requests.stream().anyMatch(r -> r.equals("/v1/users/" + VALID_PARAMS_IN_PROFILE_USER_ID + "/profile")));
@@ -1274,7 +1342,7 @@ class VoltageInitTest {
 
         doReturn(List.of()).when(studyService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
 
-        mockMvc.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid).content(mnBodyJson).contentType(MediaType.APPLICATION_JSON).header("userId", "userId"))
+        mockMvc.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid).content(mnBodyJson).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
         var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
         assertNotNull(mess);
@@ -1289,7 +1357,7 @@ class VoltageInitTest {
     }
 
     @AfterEach
-    void tearDown(final MockWebServer server) {
+    void tearDown() {
         studyRepository.findAll().forEach(s -> networkModificationTreeService.doDeleteTree(s.getId()));
         studyRepository.deleteAll();
         rootNodeInfoRepository.deleteAll();

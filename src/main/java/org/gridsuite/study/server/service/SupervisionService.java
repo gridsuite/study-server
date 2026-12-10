@@ -13,12 +13,9 @@ import org.gridsuite.study.server.dto.supervision.SupervisionStudyInfos;
 import org.gridsuite.study.server.elasticsearch.EquipmentInfosService;
 import org.gridsuite.study.server.elasticsearch.StudyInfosService;
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeInfoEntity;
-import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.RootNetworkNodeInfoEntity;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
-import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
-import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepository;
 import org.gridsuite.study.server.service.asymmetricalload.AsymmetricalLoadRestService;
@@ -42,6 +39,7 @@ import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -51,6 +49,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
+import static org.gridsuite.study.server.StudyConstants.*;
+
 /**
  * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
  */
@@ -59,6 +59,7 @@ public class SupervisionService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SupervisionService.class);
     private static final String DELETION_LOG_MESSAGE = "{} results deletion for all studies : {} seconds";
+    private static final String SUPERVISION_RESULTS_PATH = "/supervision/results";
 
     private final StudyService studyService;
 
@@ -104,11 +105,9 @@ public class SupervisionService {
 
     private final RootNetworkService rootNetworkService;
 
-    private final NodeRepository nodeRepository;
-
-    private final NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository;
-
     private final NetworkModificationRestService networkModificationService;
+
+    private final RestClient restClient;
 
     public static final String SUPERVISION_USER = "Supervision";
 
@@ -133,9 +132,8 @@ public class SupervisionService {
                               StudyInfosService studyInfosService,
                               RootNetworkService rootNetworkService,
                               StudyRepository studyRepository,
-                              NodeRepository nodeRepository,
-                              NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository,
-                              NetworkModificationRestService networkModificationService) {
+                              NetworkModificationRestService networkModificationService,
+                              RestClient restClient) {
 
         this.studyService = studyService;
         this.networkModificationTreeService = networkModificationTreeService;
@@ -159,9 +157,8 @@ public class SupervisionService {
         this.studyInfosService = studyInfosService;
         this.rootNetworkService = rootNetworkService;
         this.studyRepository = studyRepository;
-        this.nodeRepository = nodeRepository;
-        this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.networkModificationService = networkModificationService;
+        this.restClient = restClient;
     }
 
     @Transactional
@@ -254,7 +251,7 @@ public class SupervisionService {
         startTime.set(System.nanoTime());
         List<RootNetworkNodeInfoEntity> rootNetworkNodeStatusEntities = rootNetworkNodeInfoRepository.findAllByDynamicSimulationResultUuidNotNull();
         rootNetworkNodeStatusEntities.forEach(rootNetworkNodeStatus -> rootNetworkNodeStatus.setDynamicSimulationResultUuid(null));
-        dynamicSimulationRestService.deleteAllResults();
+        deleteAllDynamicSimulationResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.DYNAMIC_SIMULATION, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeStatusEntities.size();
     }
@@ -264,7 +261,7 @@ public class SupervisionService {
         startTime.set(System.nanoTime());
         List<RootNetworkNodeInfoEntity> rootNetworkNodeStatusEntities = rootNetworkNodeInfoRepository.findAllByDynamicSecurityAnalysisResultUuidNotNull();
         rootNetworkNodeStatusEntities.forEach(rootNetworkNodeStatus -> rootNetworkNodeStatus.setDynamicSecurityAnalysisResultUuid(null));
-        dynamicSecurityAnalysisRestService.deleteAllResults();
+        deleteAllDynamicSecurityAnalysisResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.DYNAMIC_SECURITY_ANALYSIS, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeStatusEntities.size();
     }
@@ -274,7 +271,7 @@ public class SupervisionService {
         startTime.set(System.nanoTime());
         List<RootNetworkNodeInfoEntity> rootNetworkNodeStatusEntities = rootNetworkNodeInfoRepository.findAllByDynamicMarginCalculationResultUuidNotNull();
         rootNetworkNodeStatusEntities.forEach(rootNetworkNodeStatus -> rootNetworkNodeStatus.setDynamicMarginCalculationResultUuid(null));
-        dynamicMarginCalculationRestService.deleteAllResults();
+        deleteAllDynamicMarginCalculationResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.DYNAMIC_MARGIN_CALCULATION, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeStatusEntities.size();
     }
@@ -290,7 +287,7 @@ public class SupervisionService {
             rootNetworkNodeInfo.getComputationReports().remove(ComputationType.SECURITY_ANALYSIS.name());
         });
         reportService.deleteReports(reportsToDelete);
-        securityAnalysisService.deleteAllSecurityAnalysisResults();
+        deleteAllSecurityAnalysisResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.SECURITY_ANALYSIS, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeInfoEntities.size();
     }
@@ -306,7 +303,7 @@ public class SupervisionService {
             rootNetworkNodeInfo.getComputationReports().remove(ComputationType.SENSITIVITY_ANALYSIS.name());
         });
         reportService.deleteReports(reportsToDelete);
-        sensitivityAnalysisService.deleteAllSensitivityAnalysisResults();
+        deleteAllSensitivityAnalysisResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.SENSITIVITY_ANALYSIS, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
 
         return rootNetworkNodeInfoEntities.size();
@@ -339,7 +336,7 @@ public class SupervisionService {
         }
 
         // Then delete all results (1-bus and all-buses), cause short-circuit-server cannot make the difference
-        shortCircuitService.deleteAllShortCircuitAnalysisResults();
+        deleteAllShortCircuitAnalysisResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.SHORT_CIRCUIT, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         // return distinct processed time point node info count
         return (int) Stream.concat(allBusesrootNetworkNodeInfoEntities.stream(), oneBusrootNetworkNodeInfoEntities.stream())
@@ -361,7 +358,7 @@ public class SupervisionService {
             });
             reportService.deleteReports(reportsToDelete);
         }
-        voltageInitService.deleteAllVoltageInitResults(SUPERVISION_USER);
+        deleteAllVoltageInitResults(SUPERVISION_USER);
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.VOLTAGE_INITIALIZATION, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeInfoEntities.size();
     }
@@ -377,7 +374,7 @@ public class SupervisionService {
             rootNetworkNodeInfo.getComputationReports().remove(ComputationType.STATE_ESTIMATION.name());
         });
         reportService.deleteReports(reportsToDelete);
-        stateEstimationService.deleteAllStateEstimationResults();
+        deleteAllStateEstimationResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.STATE_ESTIMATION, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeInfoEntities.size();
     }
@@ -393,7 +390,7 @@ public class SupervisionService {
             rootNetworkNodeInfo.getComputationReports().remove(ComputationType.PCC_MIN.name());
         });
         reportService.deleteReports(reportsToDelete);
-        pccMinService.deleteAllPccMinResults();
+        deleteAllPccMinResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.PCC_MIN, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeInfoEntities.size();
     }
@@ -409,7 +406,7 @@ public class SupervisionService {
             rootNetworkNodeInfo.getComputationReports().remove(ComputationType.ASYMMETRICAL_LOAD.name());
         });
         reportService.deleteReports(reportsToDelete);
-        asymmetricalLoadRestService.deleteAllAsymmetricalLoadResults();
+        deleteAllAsymmetricalLoadResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.ASYMMETRICAL_LOAD, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeInfoEntities.size();
     }
@@ -425,9 +422,65 @@ public class SupervisionService {
             rootNetworkNodeInfo.getComputationReports().remove(ComputationType.LOGICAL_CONTROLS.name());
         });
         reportService.deleteReports(reportsToDelete);
-        logicalControlsRestService.deleteAllLogicalControlsResults();
+        deleteAllLogicalControlsResults();
         LOGGER.trace(DELETION_LOG_MESSAGE, ComputationType.LOGICAL_CONTROLS, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
         return rootNetworkNodeInfoEntities.size();
+    }
+
+    public void deleteAllDynamicSimulationResults() {
+        restClient.delete().uri(dynamicSimulationRestService.getBaseUri() + DELIMITER + DYNAMIC_SIMULATION_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllDynamicSecurityAnalysisResults() {
+        restClient.delete().uri(dynamicSecurityAnalysisRestService.getBaseUri() + DELIMITER + DYNAMIC_SECURITY_ANALYSIS_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllDynamicMarginCalculationResults() {
+        restClient.delete().uri(dynamicMarginCalculationRestService.getBaseUri() + DELIMITER + DYNAMIC_MARGIN_CALCULATION_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllSecurityAnalysisResults() {
+        restClient.delete().uri(securityAnalysisService.getBaseUri() + DELIMITER + SECURITY_ANALYSIS_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllSensitivityAnalysisResults() {
+        restClient.delete().uri(sensitivityAnalysisService.getBaseUri() + DELIMITER + SENSITIVITY_ANALYSIS_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllShortCircuitAnalysisResults() {
+        restClient.delete().uri(shortCircuitService.getBaseUri() + DELIMITER + SHORT_CIRCUIT_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllVoltageInitResults(String userId) {
+        restClient.delete().uri(voltageInitService.getBaseUri() + DELIMITER + VOLTAGE_INIT_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .headers(headers -> headers.set(HEADER_USER_ID, userId))
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllStateEstimationResults() {
+        restClient.delete().uri(stateEstimationService.getBaseUri() + DELIMITER + STATE_ESTIMATION_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllPccMinResults() {
+        restClient.delete().uri(pccMinService.getBaseUri() + DELIMITER + PCC_MIN_API_VERSION + SUPERVISION_RESULTS_PATH)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllAsymmetricalLoadResults() {
+        restClient.delete().uri(asymmetricalLoadRestService.getBaseUri() + DELIMITER + PCC_MIN_API_VERSION + "/supervision/asymmetrical-load/results")
+            .retrieve().toBodilessEntity();
+    }
+
+    public void deleteAllLogicalControlsResults() {
+        restClient.delete().uri(logicalControlsRestService.getBaseUri() + DELIMITER + STATE_ESTIMATION_API_VERSION + "/supervision/logical-controls/results")
+            .retrieve().toBodilessEntity();
     }
 
     @Transactional
@@ -439,28 +492,6 @@ public class SupervisionService {
         LOGGER.trace("Nodes builds deletion for study {} in : {} seconds", studyUuid, TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime.get()));
     }
 
-    public void unloadStudy(UUID studyUuid) {
-        AtomicReference<Long> startTime = new AtomicReference<>();
-        startTime.set(System.nanoTime());
-        // remove all stashed nodes and stashed network modifications
-        try {
-            deleteAllStashedElements(studyUuid);
-        } catch (Exception e) {
-            LOGGER.error("Error while deleting stashed elements", e);
-        }
-        rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
-            try {
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
-                studyService.invalidateStudyRootNetwork(studyUuid, rnId, SUPERVISION_USER, false);
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
-            } catch (Exception e) {
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
-                LOGGER.error("Error while invalidating study root network", e);
-            }
-        });
-        LOGGER.trace("Study {} nodes builds deleted and root node invalidated in : {} milliseconds", studyUuid, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime.get()));
-    }
-
     public void recreateNetworkModificationSharingLinks(UUID studyUuid, String userId) {
         studyService.assertIsStudyExist(studyUuid);
         List<UUID> modificationGroupUuids = networkModificationTreeService.getAllNetworkModificationNodeInfos(studyUuid, false)
@@ -468,30 +499,6 @@ public class SupervisionService {
             .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
             .toList();
         networkModificationService.createSharingLinks(modificationGroupUuids, true, userId);
-    }
-
-    public void deleteAllStashedElements(UUID studyId) {
-        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
-        List<NodeEntity> stashedNodes = new ArrayList<>();
-        List<NodeEntity> notStashedNodes = new ArrayList<>();
-        for (NodeEntity nodeEntity : nodes) {
-            if (nodeEntity.isStashed()) {
-                stashedNodes.add(nodeEntity);
-            } else {
-                notStashedNodes.add(nodeEntity);
-            }
-        }
-
-        // remove stashed modification on not stashed nodes
-        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
-                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
-        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
-                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
-                .toList();
-        networkModificationService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, SUPERVISION_USER);
-
-        // remove stashed nodes and their modifications
-        studyService.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, SUPERVISION_USER, false);
     }
 
     @Transactional(readOnly = true)
