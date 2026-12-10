@@ -22,6 +22,8 @@ public class UserAdminServerStubs {
     public static final String QUOTA_CONSUME_URL_PATTERN = "/v1/users/.*/quota/.*/consume";
     public static final String QUOTA_RELEASE_URL_PATTERN = "/v1/users/.*/quota/.*/release";
 
+    public static final String QUOTA_STATE_URL_PATTERN = "/v1/users/.*/quota/state";
+
     private final WireMockServer wireMock;
 
     public UserAdminServerStubs(WireMockServer wireMock) {
@@ -33,6 +35,18 @@ public class UserAdminServerStubs {
                 .withBody("\"" + UUID.randomUUID() + "\"")));
         wireMock.stubFor(WireMock.post(WireMock.urlPathMatching(QUOTA_RELEASE_URL_PATTERN))
             .willReturn(WireMock.ok()));
+        // No quota by default, auto-stubbed so that the cases quota check does not need explicit stubbing
+        wireMock.stubFor(WireMock.get(WireMock.urlPathMatching(QUOTA_STATE_URL_PATTERN))
+            .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody("{}")));
+    }
+
+    public void verifyGetUserQuotaState(String userId) {
+        WireMockUtilsCriteria.verifyGetRequest(wireMock, "/v1/users/" + userId + "/quota/state", Map.of());
+    }
+
+    public void stubGetUserQuotaState(String userId, String quotaStateJson) {
+        wireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/v1/users/" + userId + "/quota/state"))
+            .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody(quotaStateJson)));
     }
 
     public void verifyGetUserProfile(String userId) {

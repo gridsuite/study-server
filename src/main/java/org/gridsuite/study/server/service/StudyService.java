@@ -63,6 +63,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.util.Pair;
 import org.springframework.lang.Nullable;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
@@ -2660,5 +2661,18 @@ public class StudyService {
                 userId
         );
         CollectionUtils.emptyIfNull(exportNode.children()).forEach(child -> createNodeRecursively(studyEntity, newNode.getId(), child, userId));
+    }
+
+    public void assertCanCreateCase() {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        Map<QuotaType, QuotaState> userQuotaState = userAdminService.getUserQuotaState(userId);
+
+        Integer maxCases = Optional.ofNullable(userQuotaState.get(QuotaType.CASES)).map(QuotaState::max).orElse(null);
+        if (maxCases != null) {
+            int currentCaseCount = directoryService.getUserCasesCount();
+            if (currentCaseCount >= maxCases) {
+                throw new StudyException(MAX_ELEMENTS_EXCEEDED, "max allowed cases/studies reached", Map.of("limit", maxCases));
+            }
+        }
     }
 }

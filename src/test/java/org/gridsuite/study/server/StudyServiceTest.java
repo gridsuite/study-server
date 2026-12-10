@@ -18,6 +18,7 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
+import org.gridsuite.study.server.service.DirectoryService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.StudyService;
@@ -29,6 +30,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -37,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_ELEMENTS_EXCEEDED;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.UNSHARE_MODIFICATIONS;
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,6 +59,8 @@ class StudyServiceTest {
     private NetworkModificationService networkModificationService;
     @MockitoBean
     private UserAdminService userAdminService;
+    @MockitoBean
+    private DirectoryService directoryService;
     @MockitoSpyBean
     private NetworkModificationTreeService networkModificationTreeService;
     @MockitoBean
@@ -390,5 +396,29 @@ class StudyServiceTest {
                 () -> networkModificationService.unshareModificationReferences(studyUuid, Map.of(nodeUuid, List.of(modificationUuid)), userId));
 
         verify(notificationService, never()).emitModificationsUpdated(any(), any(), any());
+    }
+
+    @Test
+    void testAssertCanCreateCase() {
+        String userId = "userId";
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(userId, null));
+        try {
+            // no CASES quota: no check against the directory
+            doReturn(Map.of()).when(userAdminService).getUserQuotaState(userId);
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase());
+            verify(directoryService, never()).getUserCasesCount();
+
+            // quota is still available
+            doReturn(Map.of(QuotaType.CASES, new QuotaState(0, 5))).when(userAdminService).getUserQuotaState(userId);
+            doReturn(4).when(directoryService).getUserCasesCount();
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase());
+
+            //quota is reached ==> throw exception
+            doReturn(5).when(directoryService).getUserCasesCount();
+            StudyException e = assertThrows(StudyException.class, () -> studyService.assertCanCreateCase());
+            assertEquals(MAX_ELEMENTS_EXCEEDED, e.getBusinessErrorCode());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }

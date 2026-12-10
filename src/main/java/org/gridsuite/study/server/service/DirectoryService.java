@@ -17,6 +17,7 @@ import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -249,5 +250,20 @@ public class DirectoryService {
             .contentType(MediaType.APPLICATION_JSON)
             .body(referencesAttributes)
             .retrieve().toBodilessEntity();
+    }
+
+    public int getUserCasesCount() {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        String path = UriComponentsBuilder
+                .fromPath(DELIMITER + DIRECTORY_API_VERSION + DELIMITER + "users/{userId}/cases/count")
+                .buildAndExpand(userId)
+                .toUriString();
+
+        return Objects.requireNonNull(
+                restClient.get()
+                        .uri(directoryServerServerBaseUri + path)
+                        .retrieve()
+                        .body(Integer.class)
+        );
     }
 }

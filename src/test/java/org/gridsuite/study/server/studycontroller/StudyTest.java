@@ -1656,6 +1656,58 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    void testExportNetworkSuccessWithCasesQuota() throws Exception {
+        String userId = "userId";
+        String fileName = "myFileName";
+        UUID directoryUuid = UUID.randomUUID();
+        UUID exportUuid = UUID.randomUUID();
+
+        UUID studyUuid = createStudyWithStubs(USER_ID_HEADER, CASE_UUID);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = getRootNodeUuid(studyUuid);
+
+        wireMockStubs.userAdminServer.stubGetUserQuotaState(userId, "{\"CASES\":{\"current\":0,\"max\":5}}");
+        wireMockStubs.directoryServer.stubGetUserCasesCount(userId, 4);
+        wireMockStubs.directoryServer.stubCheckPermission(List.of(), directoryUuid, userId, PermissionType.WRITE, false, HttpStatus.OK.value());
+        wireMockStubs.directoryServer.stubElementExists(directoryUuid, fileName, DirectoryService.CASE, HttpStatus.NO_CONTENT.value());
+        wireMockStubs.networkConversionServer.stubExportNetwork(NETWORK_UUID, fileName, mapper.writeValueAsString(exportUuid), HttpStatus.OK.value());
+
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
+            studyUuid, firstRootNetworkUuid, nodeUuid, "XIIDM")
+            .param("fileName", fileName)
+            .param("exportToGridExplore", Boolean.TRUE.toString())
+            .param("parentDirectoryUuid", directoryUuid.toString())
+            ).andExpect(status().isOk());
+
+        wireMockStubs.userAdminServer.verifyGetUserQuotaState(userId);
+        wireMockStubs.directoryServer.verifyGetUserCasesCount(userId);
+        wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
+        wireMockStubs.directoryServer.verifyElementExists(directoryUuid, fileName, DirectoryService.CASE);
+        wireMockStubs.networkConversionServer.verifyExportNetwork(NETWORK_UUID, fileName);
+    }
+
+    @Test
+    void testExportNetworkFailCasesQuotaExceeded() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(USER_ID_HEADER, CASE_UUID);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = getRootNodeUuid(studyUuid);
+
+        wireMockStubs.userAdminServer.stubGetUserQuotaState(userId, "{\"CASES\":{\"current\":0,\"max\":5}}");
+        wireMockStubs.directoryServer.stubGetUserCasesCount(userId, 5);
+
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
+            studyUuid, firstRootNetworkUuid, nodeUuid, "XIIDM")
+            .param("fileName", "myFileName")
+            .param("exportToGridExplore", Boolean.TRUE.toString())
+            .param("parentDirectoryUuid", UUID.randomUUID().toString())
+            ).andExpect(status().isForbidden());
+
+        wireMockStubs.userAdminServer.verifyGetUserQuotaState(userId);
+        wireMockStubs.directoryServer.verifyGetUserCasesCount(userId);
+    }
+
+    @Test
     void testUpdateNameAndDescription() throws Exception {
         UUID studyUuid = createStudyWithStubs(USER_ID_HEADER, CASE_UUID);
         UUID nodeUuid = getRootNodeUuid(studyUuid);

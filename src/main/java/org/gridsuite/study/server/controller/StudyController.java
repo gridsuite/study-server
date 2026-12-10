@@ -893,6 +893,9 @@ public class StudyController {
             @RequestParam(value = "exportToGridExplore", required = false, defaultValue = "false") boolean exportToGridExplore,
             @RequestParam(value = "parentDirectoryUuid", required = false) String parentDirectoryUuidStr,
             @RequestParam(value = "description", required = false) String description) {
+        if (exportToGridExplore) {
+            studyService.assertCanCreateCase();
+        }
         studyService.assertRootNodeOrBuiltNode(studyUuid, nodeUuid, rootNetworkUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         UUID parentDirectoryUuid = parentDirectoryUuidStr != null ? UUID.fromString(parentDirectoryUuidStr) : null;
