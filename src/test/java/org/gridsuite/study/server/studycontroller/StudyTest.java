@@ -12,11 +12,14 @@ import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.powsybl.network.store.client.PreloadingStrategy;
 import com.powsybl.network.store.model.VariantInfos;
 import com.powsybl.ws.commons.error.PowsyblWsProblemDetail;
+import org.gridsuite.study.server.StudyConstants;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.modification.ModificationApplicationContext;
 import org.gridsuite.study.server.dto.modification.ModificationType;
 import org.gridsuite.study.server.dto.modification.NetworkModificationsResult;
+import org.gridsuite.study.server.dto.networkexport.ExportNetworkStatus;
 import org.gridsuite.study.server.dto.networkexport.NetworkExportReceiver;
+import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.notification.NotificationService;
@@ -66,9 +69,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -226,16 +227,154 @@ class StudyTest extends StudyTestBase {
         NetworkExportReceiver receiver = new NetworkExportReceiver(studyUuid, userId);
         String receiverJson = mapper.writeValueAsString(receiver);
         String encodedReceiver = URLEncoder.encode(receiverJson, StandardCharsets.UTF_8);
-        String errorMessage = "error";
         Map<String, Object> headers = new HashMap<>();
         headers.put(HEADER_RECEIVER, encodedReceiver);
         headers.put(HEADER_EXPORT_UUID, EXPORT_UUID.toString());
-        headers.put(HEADER_ERROR, errorMessage);
         Message<String> message = new GenericMessage<>("", headers);
         consumeService.consumeNetworkExportFinished(message);
         var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
         assertNotNull(mess);
         assertEquals(EXPORT_UUID, mess.getHeaders().get(HEADER_EXPORT_UUID));
+        assertNull(mess.getHeaders().get(NotificationService.HEADER_ERROR));
+    }
+
+    @Test
+    void testConsumeNetworkExportFailed() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+
+        NetworkExportReceiver receiver = new NetworkExportReceiver(studyUuid, userId);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        String errorMessage = "Network export failed";
+        Map<String, Object> headers = new HashMap<>();
+        headers.put(HEADER_RECEIVER, URLEncoder.encode(mapper.writeValueAsString(receiver), StandardCharsets.UTF_8));
+        headers.put(HEADER_EXPORT_UUID, exportUuid.toString());
+        headers.put(HEADER_EXPORT_INFOS, URLEncoder.encode(mapper.writeValueAsString(exportInfos), StandardCharsets.UTF_8));
+        headers.put(StudyConstants.HEADER_ERROR_MESSAGE, errorMessage);
+
+        consumeService.consumeNetworkExportFailed().accept(new GenericMessage<>("", headers));
+
+        verify(caseService, never()).createCase(any(), any());
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+
+        var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
+        assertNotNull(mess);
+        assertEquals(NotificationService.NETWORK_EXPORT_FINISHED, mess.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(exportUuid, mess.getHeaders().get(HEADER_EXPORT_UUID));
+        assertEquals(true, mess.getHeaders().get(NotificationService.HEADER_EXPORT_TO_GRID_EXPLORE));
+        assertEquals("myFileName", mess.getHeaders().get(NotificationService.HEADER_FILE_NAME));
+        assertEquals(errorMessage, mess.getHeaders().get(NotificationService.HEADER_ERROR));
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedWithoutReceiver() {
+        consumeService.consumeNetworkExportFinished(new GenericMessage<>("", Map.of(HEADER_EXPORT_UUID, EXPORT_UUID.toString())));
+
+        verify(consumeService, never()).createCase(any(), any(), any(), any());
+        assertNull(output.receive(TIMEOUT, studyUpdateDestination));
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedToGridExplore() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        Map<String, Object> headers = buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos);
+        headers.put(HEADER_S3_KEY, "s3Key");
+        headers.put(HEADER_EXPORT_CONTENT_TYPE, "application/zip");
+        doNothing().when(consumeService).createCase(any(), any(), any(), any());
+
+        consumeService.consumeNetworkExportFinished().accept(new GenericMessage<>("", headers));
+
+        verify(consumeService).createCase("s3Key", exportInfos, userId, "application/zip");
+        assertEquals(ExportNetworkStatus.SUCCESS, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, true, "myFileName", null);
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedWithCaseCreationError() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        doThrow(new RuntimeException("Case creation error")).when(consumeService).createCase(any(), any(), any(), any());
+
+        consumeService.consumeNetworkExportFinished().accept(new GenericMessage<>("", buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos)));
+
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, true, "myFileName", "Case creation error");
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedWithExceptionWithoutMessage() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        doThrow(new RuntimeException()).when(consumeService).createCase(any(), any(), any(), any());
+
+        consumeService.consumeNetworkExportFinished().accept(new GenericMessage<>("", buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos)));
+
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, true, "myFileName", "Network export failed");
+    }
+
+    @Test
+    void testConsumeNetworkExportFailedWithoutErrorMessage() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(false, null, "myFileName", null);
+
+        consumeService.consumeNetworkExportFailed().accept(new GenericMessage<>("", buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos)));
+
+        verify(consumeService, never()).createCase(any(), any(), any(), any());
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, false, "myFileName", "Network export failed");
+    }
+
+    @Test
+    void testConsumeNetworkExportFailedWithInvalidExportInfos() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        Map<String, Object> headers = buildNetworkExportHeaders(studyUuid, userId, exportUuid, null);
+        headers.put(HEADER_EXPORT_INFOS, "not a json");
+        headers.put(StudyConstants.HEADER_ERROR_MESSAGE, "Export error");
+
+        consumeService.consumeNetworkExportFailed().accept(new GenericMessage<>("", headers));
+
+        // the original export error is kept, not the parsing one
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, false, "", "Export error");
+    }
+
+    private Map<String, Object> buildNetworkExportHeaders(UUID studyUuid, String userId, UUID exportUuid, NodeExportInfos exportInfos) throws Exception {
+        Map<String, Object> headers = new HashMap<>();
+        headers.put(HEADER_RECEIVER, URLEncoder.encode(mapper.writeValueAsString(new NetworkExportReceiver(studyUuid, userId)), StandardCharsets.UTF_8));
+        headers.put(HEADER_EXPORT_UUID, exportUuid.toString());
+        if (exportInfos != null) {
+            headers.put(HEADER_EXPORT_INFOS, URLEncoder.encode(mapper.writeValueAsString(exportInfos), StandardCharsets.UTF_8));
+        }
+        return headers;
+    }
+
+    private void assertNetworkExportFinishedMessage(UUID exportUuid, boolean exportToGridExplore, String fileName, String errorMessage) {
+        var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
+        assertNotNull(mess);
+        assertEquals(NotificationService.NETWORK_EXPORT_FINISHED, mess.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(exportUuid, mess.getHeaders().get(HEADER_EXPORT_UUID));
+        assertEquals(exportToGridExplore, mess.getHeaders().get(NotificationService.HEADER_EXPORT_TO_GRID_EXPLORE));
+        assertEquals(fileName, mess.getHeaders().get(NotificationService.HEADER_FILE_NAME));
+        assertEquals(errorMessage, mess.getHeaders().get(NotificationService.HEADER_ERROR));
     }
 
     @Test

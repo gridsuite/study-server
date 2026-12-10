@@ -17,7 +17,7 @@ spring:
       consumePccMinResult;consumePccMinRunning;consumePccMinStopped;consumePccMinFailed;\
       consumeAsymmetricalLoadResult;consumeAsymmetricalLoadRunning;consumeAsymmetricalLoadStopped;consumeAsymmetricalLoadFailed;\
       consumeLogicalControlsResult;consumeLogicalControlsRunning;consumeLogicalControlsStopped;consumeLogicalControlsFailed;\
-      consumeNetworkExportFinished;\
+      consumeNetworkExportFinished;consumeNetworkExportFailed;\
       consumeSharedElementUpdate;consumeCompositeLinksChanges"
     stream:
       bindings:
@@ -236,6 +236,9 @@ spring:
           group: dlq
         consumeNetworkExportFinished-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}network.export.finished
+          group: dlq
+        consumeNetworkExportFailed-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}network.export.start.dlx
           group: dlq
       output-bindings: publishStudyUpdate-out-0;publishElementUpdate-out-0
 
