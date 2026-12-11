@@ -48,6 +48,7 @@ public class StudyExceptionHandler extends AbstractBusinessExceptionHandler<Stud
                  MOVE_NETWORK_MODIFICATION_FORBIDDEN,
                  CANT_DELETE_ROOT_NODE,
                  MAX_NODE_BUILDS_EXCEEDED,
+                 MAX_ELEMENTS_EXCEEDED,
                  NODE_ACTIVITY_CONFLICT
                 -> HttpStatus.FORBIDDEN;
             case TIME_SERIES_BAD_TYPE -> HttpStatus.BAD_REQUEST;

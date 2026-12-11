@@ -25,6 +25,7 @@ public enum StudyBusinessErrorCode implements BusinessErrorCode {
     TIME_SERIES_BAD_TYPE("study.timeSeriesBadType"),
     NO_VOLTAGE_INIT_RESULTS_FOR_NODE("study.noVoltageInitResultsForNode"),
     MAX_NODE_BUILDS_EXCEEDED("study.maxNodeBuildsExceeded"),
+    MAX_ELEMENTS_EXCEEDED("study.maxElementsExceeded"),
     ROOT_NETWORK_DELETE_FORBIDDEN("study.rootNetworkDeleteForbidden"),
     MAXIMUM_ROOT_NETWORK_BY_STUDY_REACHED("study.maximumRootNetworkByStudyReached"),
     MAXIMUM_TAG_LENGTH_EXCEEDED("study.maximumTagLengthExceeded"),
