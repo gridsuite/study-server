@@ -899,7 +899,8 @@ class ShortCircuitTest implements WithAssertions {
         studyRepository.findAll().forEach(s -> networkModificationTreeService.doDeleteTree(s.getId()));
         studyRepository.deleteAll();
 
-        List<String> destinations = List.of(studyUpdateDestination, shortCircuitAnalysisResultDestination, shortCircuitAnalysisStoppedDestination, shortCircuitAnalysisFailedDestination, quotaUpdateDestination);
+        List<String> destinations = List.of(studyUpdateDestination, shortCircuitAnalysisResultDestination, shortCircuitAnalysisStoppedDestination, shortCircuitAnalysisFailedDestination,
+                quotaUpdateDestination);
         TestUtils.assertQueuesEmptyThenClear(destinations, output);
 
         try {

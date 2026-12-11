@@ -202,13 +202,20 @@ class UserAdminServiceTest {
 
     private static Stream<Arguments> stopComputations() {
         return Stream.of(
-                Arguments.of(ComputationType.LOAD_FLOW, QuotaType.LOAD_FLOW, (Consumer<RootNetworkNodeInfoService>) s -> s.stopLoadFlow(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
-                Arguments.of(ComputationType.SECURITY_ANALYSIS, QuotaType.SECURITY_ANALYSIS, (Consumer<RootNetworkNodeInfoService>) s -> s.stopSecurityAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
-                Arguments.of(ComputationType.SENSITIVITY_ANALYSIS, QuotaType.SENSITIVITY_ANALYSIS, (Consumer<RootNetworkNodeInfoService>) s -> s.stopSensitivityAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
-                Arguments.of(ComputationType.SHORT_CIRCUIT, QuotaType.SHORT_CIRCUIT, (Consumer<RootNetworkNodeInfoService>) s -> s.stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
-                Arguments.of(ComputationType.VOLTAGE_INITIALIZATION, QuotaType.VOLTAGE_INITIALIZATION, (Consumer<RootNetworkNodeInfoService>) s -> s.stopVoltageInit(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
-                Arguments.of(ComputationType.STATE_ESTIMATION, QuotaType.STATE_ESTIMATION, (Consumer<RootNetworkNodeInfoService>) s -> s.stopStateEstimation(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
-                Arguments.of(ComputationType.PCC_MIN, QuotaType.PCC_MIN, (Consumer<RootNetworkNodeInfoService>) s -> s.stopPccMin(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID))
+                Arguments.of(ComputationType.LOAD_FLOW, QuotaType.LOAD_FLOW, (Consumer<RootNetworkNodeInfoService>) s -> s.stopLoadFlow(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.SECURITY_ANALYSIS, QuotaType.SECURITY_ANALYSIS, (Consumer<RootNetworkNodeInfoService>) s -> s.stopSecurityAnalysis(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.SENSITIVITY_ANALYSIS, QuotaType.SENSITIVITY_ANALYSIS, (Consumer<RootNetworkNodeInfoService>) s -> s.stopSensitivityAnalysis(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.SHORT_CIRCUIT, QuotaType.SHORT_CIRCUIT, (Consumer<RootNetworkNodeInfoService>) s -> s.stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.VOLTAGE_INITIALIZATION, QuotaType.VOLTAGE_INITIALIZATION, (Consumer<RootNetworkNodeInfoService>) s -> s.stopVoltageInit(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.STATE_ESTIMATION, QuotaType.STATE_ESTIMATION, (Consumer<RootNetworkNodeInfoService>) s -> s.stopStateEstimation(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.PCC_MIN, QuotaType.PCC_MIN, (Consumer<RootNetworkNodeInfoService>) s -> s.stopPccMin(STUDY_UUID, NODE_UUID,
+                        ROOT_NETWORK_UUID, USER_ID))
         );
     }
 
