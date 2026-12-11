@@ -19,7 +19,9 @@ import org.gridsuite.study.server.service.client.util.ParameterTestUtils;
 import org.gridsuite.study.server.utils.assertions.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -40,6 +42,7 @@ import static org.gridsuite.study.server.service.dynamicsimulation.DynamicSimula
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@ExtendWith(MockitoExtension.class)
 class DynamicSimulationRestServiceTest extends AbstractWireMockRestClientTest {
 
     private static final UUID ROOT_NETWORK_UUID = UUID.randomUUID();

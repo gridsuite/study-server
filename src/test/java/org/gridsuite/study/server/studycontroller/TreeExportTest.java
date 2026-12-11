@@ -58,6 +58,10 @@ class TreeExportTest extends StudyTestBase {
     private static final String GROUP_MODIFICATIONS_URL = "/v1/containers/[^/]+/network-modifications";
     private static final String SPREADSHEET_CONFIG_COLLECTION_URL = "/v1/spreadsheet-config-collections/[^/]+";
     private static final String SPREADSHEET_CONFIG_COLLECTION_JSON = "{\"spreadsheetConfigs\":[{\"name\":\"Lines\",\"sheetType\":\"LINE\",\"columns\":[]}],\"nodeAliases\":[]}";
+    private static final String PARAMETERS_JSON = "{\"reactiveSlacksThreshold\":0.0,"
+            + "\"shuntCompensatorActivationThreshold\":0.0,\"updateBusVoltage\":false,"
+            + "\"penaltyInvestReaPos\":0.0,\"penaltyInvestReaNeg\":0.0,"
+            + "\"penaltyActivePower\":0.0,\"penaltyUnitsReactive\":0.0}";
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -82,7 +86,7 @@ class TreeExportTest extends StudyTestBase {
                         .withHeader("Content-Type", "application/octet-stream")
                         .withBody("dummy case content".getBytes())));
         // Stub the computation parameters and network modifications fetches
-        computationServerStubs.stubGetParametersAny("{}");
+        computationServerStubs.stubGetParametersAny(PARAMETERS_JSON);
         stubJsonGet(GROUP_MODIFICATIONS_URL, "[]");
         // Export as zip
         MvcResult result = mockMvc.perform(get("/v1/studies/{studyUuid}/export/{studyName}", studyUuid, "studyName").header(HEADER_USER_ID, "testUser"))
@@ -158,6 +162,9 @@ class TreeExportTest extends StudyTestBase {
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))
                 .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/octet-stream").withBody("dummy case content".getBytes())));
         computationServerStubs.stubGetParametersAny("{"
+                + "\"reactiveSlacksThreshold\":0.0,\"shuntCompensatorActivationThreshold\":0.0,"
+                + "\"updateBusVoltage\":false,\"penaltyInvestReaPos\":0.0,\"penaltyInvestReaNeg\":0.0,"
+                + "\"penaltyActivePower\":0.0,\"penaltyUnitsReactive\":0.0,"
                 + "\"contingencyListsInfos\":[{\"contingencyLists\":[\"" + identifierList + "\"],\"activated\":true}],"
                 + "\"sensitivityInjectionsSet\":[{\"monitoredBranches\":[\"" + filterA + "\"],\"injections\":[\"" + deletedFilter + "\"],"
                 + "\"contingencies\":[\"" + filterBasedList + "\"]}],"
@@ -226,7 +233,7 @@ class TreeExportTest extends StudyTestBase {
         stubJsonGet(SPREADSHEET_CONFIG_COLLECTION_URL, SPREADSHEET_CONFIG_COLLECTION_JSON);
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))
                 .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/octet-stream").withBody("dummy case content".getBytes())));
-        computationServerStubs.stubGetParametersAny("{}");
+        computationServerStubs.stubGetParametersAny(PARAMETERS_JSON);
         String loadFlowParametersJson = "{\"uuid\":\"" + loadFlowParameters + "\"}";
         stubJsonGet("/v1/parameters/" + loadFlowParameters, loadFlowParametersJson);
         stubJsonGet(GROUP_MODIFICATIONS_URL, "[{\"filters\":[{\"id\":\"" + filterA + "\"}],\"loadFlowParametersId\":\"" + loadFlowParameters + "\"},"
@@ -288,7 +295,7 @@ class TreeExportTest extends StudyTestBase {
         stubJsonGet(SPREADSHEET_CONFIG_COLLECTION_URL, spreadsheetConfigCollection);
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))
                 .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/octet-stream").withBody("dummy case content".getBytes())));
-        computationServerStubs.stubGetParametersAny("{}");
+        computationServerStubs.stubGetParametersAny(PARAMETERS_JSON);
         stubJsonGet(GROUP_MODIFICATIONS_URL, "[]");
         stubJsonGet("/v1/filters/referenced-filter-uuids", "[\"" + filterB + "\"]");
         String filterAJson = "{\"id\":\"" + filterA + "\",\"type\":\"EXPERT\"}";
@@ -335,7 +342,7 @@ class TreeExportTest extends StudyTestBase {
         wireMockStubs.directoryServer.stubCheckPermission(List.of(studyUuid), null, "testUser", PermissionType.READ, false, HttpStatus.OK.value());
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))
                 .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/octet-stream").withBody("dummy case content".getBytes())));
-        computationServerStubs.stubGetParametersAny("{}");
+        computationServerStubs.stubGetParametersAny(PARAMETERS_JSON);
         stubJsonGet(GROUP_MODIFICATIONS_URL, "[]");
 
         MvcResult result = mockMvc.perform(get("/v1/studies/{studyUuid}/export/{studyName}", studyUuid, "studyName").header(HEADER_USER_ID, "testUser"))
@@ -397,7 +404,7 @@ class TreeExportTest extends StudyTestBase {
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))
                 .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/octet-stream")
                         .withBody("dummy case content".getBytes())));
-        computationServerStubs.stubGetParametersAny("{}");
+        computationServerStubs.stubGetParametersAny(PARAMETERS_JSON);
         stubJsonGet(GROUP_MODIFICATIONS_URL, "[]");
         // Capture the real zip file path as it is matched, so the test can clean it up itself:
         // the service's own Files.deleteIfExists call on this path is mocked to fail below.

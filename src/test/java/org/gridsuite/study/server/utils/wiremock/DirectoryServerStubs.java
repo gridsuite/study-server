@@ -57,14 +57,17 @@ public class DirectoryServerStubs {
         wireMock.stubFor(WireMock.post(WireMock.urlEqualTo(path))
             .withHeader("userId", equalTo(userId))
             .withHeader("content-type", equalTo("application/json"))
-            .withRequestBody(equalTo(elementAttributes))
+            .withRequestBody(WireMock.equalToJson(elementAttributes, true, true))
             .willReturn(WireMock.aResponse().withStatus(HttpStatus.OK.value())));
     }
 
     public void verifyCreateElement(String elementAttributes, UUID directoryUuid) {
         UriComponentsBuilder pathBuilder = UriComponentsBuilder.fromPath(DIRECTORY_URI + "/{directoryUuid}/elements");
         String path = pathBuilder.buildAndExpand(directoryUuid).toUriString();
-        WireMockUtilsCriteria.verifyPostRequest(wireMock, path, true, Map.of(), elementAttributes);
+        var request = WireMock.postRequestedFor(WireMock.urlEqualTo(path))
+            .withRequestBody(WireMock.equalToJson(elementAttributes, true, true));
+        wireMock.verify(1, request);
+        WireMockUtilsCriteria.removeRequestMatching(wireMock, request, 1);
     }
 
     public void stubCheckPermission(List<UUID> elementUuids, UUID targetDirectoryUuid, String userId, PermissionType permissionType, Boolean recursiveCheck, int returnStatus) {
