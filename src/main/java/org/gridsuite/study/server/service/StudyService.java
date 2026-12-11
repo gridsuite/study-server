@@ -39,6 +39,7 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.*;
+import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkRequestEntity;
@@ -64,6 +65,7 @@ import org.springframework.data.util.Pair;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.util.UriUtils;
 
 import java.io.UncheckedIOException;
@@ -95,6 +97,7 @@ public class StudyService {
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyService.class);
     public static final String STUDY_NOT_FOUND = "Study not found";
     private final NodeRepository nodeRepository;
+    private final NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository;
 
     NotificationService notificationService;
 
@@ -198,8 +201,10 @@ public class StudyService {
         RootNetworkNodeInfoService rootNetworkNodeInfoService,
         DirectoryService directoryService,
         ComputationParametersService computationParametersService,
-        WorkspaceService workspaceService, NodeRepository nodeRepository) {
+        WorkspaceService workspaceService, NodeRepository nodeRepository,
+        NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository) {
         this.studyRepository = studyRepository;
+        this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.studyCreationRequestRepository = studyCreationRequestRepository;
         this.networkStoreService = networkStoreService;
         this.networkModificationRestService = networkModificationRestService;
@@ -417,7 +422,8 @@ public class StudyService {
      * write on, which they cannot associate with a new tag, must already be.
      */
     private void assertCanAddRootNetworkTag(UUID studyUuid, String newTag, String userId) {
-        networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(), List.of(newTag), userId);
+        networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(),
+                List.of(newTag), userId);
     }
 
     /**
@@ -443,6 +449,19 @@ public class StudyService {
         return groupUuids.isEmpty()
                 ? SharedModificationsWriteAccess.NO_SHARED_MODIFICATION
                 : networkModificationRestService.getReferencedModificationsWriteAccess(groupUuids, userId);
+    }
+
+    /**
+     * @return the tags the user may give to a new or renamed root network of the study: when restricted by shared
+     * modifications the user cannot write on, the tags they all are already associated with, but the ones already
+     * used in the study
+     */
+    public RestrictionsOnTags getRootNetworkTagsNamingRestrictions(UUID studyUuid, String userId) {
+        List<UUID> groupUuids = getStudyModificationGroupUuids(studyUuid);
+        if (groupUuids.isEmpty()) {
+            return RestrictionsOnTags.UNRESTRICTED;
+        }
+        return networkModificationRestService.getRootNetworkTagsNamingRestrictions(groupUuids, rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
     }
 
     private List<UUID> getStudyModificationGroupUuids(UUID studyUuid) {
@@ -1519,6 +1538,52 @@ public class StudyService {
         }
     }
 
+    public void unloadStudy(UUID studyUuid, String userId) {
+        AtomicReference<Long> startTime = new AtomicReference<>();
+        startTime.set(System.nanoTime());
+        // remove all stashed nodes and stashed network modifications
+        try {
+            deleteAllStashedElements(studyUuid, userId);
+        } catch (Exception e) {
+            LOGGER.error("Error while deleting stashed elements", e);
+        }
+        rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
+            try {
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
+                invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
+            } catch (Exception e) {
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
+                LOGGER.error("Error while invalidating study root network", e);
+            }
+        });
+        LOGGER.trace("Study {} nodes builds deleted and root node invalidated in : {} milliseconds", studyUuid, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime.get()));
+    }
+
+    public void deleteAllStashedElements(UUID studyId, String userId) {
+        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
+        List<NodeEntity> stashedNodes = new ArrayList<>();
+        List<NodeEntity> notStashedNodes = new ArrayList<>();
+        for (NodeEntity nodeEntity : nodes) {
+            if (nodeEntity.isStashed()) {
+                stashedNodes.add(nodeEntity);
+            } else {
+                notStashedNodes.add(nodeEntity);
+            }
+        }
+
+        // remove stashed modification on not stashed nodes
+        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
+                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
+        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
+                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
+                .toList();
+        networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
+
+        // remove stashed nodes and their modifications
+        self.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
+    }
+
     @Transactional
     public void deleteNodes(UUID studyUuid, List<UUID> nodeIds, boolean deleteChildren, String userId, boolean emitNotification) {
         removeNodesFromAliases(studyUuid, nodeIds, deleteChildren);
@@ -1726,13 +1791,18 @@ public class StudyService {
 
     private void createCompositesReferences(List<CompositeInfos> compositesInfos, List<UUID> insertedModificationUuids,
                                             UUID studyUuid, UUID nodeUuid, String userId) {
+        Map<UUID, List<ReferenceAttributes>> referencesAttributesByCompositeId = new LinkedHashMap<>();
         for (int i = 0; i < compositesInfos.size(); i++) {
             CompositeInfos composite = compositesInfos.get(i);
             if (!composite.isShared()) {
                 continue;
             }
-            directoryService.createSharingLink(composite.id(), ReferenceAttributes.createReferenceAttributes(
-                    insertedModificationUuids.get(i), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE), false, userId);
+            referencesAttributesByCompositeId.computeIfAbsent(composite.id(), k -> new ArrayList<>())
+                    .add(ReferenceAttributes.createReferenceAttributes(
+                            insertedModificationUuids.get(i), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE));
+        }
+        for (Map.Entry<UUID, List<ReferenceAttributes>> entry : referencesAttributesByCompositeId.entrySet()) {
+            directoryService.createSharingLinks(entry.getKey(), entry.getValue(), false, userId);
         }
     }
 
@@ -2102,7 +2172,13 @@ public class StudyService {
         if (resultUuid == null) {
             throw new StudyException(NO_VOLTAGE_INIT_RESULTS_FOR_NODE, String.format("Missing results for rootNetwork %s on node %s", rootNetworkUuid, nodeUuid));
         }
-        UUID voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
+        UUID voltageInitModificationsGroupUuid;
+        try {
+            voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
+        } catch (HttpClientErrorException.NotFound _) {
+            LOGGER.info("No voltage-init modifications group for result {} on node {}, skipping insertion", resultUuid, nodeUuid);
+            return;
+        }
 
         List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
         try {

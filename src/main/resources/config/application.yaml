@@ -20,7 +20,7 @@ spring:
       consumePccMinResult;consumePccMinRunning;consumePccMinStopped;consumePccMinFailed;\
       consumeAsymmetricalLoadResult;consumeAsymmetricalLoadRunning;consumeAsymmetricalLoadStopped;consumeAsymmetricalLoadFailed;\
       consumeLogicalControlsResult;consumeLogicalControlsRunning;consumeLogicalControlsStopped;consumeLogicalControlsFailed;\
-      consumeNetworkExportFinished;\
+      consumeNetworkExportFinished;consumeNetworkExportFailed;\
       consumeSharedElementUpdate;consumeCompositeLinksChanges"
     stream:
       bindings:
@@ -240,6 +240,9 @@ spring:
         consumeNetworkExportFinished-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}network.export.finished
           group: dlq
+        consumeNetworkExportFailed-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}network.export.start.dlx
+          group: dlq
       output-bindings: publishStudyUpdate-out-0;publishElementUpdate-out-0
 
 powsybl:
@@ -248,6 +251,9 @@ powsybl:
       preloading-strategy: COLLECTION
 
 powsybl-ws:
+  autoconfigure:
+    authorization-system:
+      enable: true
   database:
     name: study
 
@@ -319,4 +325,4 @@ gridsuite:
 
 study:
   max-root-network-by-study: 4
-  enable-operation-quotas: false
+  enable-operation-quotas: true

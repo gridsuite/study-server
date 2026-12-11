@@ -12,21 +12,26 @@ import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.powsybl.network.store.client.PreloadingStrategy;
 import com.powsybl.network.store.model.VariantInfos;
 import com.powsybl.ws.commons.error.PowsyblWsProblemDetail;
+import org.gridsuite.study.server.StudyConstants;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.modification.ModificationApplicationContext;
 import org.gridsuite.study.server.dto.modification.ModificationType;
 import org.gridsuite.study.server.dto.modification.NetworkModificationsResult;
+import org.gridsuite.study.server.dto.networkexport.ExportNetworkStatus;
 import org.gridsuite.study.server.dto.networkexport.NetworkExportReceiver;
+import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.DirectoryService;
+import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.StudyServerExecutionService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.utils.MatcherReport;
 import org.gridsuite.study.server.utils.TestUtils;
+import org.gridsuite.study.server.utils.wiremock.WireMockUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +44,8 @@ import org.springframework.http.MediaType;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.support.GenericMessage;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.net.URLEncoder;
@@ -61,7 +68,8 @@ import static org.gridsuite.study.server.utils.TestUtils.checkUpdateStatusMessag
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,6 +78,9 @@ class StudyTest extends StudyTestBase {
 
     @Autowired
     StudyService studyService;
+
+    @MockitoSpyBean
+    RootNetworkService rootNetworkService;
 
     @Test
     void test() throws Exception {
@@ -83,7 +94,7 @@ class StudyTest extends StudyTestBase {
         assertTrue(createdStudyBasicInfosList.isEmpty());
 
         //empty list
-        mockMvc.perform(get("/v1/study_creation_requests").header(USER_ID_HEADER, "userId")).andExpectAll(status().isOk(),
+        mockMvc.perform(get("/v1/study_creation_requests")).andExpectAll(status().isOk(),
             content().contentType(MediaType.APPLICATION_JSON), content().string("[]"));
 
         //insert a study
@@ -91,7 +102,7 @@ class StudyTest extends StudyTestBase {
         UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
 
         // check the study
-        result = mockMvc.perform(get("/v1/studies/{studyUuid}", studyUuid).header(USER_ID_HEADER, "userId"))
+        result = mockMvc.perform(get("/v1/studies/{studyUuid}", studyUuid))
             .andExpectAll(status().isOk(), content().contentType(MediaType.APPLICATION_JSON)).andReturn();
 
         resultAsString = result.getResponse().getContentAsString();
@@ -102,7 +113,7 @@ class StudyTest extends StudyTestBase {
         //insert a study with a non-existing case and except exception
         UUID stubCaseNotExistsId = wireMockStubs.caseServer.stubCaseExists(NOT_EXISTING_CASE_UUID, false);
         result = mockMvc.perform(post("/v1/studies/cases/{caseUuid}",
-                NOT_EXISTING_CASE_UUID, "false").header(USER_ID_HEADER, "userId").param(CASE_FORMAT, "XIIDM"))
+                NOT_EXISTING_CASE_UUID, "false").param(CASE_FORMAT, "XIIDM"))
             .andExpectAll(status().isNotFound(), content().contentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE)).andReturn();
         var problemDetail = mapper.readValue(result.getResponse().getContentAsString(), PowsyblWsProblemDetail.class);
         assertEquals("The case '" + NOT_EXISTING_CASE_UUID + "' does not exist", problemDetail.getDetail());
@@ -124,7 +135,7 @@ class StudyTest extends StudyTestBase {
 
         UUID randomUuid = UUID.randomUUID();
         //get a non-existing study -> 404 not found
-        result = mockMvc.perform(get("/v1/studies/{studyUuid}", randomUuid).header(USER_ID_HEADER, "userId"))
+        result = mockMvc.perform(get("/v1/studies/{studyUuid}", randomUuid))
             .andExpectAll(status().isNotFound(),
                 content().contentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE))
             .andReturn();
@@ -149,13 +160,13 @@ class StudyTest extends StudyTestBase {
         UUID stubNetworkExportId = wireMockStubs.networkConversionServer.stubNetworkExport(NETWORK_UUID_STRING, "XIIDM", UUID.randomUUID().toString());
         UUID rootNodeUuid = getRootNodeUuid(studyNameUserIdUuid);
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName",
-            studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM").header(HEADER_USER_ID, userId)).andExpect(status().isOk());
+            studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")).andExpect(status().isOk());
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
             Map.of("fileName", WireMock.equalTo("myFileName")));
 
         stubNetworkExportId = wireMockStubs.networkConversionServer.stubNetworkExport(NETWORK_UUID_STRING, "XIIDM", UUID.randomUUID().toString());
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?compression=GZIP&fileName=myFileName",
-            studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM").header(HEADER_USER_ID, userId)).andExpect(status().isOk());
+            studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")).andExpect(status().isOk());
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
             Map.of("compression", WireMock.equalTo(CompressionType.GZIP.name()), "fileName", WireMock.equalTo("myFileName")));
 
@@ -163,7 +174,7 @@ class StudyTest extends StudyTestBase {
         mockMvc.perform(
                 post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName&formatParameters=%7B%22iidm.export.xml.indent%22%3Afalse%7D",
                         studyNameUserIdUuid, firstRootNetworkUuid, rootNodeUuid, "XIIDM")
-            .header(HEADER_USER_ID, userId)).andExpect(status().isOk());
+            ).andExpect(status().isOk());
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
             Map.of("fileName", WireMock.equalTo("myFileName")));
 
@@ -172,7 +183,7 @@ class StudyTest extends StudyTestBase {
 
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}?fileName=myFileName", studyNameUserIdUuid, firstRootNetworkUuid,
                 modificationNode1Uuid, "XIIDM")
-            .header(HEADER_USER_ID, userId)).andExpect(status().isInternalServerError());
+            ).andExpect(status().isInternalServerError());
 
         rootNetworkNodeInfoService.updateRootNetworkNode(modificationNode1.getId(), studyTestUtils.getOneRootNetworkUuid(studyNameUserIdUuid),
             RootNetworkNodeInfo.builder().nodeBuildStatus(NodeBuildStatus.from(BuildStatus.BUILT)).build());
@@ -183,7 +194,7 @@ class StudyTest extends StudyTestBase {
                 studyNameUserIdUuid,
                 firstRootNetworkUuid,
                 modificationNode1Uuid,
-                "XIIDM").header(HEADER_USER_ID, userId))
+                "XIIDM"))
             .andExpect(status().isOk());
 
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportId, NETWORK_UUID_STRING, "XIIDM",
@@ -202,7 +213,7 @@ class StudyTest extends StudyTestBase {
         mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
                 studyUuid, firstRootNetworkUuid, rootNodeUuid, "ERROR")
                 .param("fileName", "myFileName")
-                .header(HEADER_USER_ID, "userId"))
+                )
             .andExpect(status().is5xxServerError());
 
         wireMockStubs.networkConversionServer.verifyNetworkExport(stubNetworkExportErrorId, NETWORK_UUID_STRING, "ERROR",
@@ -216,16 +227,154 @@ class StudyTest extends StudyTestBase {
         NetworkExportReceiver receiver = new NetworkExportReceiver(studyUuid, userId);
         String receiverJson = mapper.writeValueAsString(receiver);
         String encodedReceiver = URLEncoder.encode(receiverJson, StandardCharsets.UTF_8);
-        String errorMessage = "error";
         Map<String, Object> headers = new HashMap<>();
         headers.put(HEADER_RECEIVER, encodedReceiver);
         headers.put(HEADER_EXPORT_UUID, EXPORT_UUID.toString());
-        headers.put(HEADER_ERROR, errorMessage);
         Message<String> message = new GenericMessage<>("", headers);
         consumeService.consumeNetworkExportFinished(message);
         var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
         assertNotNull(mess);
         assertEquals(EXPORT_UUID, mess.getHeaders().get(HEADER_EXPORT_UUID));
+        assertNull(mess.getHeaders().get(NotificationService.HEADER_ERROR));
+    }
+
+    @Test
+    void testConsumeNetworkExportFailed() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+
+        NetworkExportReceiver receiver = new NetworkExportReceiver(studyUuid, userId);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        String errorMessage = "Network export failed";
+        Map<String, Object> headers = new HashMap<>();
+        headers.put(HEADER_RECEIVER, URLEncoder.encode(mapper.writeValueAsString(receiver), StandardCharsets.UTF_8));
+        headers.put(HEADER_EXPORT_UUID, exportUuid.toString());
+        headers.put(HEADER_EXPORT_INFOS, URLEncoder.encode(mapper.writeValueAsString(exportInfos), StandardCharsets.UTF_8));
+        headers.put(StudyConstants.HEADER_ERROR_MESSAGE, errorMessage);
+
+        consumeService.consumeNetworkExportFailed().accept(new GenericMessage<>("", headers));
+
+        verify(caseService, never()).createCase(any(), any());
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+
+        var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
+        assertNotNull(mess);
+        assertEquals(NotificationService.NETWORK_EXPORT_FINISHED, mess.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(exportUuid, mess.getHeaders().get(HEADER_EXPORT_UUID));
+        assertEquals(true, mess.getHeaders().get(NotificationService.HEADER_EXPORT_TO_GRID_EXPLORE));
+        assertEquals("myFileName", mess.getHeaders().get(NotificationService.HEADER_FILE_NAME));
+        assertEquals(errorMessage, mess.getHeaders().get(NotificationService.HEADER_ERROR));
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedWithoutReceiver() {
+        consumeService.consumeNetworkExportFinished(new GenericMessage<>("", Map.of(HEADER_EXPORT_UUID, EXPORT_UUID.toString())));
+
+        verify(consumeService, never()).createCase(any(), any(), any(), any());
+        assertNull(output.receive(TIMEOUT, studyUpdateDestination));
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedToGridExplore() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        Map<String, Object> headers = buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos);
+        headers.put(HEADER_S3_KEY, "s3Key");
+        headers.put(HEADER_EXPORT_CONTENT_TYPE, "application/zip");
+        doNothing().when(consumeService).createCase(any(), any(), any(), any());
+
+        consumeService.consumeNetworkExportFinished().accept(new GenericMessage<>("", headers));
+
+        verify(consumeService).createCase("s3Key", exportInfos, userId, "application/zip");
+        assertEquals(ExportNetworkStatus.SUCCESS, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, true, "myFileName", null);
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedWithCaseCreationError() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        doThrow(new RuntimeException("Case creation error")).when(consumeService).createCase(any(), any(), any(), any());
+
+        consumeService.consumeNetworkExportFinished().accept(new GenericMessage<>("", buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos)));
+
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, true, "myFileName", "Case creation error");
+    }
+
+    @Test
+    void testConsumeNetworkExportFinishedWithExceptionWithoutMessage() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(true, UUID.randomUUID(), "myFileName", "description");
+        doThrow(new RuntimeException()).when(consumeService).createCase(any(), any(), any(), any());
+
+        consumeService.consumeNetworkExportFinished().accept(new GenericMessage<>("", buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos)));
+
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, true, "myFileName", "Network export failed");
+    }
+
+    @Test
+    void testConsumeNetworkExportFailedWithoutErrorMessage() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        NodeExportInfos exportInfos = new NodeExportInfos(false, null, "myFileName", null);
+
+        consumeService.consumeNetworkExportFailed().accept(new GenericMessage<>("", buildNetworkExportHeaders(studyUuid, userId, exportUuid, exportInfos)));
+
+        verify(consumeService, never()).createCase(any(), any(), any(), any());
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, false, "myFileName", "Network export failed");
+    }
+
+    @Test
+    void testConsumeNetworkExportFailedWithInvalidExportInfos() throws Exception {
+        String userId = "userId";
+        UUID studyUuid = createStudyWithStubs(userId, CASE_UUID);
+        UUID exportUuid = UUID.randomUUID();
+        networkModificationTreeService.updateExportNetworkStatus(getRootNodeUuid(studyUuid), exportUuid, ExportNetworkStatus.RUNNING);
+        Map<String, Object> headers = buildNetworkExportHeaders(studyUuid, userId, exportUuid, null);
+        headers.put(HEADER_EXPORT_INFOS, "not a json");
+        headers.put(StudyConstants.HEADER_ERROR_MESSAGE, "Export error");
+
+        consumeService.consumeNetworkExportFailed().accept(new GenericMessage<>("", headers));
+
+        // the original export error is kept, not the parsing one
+        assertEquals(ExportNetworkStatus.FAILED, networkModificationTreeService.getExportNetworkStatus(exportUuid));
+        assertNetworkExportFinishedMessage(exportUuid, false, "", "Export error");
+    }
+
+    private Map<String, Object> buildNetworkExportHeaders(UUID studyUuid, String userId, UUID exportUuid, NodeExportInfos exportInfos) throws Exception {
+        Map<String, Object> headers = new HashMap<>();
+        headers.put(HEADER_RECEIVER, URLEncoder.encode(mapper.writeValueAsString(new NetworkExportReceiver(studyUuid, userId)), StandardCharsets.UTF_8));
+        headers.put(HEADER_EXPORT_UUID, exportUuid.toString());
+        if (exportInfos != null) {
+            headers.put(HEADER_EXPORT_INFOS, URLEncoder.encode(mapper.writeValueAsString(exportInfos), StandardCharsets.UTF_8));
+        }
+        return headers;
+    }
+
+    private void assertNetworkExportFinishedMessage(UUID exportUuid, boolean exportToGridExplore, String fileName, String errorMessage) {
+        var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
+        assertNotNull(mess);
+        assertEquals(NotificationService.NETWORK_EXPORT_FINISHED, mess.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(exportUuid, mess.getHeaders().get(HEADER_EXPORT_UUID));
+        assertEquals(exportToGridExplore, mess.getHeaders().get(NotificationService.HEADER_EXPORT_TO_GRID_EXPLORE));
+        assertEquals(fileName, mess.getHeaders().get(NotificationService.HEADER_FILE_NAME));
+        assertEquals(errorMessage, mess.getHeaders().get(NotificationService.HEADER_ERROR));
     }
 
     @Test
@@ -247,7 +396,7 @@ class StudyTest extends StudyTestBase {
         UUID stubDeleteCaseId = wireMockStubs.caseServer.stubDeleteCase(CASE_UUID_STRING);
         DeleteStudyStubs deleteStudyStubs = setupDeleteStudyStubs();
 
-        mockMvc.perform(delete("/v1/studies/{studyUuid}", studyUuid).header(USER_ID_HEADER, "userId"))
+        mockMvc.perform(delete("/v1/studies/{studyUuid}", studyUuid))
             .andExpect(status().isOk());
 
         assertTrue(studyRepository.findById(studyUuid).isEmpty());
@@ -281,7 +430,7 @@ class StudyTest extends StudyTestBase {
         UUID stubUuid = wireMockStubs.stubNetworkModificationDeleteGroup();
         DeleteStudyStubs deleteStudyStubs = setupDeleteStudyStubs();
 
-        mockMvc.perform(delete("/v1/studies/{studyUuid}", studyUuid).header(USER_ID_HEADER, "userId"))
+        mockMvc.perform(delete("/v1/studies/{studyUuid}", studyUuid))
             .andExpectAll(status().isOk());
         assertTrue(capturedOutput.getOut().contains(StudyServerExecutionService.class.getName() + " - " + CompletionException.class.getName() + ": " + InterruptedException.class.getName()));
 
@@ -306,7 +455,7 @@ class StudyTest extends StudyTestBase {
         UUID stubDeleteCaseId = wireMockStubs.caseServer.stubDeleteCase(nonExistingCaseUuid.toString());
         DeleteStudyStubs deleteStudyStubs = setupDeleteStudyStubs();
 
-        mockMvc.perform(delete("/v1/studies/{studyUuid}", studyUuid).header(USER_ID_HEADER, "userId"))
+        mockMvc.perform(delete("/v1/studies/{studyUuid}", studyUuid))
             .andExpect(status().isOk());
 
         assertTrue(studyRepository.findById(studyUuid).isEmpty());
@@ -366,7 +515,7 @@ class StudyTest extends StudyTestBase {
         MvcResult mvcResult = mockMvc
                 .perform(get("/v1/studies/metadata?ids="
                         + Stream.of(oldStudyUuid, studyUuid).map(Object::toString).collect(Collectors.joining(",")))
-                        .header(USER_ID_HEADER, "userId"))
+                        )
                 .andExpectAll(status().isOk(), content().contentType(MediaType.APPLICATION_JSON)).andReturn();
         String resultAsString = mvcResult.getResponse().getContentAsString();
         List<CreatedStudyBasicInfos> createdStudyBasicInfosList = mapper.readValue(resultAsString, new TypeReference<>() { });
@@ -386,9 +535,58 @@ class StudyTest extends StudyTestBase {
     void testNotifyStudyMetadataUpdated() throws Exception {
         UUID studyUuid = UUID.randomUUID();
         mockMvc.perform(post("/v1/studies/{studyUuid}/notification", studyUuid)
-                .header(USER_ID_HEADER, "userId"))
+                )
             .andExpect(status().isOk());
         checkStudyMetadataUpdatedMessagesReceived();
+    }
+
+    @Test
+    void testUnloadStudy() throws Exception {
+        UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID secondRootNetworkUuid = UUID.randomUUID();
+        UUID secondNetworkUuid = UUID.randomUUID();
+        RootNetworkInfos secondRootNetworkInfos = RootNetworkInfos.builder()
+            .id(secondRootNetworkUuid)
+            .name("secondRootNetwork")
+            .tag("RN_2")
+            .networkInfos(new NetworkInfos(secondNetworkUuid, "secondNetwork"))
+            .caseInfos(new CaseInfos(UUID.randomUUID(), UUID.randomUUID(), "secondCase", "UCTE"))
+            .reportUuid(UUID.randomUUID())
+            .build();
+
+        UUID stubDeleteReportsId = wireMockServer.stubFor(WireMock.delete(WireMock.urlPathEqualTo("/v1/reports"))
+            .willReturn(WireMock.ok())).getId();
+        wireMockServer.stubFor(WireMock.delete(WireMock.urlPathEqualTo("/v1/network-modifications/index"))
+            .willReturn(WireMock.ok()));
+        UUID stubDeleteStashedId = wireMockServer.stubFor(WireMock.delete(WireMock.urlPathEqualTo("/v1/groups/stashed-modifications"))
+            .willReturn(WireMock.ok())).getId();
+        wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo("/v1/network-modifications/root-network-tag"))
+            .willReturn(WireMock.ok()));
+        rootNetworkService.insertCreationRequest(studyUuid, secondRootNetworkInfos, "userId");
+        studyService.createRootNetwork(studyUuid, secondRootNetworkInfos);
+        wireMockServer.resetRequests();
+
+        mockMvc.perform(post("/v1/studies/{studyUuid}/unload", studyUuid)
+                .header(USER_ID_HEADER, "userId"))
+            .andExpect(status().isOk());
+
+        WireMockUtils.verifyDeleteRequest(wireMockServer, stubDeleteReportsId, "/v1/reports", false, Map.of(), 3);
+        WireMockUtils.verifyDeleteRequest(wireMockServer, stubDeleteStashedId, "/v1/groups/stashed-modifications", false, Map.of(), 1);
+
+        verify(rootNetworkService, times(2)).invalidateRootNetworkRemoteInfos(any(), eq(true), eq(false));
+        verify(networkStoreService, times(1)).deleteNetwork(NETWORK_UUID);
+        verify(networkStoreService, times(1)).deleteNetwork(secondNetworkUuid);
+        verify(equipmentInfosService, times(1)).deleteEquipmentIndexes(NETWORK_UUID);
+        verify(equipmentInfosService, times(1)).deleteEquipmentIndexes(secondNetworkUuid);
+
+        List<UUID> allRootNetworkUuids = rootNetworkService.getStudyRootNetworkIds(studyUuid);
+        assertEquals(2, allRootNetworkUuids.size());
+        assertEquals(RootNetworkLoadStatus.UNLOADED, rootNetworkRepository.findById(firstRootNetworkUuid).orElseThrow().getLoadStatus());
+        assertEquals(RootNetworkLoadStatus.UNLOADED, rootNetworkRepository.findById(secondRootNetworkUuid).orElseThrow().getLoadStatus());
+        assertEquals(RootNetworkIndexationStatus.NOT_INDEXED, rootNetworkRepository.findById(firstRootNetworkUuid).orElseThrow().getIndexationStatus());
+        assertEquals(RootNetworkIndexationStatus.NOT_INDEXED, rootNetworkRepository.findById(secondRootNetworkUuid).orElseThrow().getIndexationStatus());
+        TestUtils.assertQueuesEmptyThenClear(List.of(elementUpdateDestination), output);
     }
 
     @Test
@@ -402,7 +600,7 @@ class StudyTest extends StudyTestBase {
                 .withBody(mapper.writeValueAsString(REPORT_TEST))));
 
         MvcResult mvcResult = mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/parent-nodes-report?reportType=NETWORK_MODIFICATION", studyUuid,
-                firstRootNetworkUuid, rootNodeUuid).header(USER_ID_HEADER, "userId"))
+                firstRootNetworkUuid, rootNodeUuid))
             .andExpect(status().isOk()).andReturn();
         String resultAsString = mvcResult.getResponse().getContentAsString();
         List<Report> reports = mapper.readValue(resultAsString, new TypeReference<>() { });
@@ -420,13 +618,13 @@ class StudyTest extends StudyTestBase {
         wireMockStubs.stubGetReportsLogs(mapper.writeValueAsString(REPORT_PAGE));
 
         mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search?reportId=" + REPORT_ID + "&searchTerm=testTerm&pageSize=10", studyUuid,
-                firstRootNetworkUuid, rootNodeUuid).header(USER_ID_HEADER, "userId"))
+                firstRootNetworkUuid, rootNodeUuid))
             .andExpect(status().isOk());
         wireMockStubs.verifyGetReportLogsSearchWithReportId(REPORT_ID.toString(), "testTerm", 10);
 
         //test with severityFilter and messageFilter param
         mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search?reportId=" + REPORT_ID
-                + "&searchTerm=testTerm&pageSize=10&severityLevels=WARN&message=testMsgFilter", studyUuid, firstRootNetworkUuid, rootNodeUuid).header(USER_ID_HEADER, "userId"))
+                + "&searchTerm=testTerm&pageSize=10&severityLevels=WARN&message=testMsgFilter", studyUuid, firstRootNetworkUuid, rootNodeUuid))
             .andExpect(status().isOk());
         wireMockStubs.verifyGetReportLogsSearchWithReportId(REPORT_ID.toString(), "testTerm", 10, "WARN", "testMsgFilter");
     }
@@ -445,7 +643,7 @@ class StudyTest extends StudyTestBase {
         MvcResult result = mockMvc.perform(post("/v1/studies/cases/{caseUuid}", caseUuid)
                 .param("duplicateCase", "true")
                 .param(CASE_FORMAT, "UCTE")
-                .header("userId", userId))
+                )
             .andExpect(status().isOk())
             .andReturn();
         String resultAsString = result.getResponse().getContentAsString();
@@ -480,7 +678,7 @@ class StudyTest extends StudyTestBase {
         UUID stubCaseExistsId = wireMockStubs.caseServer.stubCaseExists(CASE_UUID_CAUSING_IMPORT_ERROR, true);
 
         mockMvc.perform(post("/v1/studies/cases/{caseUuid}", CASE_UUID_CAUSING_IMPORT_ERROR)
-                .header("userId", userId)
+
                 .param(CASE_FORMAT, "UCTE"))
             .andExpect(status().isOk());
 
@@ -499,7 +697,7 @@ class StudyTest extends StudyTestBase {
         assertEquals(userId, headers.get(HEADER_USER_ID));
         assertEquals(NotificationService.UPDATE_TYPE_STUDY_CREATION_FINISHED, headers.get(HEADER_UPDATE_TYPE));
 
-        MvcResult mvcResult = mockMvc.perform(get("/v1/study_creation_requests").header(USER_ID_HEADER, "userId")).andExpectAll(
+        MvcResult mvcResult = mockMvc.perform(get("/v1/study_creation_requests")).andExpectAll(
                 status().isOk(),
                 content().contentType(MediaType.APPLICATION_JSON))
             .andReturn();
@@ -521,7 +719,7 @@ class StudyTest extends StudyTestBase {
         UUID stubCaseExistsId = wireMockStubs.caseServer.stubCaseExists(CASE_UUID_CAUSING_CONVERSION_ERROR, true);
 
         mockMvc.perform(post("/v1/studies/cases/{caseUuid}", CASE_UUID_CAUSING_CONVERSION_ERROR)
-                .header("userId", userId)
+
                 .param(CASE_FORMAT, "XIIDM"))
             .andExpect(status().isOk());
 
@@ -553,7 +751,7 @@ class StudyTest extends StudyTestBase {
         UUID stubCaseExistsId = wireMockStubs.caseServer.stubCaseExists(CASE_UUID_CAUSING_STUDY_CREATION_ERROR, true);
 
         mockMvc.perform(post("/v1/studies/cases/{caseUuid}", CASE_UUID_CAUSING_STUDY_CREATION_ERROR)
-                .header("userId", userId)
+
                 .param(CASE_FORMAT, "UCTE"))
             .andExpect(status().isOk());
 
@@ -590,7 +788,7 @@ class StudyTest extends StudyTestBase {
             .stubImportNetworkWithPostAction(NEW_STUDY_CASE_UUID, FIRST_VARIANT_ID, NETWORK_INFOS, "UCTE", countDownLatch);
         UUID stubDisableCaseExpirationId = wireMockStubs.caseServer.stubDisableCaseExpiration(NEW_STUDY_CASE_UUID);
 
-        mvcResult = mockMvc.perform(get("/v1/study_creation_requests").header(USER_ID_HEADER, "userId")).andExpectAll(
+        mvcResult = mockMvc.perform(get("/v1/study_creation_requests")).andExpectAll(
                 status().isOk(),
                 content().contentType(MediaType.APPLICATION_JSON))
             .andReturn();
@@ -609,7 +807,7 @@ class StudyTest extends StudyTestBase {
         // drop the broker message for study creation request (deletion)
         TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
 
-        mvcResult = mockMvc.perform(get("/v1/study_creation_requests").header(USER_ID_HEADER, "userId")).andExpectAll(
+        mvcResult = mockMvc.perform(get("/v1/study_creation_requests")).andExpectAll(
                 status().isOk(),
                 content().contentType(MediaType.APPLICATION_JSON))
             .andReturn();
@@ -627,7 +825,7 @@ class StudyTest extends StudyTestBase {
 
         //insert a study
         mvcResult = mockMvc.perform(post("/v1/studies/cases/{caseUuid}", NEW_STUDY_CASE_UUID, "false")
-                .header(USER_ID_HEADER, "userId")
+
                 .param(CASE_FORMAT, "XIIDM"))
             .andExpect(status().isOk())
             .andReturn();
@@ -638,7 +836,7 @@ class StudyTest extends StudyTestBase {
         assertThat(bsiResult, createMatcherStudyBasicInfos(studyCreationRequestRepository.findAll().get(0).getId()));
 
         mvcResult = mockMvc.perform(get("/v1/study_creation_requests", NEW_STUDY_CASE_UUID, "false")
-                .header(USER_ID_HEADER, "userId")).andExpectAll(
+                ).andExpectAll(
                 status().isOk(),
                 content().contentType(MediaType.APPLICATION_JSON))
             .andReturn();
@@ -658,7 +856,7 @@ class StudyTest extends StudyTestBase {
         TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
 
         mvcResult = mockMvc.perform(get("/v1/study_creation_requests")
-                .header(USER_ID_HEADER, "userId")).andExpectAll(
+                ).andExpectAll(
                 status().isOk(),
                 content().contentType(MediaType.APPLICATION_JSON))
             .andReturn();
@@ -696,6 +894,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = NO_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultLoadflowUserHasNoParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(NO_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_NO_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -707,6 +906,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultLoadflowUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -723,6 +923,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultLoadflowUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -739,6 +940,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultSecurityAnalysisUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -755,6 +957,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultSecurityAnalysisUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -771,6 +974,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultSensitivityAnalysisUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -787,6 +991,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultSensitivityAnalysisUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -803,6 +1008,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultShortcircuitUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -819,6 +1025,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultShortcircuitUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -835,6 +1042,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultSpreadsheetConfigCollectionUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -851,6 +1059,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultSpreadsheetConfigCollectionUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -868,6 +1077,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultNetworkVisualizationsParametersUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -884,6 +1094,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultNetworkVisualizationsParametersUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -901,6 +1112,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = INVALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultVoltageInitUserHasInvalidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(INVALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_INVALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -917,6 +1129,7 @@ class StudyTest extends StudyTestBase {
     }
 
     @Test
+    @WithMockUser(username = VALID_PARAMS_IN_PROFILE_USER_ID)
     void testCreateStudyWithDefaultVoltageInitUserHasValidParamsInProfile() throws Exception {
         CreateStudyStubs createStudyStubs = setupCreateStudyStubs(VALID_PARAMS_IN_PROFILE_USER_ID, USER_PROFILE_VALID_PARAMS_JSON, CASE_UUID_STRING);
         setupCreateParametersStubs();
@@ -948,7 +1161,7 @@ class StudyTest extends StudyTestBase {
         mockMvc.perform(post(URI_NETWORK_MODIF, study1Uuid, node1.getId(), rootNetworkUuid)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createTwoWindingsTransformerAttributes)
-                .header(USER_ID_HEADER, userId))
+                )
             .andExpect(status().isOk());
         checkUpdateModelsStatusMessagesReceived(study1Uuid, node1.getId());
         checkEquipmentUpdatingFinishedMessagesReceived(study1Uuid, node1.getId());
@@ -966,7 +1179,7 @@ class StudyTest extends StudyTestBase {
         mockMvc.perform(post(URI_NETWORK_MODIF, study1Uuid, node2.getId(), rootNetworkUuid)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createLoadAttributes)
-                .header(USER_ID_HEADER, userId))
+                )
             .andExpect(status().isOk());
         checkUpdateStatusMessagesReceived(study1Uuid, node2.getId(), output);
         checkEquipmentUpdatingFinishedMessagesReceived(study1Uuid, node2.getId());
@@ -997,13 +1210,13 @@ class StudyTest extends StudyTestBase {
         mockMvc.perform(post("/v1/studies/{studyUuid}/node-aliases", study1Uuid)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectWriter.writeValueAsString(aliases))
-            .header(USER_ID_HEADER, userId)
+
         ).andExpect(status().isOk());
         checkNodeAliasUpdateMessageReceived(study1Uuid);
         checkElementUpdatedMessageSent(study1Uuid, userId);
 
         // duplicate the study
-        StudyEntity duplicatedStudy = duplicateStudy(study1Uuid, userId);
+        StudyEntity duplicatedStudy = duplicateStudy(study1Uuid);
         assertNotEquals(study1Uuid, duplicatedStudy.getId());
         StudyEntity originalStudy = studyRepository.findById(study1Uuid).orElseThrow();
         assertEquals(originalStudy.isMonoRoot(), duplicatedStudy.isMonoRoot());
@@ -1028,7 +1241,7 @@ class StudyTest extends StudyTestBase {
 
         //Test duplication from a non-existing source study
         mockMvc.perform(post(STUDIES_URL + "/{studyUuid}/duplicate", UUID.randomUUID())
-                .header(USER_ID_HEADER, userId))
+                )
             .andExpect(status().isNotFound());
     }
 
@@ -1091,7 +1304,7 @@ class StudyTest extends StudyTestBase {
 
         String response = mockMvc.perform(post(STUDIES_URL + "/{studyUuid}/duplicate", studyUuid)
                 .param(CASE_FORMAT, "XIIDM")
-                .header(USER_ID_HEADER, "userId"))
+                )
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         String duplicatedStudyUuid = mapper.readValue(response, String.class);
@@ -1106,7 +1319,7 @@ class StudyTest extends StudyTestBase {
         wireMockStubs.verifyWorkspacesConfigDuplicateFromAny(stubWorkspacesConfigDuplicateFromId, 1);
     }
 
-    private StudyEntity duplicateStudy(UUID studyUuid, String userId) throws Exception {
+    private StudyEntity duplicateStudy(UUID studyUuid) throws Exception {
         // Network reindex stubs - using scenarios for stateful behavior
         UUID stubReindexAllId = wireMockServer.stubFor(WireMock.post(WireMock.urlPathMatching("/v1/networks/.*/reindex-all"))
             .inScenario("reindex")
@@ -1126,7 +1339,7 @@ class StudyTest extends StudyTestBase {
         UUID stubWorkspacesConfigDuplicateFromId = wireMockStubs.stubWorkspacesConfigDuplicateFromAny(mapper.writeValueAsString(UUID.randomUUID()));
 
         String response = mockMvc.perform(post(STUDIES_URL + "/{studyUuid}/duplicate", studyUuid)
-                .header(USER_ID_HEADER, userId))
+                )
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String newUuid = mapper.readValue(response, String.class);
         StudyEntity sourceStudy = studyRepository.findById(studyUuid).orElseThrow();
@@ -1381,7 +1594,7 @@ class StudyTest extends StudyTestBase {
             .param("exportToGridExplore", Boolean.TRUE.toString())
             .param("parentDirectoryUuid", directoryUuid.toString())
             .param("description", description)
-            .header(USER_ID_HEADER, userId)).andExpect(status().isOk());
+            ).andExpect(status().isOk());
 
         wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
         wireMockStubs.directoryServer.verifyElementExists(directoryUuid, fileName, DirectoryService.CASE);
@@ -1410,7 +1623,7 @@ class StudyTest extends StudyTestBase {
             .param("exportToGridExplore", Boolean.TRUE.toString())
             .param("parentDirectoryUuid", directoryUuid.toString())
             .param("description", description)
-            .header(USER_ID_HEADER, "userId")).andExpect(status().isInternalServerError());
+            ).andExpect(status().isInternalServerError());
 
         wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
         wireMockStubs.directoryServer.verifyElementExists(directoryUuid, fileName, DirectoryService.CASE);
@@ -1437,7 +1650,7 @@ class StudyTest extends StudyTestBase {
             .param("exportToGridExplore", Boolean.TRUE.toString())
             .param("parentDirectoryUuid", directoryUuid.toString())
             .param("description", description)
-            .header(USER_ID_HEADER, "userId")).andExpect(status().isInternalServerError());
+            ).andExpect(status().isInternalServerError());
 
         wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
     }
@@ -1456,7 +1669,7 @@ class StudyTest extends StudyTestBase {
         mockMvc.perform(put("/v1/studies/{studyUuid}/nodes/{nodeUuid}/network-modifications/{modificationUuid}/name-and-description",
                 studyUuid, nodeUuid, modificationUuid)
                 .content(metadataJson)
-                .header(USER_ID_HEADER, "userId"))
+                )
                 .andExpect(status().isOk());
 
         wireMockStubs.verifyNetworkModificationUpdateNameAndDescription(stubId, modificationUuid.toString(), metadataJson);

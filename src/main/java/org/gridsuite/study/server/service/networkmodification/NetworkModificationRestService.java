@@ -15,11 +15,14 @@ import org.gridsuite.study.server.StudyConstants.CompositeModificationsActionTyp
 import org.gridsuite.study.server.dto.BuildInfos;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.NodeReceiver;
+import org.gridsuite.study.server.dto.RestrictionsOnTags;
 import org.gridsuite.study.server.dto.RootNetworkTagsCheckInfos;
+import org.gridsuite.study.server.dto.RootNetworkTagsNamingInfos;
 import org.gridsuite.study.server.dto.SharedModificationsWriteAccess;
 import org.gridsuite.study.server.dto.modification.*;
 import org.gridsuite.study.server.dto.workflow.AbstractWorkflowInfos;
 import org.gridsuite.study.server.service.RootNetworkService;
+import org.gridsuite.study.server.utils.annotations.PostCompletion;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.util.Pair;
@@ -154,16 +157,6 @@ public class NetworkModificationRestService {
             .retrieve().toBodilessEntity();
     }
 
-    public void updateNetworkModificationsActivation(List<UUID> networkModificationUuids, boolean active, String userId) {
-        String path = UriComponentsBuilder.fromPath(NETWORK_MODIFICATIONS_PATH)
-            .queryParam(UUIDS, networkModificationUuids)
-            .queryParam(QUERY_PARAM_ACTIVE, active)
-            .build().toUriString();
-        restClient.put().uri(getNetworkModificationServerURI(false) + path)
-            .headers(headers -> headers.set(HEADER_USER_ID, userId))
-            .retrieve().toBodilessEntity();
-    }
-
     /**
      * @param userId the user the modifications are read for, to supply if permissions are needed
      */
@@ -283,17 +276,17 @@ public class NetworkModificationRestService {
     public void updateModificationsActivation(List<UUID> modificationsUuids, boolean active, String userId) {
         Objects.requireNonNull(modificationsUuids);
         var path = UriComponentsBuilder
-            .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH)
-            .queryParam(UUIDS, modificationsUuids)
+            .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH + DELIMITER + "activation")
             .queryParam(QUERY_PARAM_ACTIVE, active)
             .buildAndExpand()
             .toUriString();
 
-        var requestSpec = restClient.put().uri(path);
+        var requestSpec = restClient.put().uri(path)
+            .contentType(MediaType.APPLICATION_JSON);
         if (userId != null) {
             requestSpec.header(HEADER_USER_ID, userId);
         }
-        requestSpec.retrieve().toBodilessEntity();
+        requestSpec.body(modificationsUuids).retrieve().toBodilessEntity();
     }
 
     public void updateNetworkModificationNameAndDescription(UUID networkModificationUuid, String metadata, String userId) {
@@ -370,7 +363,6 @@ public class NetworkModificationRestService {
         Objects.requireNonNull(rootNetworkTag);
         var path = UriComponentsBuilder
                 .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH + DELIMITER + "root-network-applicability")
-                .queryParam(UUIDS, modificationsUuids)
                 .queryParam(QUERY_PARAM_ROOT_NETWORK_TAG, rootNetworkTag)
                 .queryParam(QUERY_PARAM_APPLICABLE, applicable)
                 .buildAndExpand()
@@ -379,6 +371,7 @@ public class NetworkModificationRestService {
         restClient.put().uri(path)
             .headers(headers -> headers.set(HEADER_USER_ID, userId))
             .contentType(MediaType.APPLICATION_JSON)
+            .body(modificationsUuids)
             .retrieve().toBodilessEntity();
     }
 
@@ -431,15 +424,16 @@ public class NetworkModificationRestService {
         if (CollectionUtils.isEmpty(groupUuids) || CollectionUtils.isEmpty(rootNetworkTags)) {
             return;
         }
-        var path = UriComponentsBuilder
+        var uri = UriComponentsBuilder
                 .fromUriString(getNetworkModificationServerURI(false) + NETWORK_MODIFICATIONS_PATH + DELIMITER + ROOT_NETWORK_TAG_PATH)
                 .queryParam(QUERY_PARAM_GROUP_UUIDS, groupUuids)
-                .queryParam(QUERY_PARAM_ROOT_NETWORK_TAGS, rootNetworkTags)
-                .buildAndExpand()
-                .toUriString();
+                .queryParam(QUERY_PARAM_ROOT_NETWORK_TAGS, Collections.nCopies(rootNetworkTags.size(), "{rootNetworkTag}"))
+                .encode()
+                .buildAndExpand(rootNetworkTags.toArray())
+                .toUri();
 
         restClient.delete()
-            .uri(path)
+            .uri(uri)
             .headers(headers -> headers.setContentType(MediaType.APPLICATION_JSON))
             .retrieve().toBodilessEntity();
     }
@@ -617,14 +611,12 @@ public class NetworkModificationRestService {
             .retrieve().toEntity(new ParameterizedTypeReference<Map<UUID, UUID>>() { });
     }
 
-    public void createSharingLinks(List<UUID> groupUuids, String userId) {
-        createSharingLinks(groupUuids, false, userId);
-    }
-
     /**
      * Asks network-modification-server to notify back the recreation of the references of the group, so that they are created in directory-server.
-     * Called after the commit only, so that the node holding the group is resolvable when the notification is consumed.
+     * Deferred after the completion of the current transaction (if any), so that the node holding the group is resolvable
+     * when the notification is consumed.
      */
+    @PostCompletion
     public void createSharingLinks(List<UUID> groupUuids, boolean recreate, String userId) {
         Objects.requireNonNull(groupUuids);
         var path = UriComponentsBuilder.fromPath(GROUPS + "/sharing-links")
@@ -739,6 +731,18 @@ public class NetworkModificationRestService {
         return restClient.get().uri(getNetworkModificationServerURI(false) + path)
                 .headers(headers -> headers.set(HEADER_USER_ID, userId))
                 .retrieve().body(SharedModificationsWriteAccess.class);
+    }
+
+    /**
+     * @return the root network tags the user may give to a root network, restricted when the containers refer to
+     * shared modifications the user cannot write on; the {@code usedTags} are left out of the allowed tags
+     */
+    public RestrictionsOnTags getRootNetworkTagsNamingRestrictions(List<UUID> containerUuids, List<String> usedTags, String userId) {
+        return restClient.post().uri(getNetworkModificationServerURI(false) + CONTAINERS + DELIMITER + "root-network-tags/naming-restrictions")
+                .headers(headers -> headers.set(HEADER_USER_ID, userId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new RootNetworkTagsNamingInfos(containerUuids, usedTags))
+                .retrieve().body(RestrictionsOnTags.class);
     }
 
     /**
