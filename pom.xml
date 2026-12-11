@@ -51,7 +51,8 @@
         <gridsuite-dependencies.version>51.1.0</gridsuite-dependencies.version>
         <liquibase-hibernate-package>org.gridsuite.study.server</liquibase-hibernate-package>
         <mockwebserver3.version>5.5.1</mockwebserver3.version>
-        <db-util.version>1.0.5</db-util.version>
+        <datasource-proxy.version>1.11.0</datasource-proxy.version>
+        <hypersistence-utils.version>3.16.0</hypersistence-utils.version>
         <sonar.organization>gridsuite</sonar.organization>
         <sonar.projectKey>org.gridsuite:study-server</sonar.projectKey>
         <sonar.coverage.exclusions>**/migration/**/*</sonar.coverage.exclusions>
@@ -114,12 +115,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- project specific dependencies -->
-            <dependency>
-                <groupId>com.vladmihalcea</groupId>
-                <artifactId>db-util</artifactId>
-                <version>${db-util.version}</version>
-            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -308,8 +303,15 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>com.vladmihalcea</groupId>
-            <artifactId>db-util</artifactId>
+            <groupId>io.hypersistence</groupId>
+            <artifactId>hypersistence-utils-hibernate-63</artifactId>
+            <version>${hypersistence-utils.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.ttddyy</groupId>
+            <artifactId>datasource-proxy</artifactId>
+            <version>${datasource-proxy.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
