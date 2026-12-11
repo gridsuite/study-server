@@ -17,6 +17,8 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.notification.dto.AlertLevel;
+import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.service.DirectoryService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
@@ -401,22 +403,41 @@ class StudyServiceTest {
     @Test
     void testAssertCanCreateCase() {
         String userId = "userId";
+        UUID studyUuid = UUID.randomUUID();
+        UUID nodeUuid = UUID.randomUUID();
+        UUID rootNetworkUuid = UUID.randomUUID();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(userId, null));
         try {
             // no CASES quota: no check against the directory
             doReturn(Map.of()).when(userAdminService).getUserQuotaState(userId);
-            assertDoesNotThrow(() -> studyService.assertCanCreateCase());
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             verify(directoryService, never()).getUserCasesCount();
+            verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
 
-            // quota is still available
+            // quota is still available and under the threshold
             doReturn(Map.of(QuotaType.CASES, new QuotaState(0, 5))).when(userAdminService).getUserQuotaState(userId);
+            doReturn(90).when(userAdminService).getCasesAlertThreshold();
+            doReturn(3).when(directoryService).getUserCasesCount();
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
+
+            // usage is over the threshold but no threshold is configured
+            doReturn(null).when(userAdminService).getCasesAlertThreshold();
             doReturn(4).when(directoryService).getUserCasesCount();
-            assertDoesNotThrow(() -> studyService.assertCanCreateCase());
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
+
+            // the new case makes the usage reach the threshold ==> alert
+            doReturn(90).when(userAdminService).getCasesAlertThreshold();
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(notificationService).emitStudyAlert(eq(studyUuid), eq(nodeUuid), eq(rootNetworkUuid), eq(userId),
+                eq(new StudyAlert(AlertLevel.WARNING, "CASES_ALERT_THRESHOLD", Map.of("userUsagePercentage", "100", "casesCount", "5"))));
 
             //quota is reached ==> throw exception
             doReturn(5).when(directoryService).getUserCasesCount();
-            StudyException e = assertThrows(StudyException.class, () -> studyService.assertCanCreateCase());
+            StudyException e = assertThrows(StudyException.class, () -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             assertEquals(MAX_ELEMENTS_EXCEEDED, e.getBusinessErrorCode());
+            verify(notificationService, times(1)).emitStudyAlert(any(), any(), any(), any(), any());
         } finally {
             SecurityContextHolder.clearContext();
         }

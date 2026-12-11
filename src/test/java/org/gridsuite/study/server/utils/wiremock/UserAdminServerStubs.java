@@ -49,6 +49,15 @@ public class UserAdminServerStubs {
             .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody(quotaStateJson)));
     }
 
+    public void verifyGetCasesAlertThreshold() {
+        WireMockUtilsCriteria.verifyGetRequest(wireMock, "/v1/cases-alert-threshold", Map.of());
+    }
+
+    public void stubGetCasesAlertThreshold(int threshold) {
+        wireMock.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases-alert-threshold"))
+            .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody(String.valueOf(threshold))));
+    }
+
     public void verifyGetUserProfile(String userId) {
         WireMockUtilsCriteria.verifyGetRequest(wireMock, "/v1/users/" + userId + "/profile", Map.of());
     }

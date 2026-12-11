@@ -23,6 +23,8 @@ import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.notification.dto.AlertLevel;
+import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.DirectoryService;
@@ -1667,6 +1669,7 @@ class StudyTest extends StudyTestBase {
         UUID nodeUuid = getRootNodeUuid(studyUuid);
 
         wireMockStubs.userAdminServer.stubGetUserQuotaState(userId, "{\"CASES\":{\"current\":0,\"max\":5}}");
+        wireMockStubs.userAdminServer.stubGetCasesAlertThreshold(90);
         wireMockStubs.directoryServer.stubGetUserCasesCount(userId, 4);
         wireMockStubs.directoryServer.stubCheckPermission(List.of(), directoryUuid, userId, PermissionType.WRITE, false, HttpStatus.OK.value());
         wireMockStubs.directoryServer.stubElementExists(directoryUuid, fileName, DirectoryService.CASE, HttpStatus.NO_CONTENT.value());
@@ -1680,10 +1683,65 @@ class StudyTest extends StudyTestBase {
             ).andExpect(status().isOk());
 
         wireMockStubs.userAdminServer.verifyGetUserQuotaState(userId);
+        wireMockStubs.userAdminServer.verifyGetCasesAlertThreshold();
         wireMockStubs.directoryServer.verifyGetUserCasesCount(userId);
         wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
         wireMockStubs.directoryServer.verifyElementExists(directoryUuid, fileName, DirectoryService.CASE);
         wireMockStubs.networkConversionServer.verifyExportNetwork(NETWORK_UUID, fileName);
+
+        // 5th case out of 5 ==> 100% >= 90% threshold
+        var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
+        assertNotNull(mess);
+        assertEquals(NotificationService.STUDY_ALERT, mess.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(studyUuid, mess.getHeaders().get(NotificationService.HEADER_STUDY_UUID));
+        StudyAlert alert = mapper.readValue(new String(mess.getPayload()), StudyAlert.class);
+        assertEquals(AlertLevel.WARNING, alert.alertLevel());
+        assertEquals("CASES_ALERT_THRESHOLD", alert.messageId());
+        assertEquals(Map.of("userUsagePercentage", "100", "casesCount", "5"), alert.attributes());
+    }
+
+    @Test
+    void testExportNetworkCasesAlertThresholdReached() throws Exception {
+        String userId = "userId";
+        String fileName = "myFileName";
+        UUID directoryUuid = UUID.randomUUID();
+        UUID exportUuid = UUID.randomUUID();
+
+        UUID studyUuid = createStudyWithStubs(USER_ID_HEADER, CASE_UUID);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        UUID nodeUuid = getRootNodeUuid(studyUuid);
+
+        // 3 existing cases + the exported one = 4/5 = 80% which equals the threshold, but is still below the max
+        wireMockStubs.userAdminServer.stubGetUserQuotaState(userId, "{\"CASES\":{\"current\":0,\"max\":5}}");
+        wireMockStubs.userAdminServer.stubGetCasesAlertThreshold(80);
+        wireMockStubs.directoryServer.stubGetUserCasesCount(userId, 3);
+        wireMockStubs.directoryServer.stubCheckPermission(List.of(), directoryUuid, userId, PermissionType.WRITE, false, HttpStatus.OK.value());
+        wireMockStubs.directoryServer.stubElementExists(directoryUuid, fileName, DirectoryService.CASE, HttpStatus.NO_CONTENT.value());
+        wireMockStubs.networkConversionServer.stubExportNetwork(NETWORK_UUID, fileName, mapper.writeValueAsString(exportUuid), HttpStatus.OK.value());
+
+        mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}",
+            studyUuid, firstRootNetworkUuid, nodeUuid, "XIIDM")
+            .param("fileName", fileName)
+            .param("exportToGridExplore", Boolean.TRUE.toString())
+            .param("parentDirectoryUuid", directoryUuid.toString())
+            ).andExpect(status().isOk());
+
+        wireMockStubs.userAdminServer.verifyGetUserQuotaState(userId);
+        wireMockStubs.userAdminServer.verifyGetCasesAlertThreshold();
+        wireMockStubs.directoryServer.verifyGetUserCasesCount(userId);
+        wireMockStubs.directoryServer.verifyCheckPermission(List.of(), directoryUuid, PermissionType.WRITE, false);
+        wireMockStubs.directoryServer.verifyElementExists(directoryUuid, fileName, DirectoryService.CASE);
+        wireMockStubs.networkConversionServer.verifyExportNetwork(NETWORK_UUID, fileName);
+
+        var mess = TestUtils.receiveStudyUpdate(output, studyUpdateDestination);
+        assertNotNull(mess);
+        assertEquals(NotificationService.STUDY_ALERT, mess.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(studyUuid, mess.getHeaders().get(NotificationService.HEADER_STUDY_UUID));
+        assertEquals(userId, mess.getHeaders().get(NotificationService.HEADER_USER_ID));
+        StudyAlert alert = mapper.readValue(new String(mess.getPayload()), StudyAlert.class);
+        assertEquals(AlertLevel.WARNING, alert.alertLevel());
+        assertEquals("CASES_ALERT_THRESHOLD", alert.messageId());
+        assertEquals(Map.of("userUsagePercentage", "80", "casesCount", "4"), alert.attributes());
     }
 
     @Test

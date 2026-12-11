@@ -42,6 +42,8 @@ public class UserAdminService {
     private static final String USERS_QUOTA_STATE_URI = USERS_QUOTA_URI + "/state";
     private static final String USERS_CONSUME_QUOTA_URI = USERS_QUOTA_URI + "/{operation}/consume";
     private static final String USERS_RELEASE_QUOTA_URI = USERS_QUOTA_URI + "/{quotaId}/release";
+    private static final String CASES_ALERT_THRESHOLD_URI = "/cases-alert-threshold";
+
 
     private final RestClient restClient;
     private final QuotaConsumptionRepository quotaConsumptionRepository;
@@ -71,6 +73,16 @@ public class UserAdminService {
         return restClient.get().uri(userAdminServerBaseUri + path)
             .retrieve().body(new ParameterizedTypeReference<Map<QuotaType, QuotaState>>() {
                 });
+    }
+
+    public Integer getCasesAlertThreshold() {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + CASES_ALERT_THRESHOLD_URI)
+                .buildAndExpand().toUriString();
+
+        return restClient.get()
+                .uri(userAdminServerBaseUri + path)
+                .retrieve()
+                .body(Integer.class);
     }
 
     public UUID consumeQuota(String sub, QuotaType quotaType) {

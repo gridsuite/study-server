@@ -38,6 +38,8 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModifi
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.notification.dto.AlertLevel;
+import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.*;
 import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
@@ -2663,7 +2665,7 @@ public class StudyService {
         CollectionUtils.emptyIfNull(exportNode.children()).forEach(child -> createNodeRecursively(studyEntity, newNode.getId(), child, userId));
     }
 
-    public void assertCanCreateCase() {
+    public void assertCanCreateCase(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         Map<QuotaType, QuotaState> userQuotaState = userAdminService.getUserQuotaState(userId);
 
@@ -2673,6 +2675,20 @@ public class StudyService {
             if (currentCaseCount >= maxCases) {
                 throw new StudyException(MAX_ELEMENTS_EXCEEDED, "max allowed cases/studies reached", Map.of("limit", maxCases));
             }
+            notifyCasesThresholdReached(studyUuid, nodeUuid, rootNetworkUuid, userId, currentCaseCount + 1, maxCases);
         }
     }
+
+    private void notifyCasesThresholdReached(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId, int userCasesCount, int maxCases) {
+        Integer casesAlertThreshold = userAdminService.getCasesAlertThreshold();
+        if (casesAlertThreshold != null) {
+            int userCasesUsagePercentage = (100 * userCasesCount) / maxCases;
+            if (userCasesUsagePercentage >= casesAlertThreshold) {
+                notificationService.emitStudyAlert(studyUuid, nodeUuid, rootNetworkUuid, userId,
+                    new StudyAlert(AlertLevel.WARNING, "CASES_ALERT_THRESHOLD",
+                        Map.of("userUsagePercentage", String.valueOf(userCasesUsagePercentage), "casesCount", String.valueOf(userCasesCount))));
+            }
+        }
+    }
+
 }
