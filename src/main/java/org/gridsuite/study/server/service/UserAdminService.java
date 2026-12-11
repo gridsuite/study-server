@@ -44,7 +44,6 @@ public class UserAdminService {
     private static final String USERS_RELEASE_QUOTA_URI = USERS_QUOTA_URI + "/{quotaId}/release";
     private static final String CASES_ALERT_THRESHOLD_URI = "/cases-alert-threshold";
 
-
     private final RestClient restClient;
     private final QuotaConsumptionRepository quotaConsumptionRepository;
     private String userAdminServerBaseUri;
