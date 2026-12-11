@@ -17,6 +17,7 @@ import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.assertj.core.api.WithAssertions;
 import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.NodeReceiver;
+import org.gridsuite.study.server.dto.QuotaType;
 import org.gridsuite.study.server.dto.RootNetworkNodeInfo;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.notification.NotificationService;
@@ -172,6 +173,7 @@ class ShortCircuitTest implements WithAssertions {
     private final String shortCircuitAnalysisResultDestination = "shortcircuitanalysis.result";
     private final String shortCircuitAnalysisStoppedDestination = "shortcircuitanalysis.stopped";
     private final String shortCircuitAnalysisFailedDestination = "shortcircuitanalysis.run.dlx";
+    private final String quotaUpdateDestination = "quota.update";
     @Autowired
     private TestUtils studyTestUtils;
 
@@ -305,6 +307,10 @@ class ShortCircuitTest implements WithAssertions {
                 "receiver", WireMock.matching(".*")
         ));
         checkUpdateModelStatusMessagesReceived(studyNameUserIdUuid, NotificationService.UPDATE_TYPE_SHORT_CIRCUIT_STATUS, NotificationService.UPDATE_TYPE_SHORT_CIRCUIT_RESULT);
+        // the quota released by the stop is notified
+        Message<byte[]> quotaMessage = output.receive(TIMEOUT, quotaUpdateDestination);
+        assertNotNull(quotaMessage);
+        assertEquals(QuotaType.SHORT_CIRCUIT.name(), String.valueOf(quotaMessage.getHeaders().get(HEADER_QUOTA_TYPE)));
 
         // short circuit analysis failed
         shortcircuitServerStubs.stubShortCircuitRunWithPostAction(NETWORK_UUID_STRING, VARIANT_ID, SHORT_CIRCUIT_ANALYSIS_ERROR_RESULT_UUID, shortCircuitAnalysisFailedDestination,
@@ -492,6 +498,7 @@ class ShortCircuitTest implements WithAssertions {
         mockMvc.perform(put("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/shortcircuit/stop", studyNameUserIdUuid, firstRootNetworkUuid, modificationNode1Uuid))
                 .andExpect(status().isOk());
         checkUpdateModelStatusMessagesReceived(studyNameUserIdUuid, NotificationService.UPDATE_TYPE_SHORT_CIRCUIT_STATUS, NotificationService.UPDATE_TYPE_SHORT_CIRCUIT_RESULT);
+        assertNotNull(output.receive(TIMEOUT, quotaUpdateDestination));
         WireMockUtilsCriteria.verifyPutRequest(wireMockServer, "/v1/results/" + SHORT_CIRCUIT_ANALYSIS_RESULT_UUID + "/stop", true, Map.of(
                 "receiver", WireMock.matching(".*")), null);
     }
@@ -892,7 +899,7 @@ class ShortCircuitTest implements WithAssertions {
         studyRepository.findAll().forEach(s -> networkModificationTreeService.doDeleteTree(s.getId()));
         studyRepository.deleteAll();
 
-        List<String> destinations = List.of(studyUpdateDestination, shortCircuitAnalysisResultDestination, shortCircuitAnalysisStoppedDestination, shortCircuitAnalysisFailedDestination);
+        List<String> destinations = List.of(studyUpdateDestination, shortCircuitAnalysisResultDestination, shortCircuitAnalysisStoppedDestination, shortCircuitAnalysisFailedDestination, quotaUpdateDestination);
         TestUtils.assertQueuesEmptyThenClear(destinations, output);
 
         try {

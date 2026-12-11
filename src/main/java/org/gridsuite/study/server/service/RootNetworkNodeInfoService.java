@@ -24,6 +24,7 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModifi
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeType;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeBuildStatusEmbeddable;
 import org.gridsuite.study.server.networkmodificationtree.entities.RootNetworkNodeInfoEntity;
+import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
@@ -86,6 +87,7 @@ public class RootNetworkNodeInfoService {
     private final AsymmetricalLoadRestService asymmetricalLoadRestService;
     private final LogicalControlsRestService logicalControlsRestService;
     private final UserAdminService userAdminService;
+    private final NotificationService notificationService;
 
     public RootNetworkNodeInfoService(RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository,
                                       NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository,
@@ -103,7 +105,8 @@ public class RootNetworkNodeInfoService {
                                       AsymmetricalLoadRestService asymmetricalLoadRestService,
                                       LogicalControlsRestService logicalControlsRestService,
                                       ReportService reportService,
-                                      UserAdminService userAdminService) {
+                                      UserAdminService userAdminService,
+                                      NotificationService notificationService) {
         this.rootNetworkNodeInfoRepository = rootNetworkNodeInfoRepository;
         this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.studyServerExecutionService = studyServerExecutionService;
@@ -121,6 +124,7 @@ public class RootNetworkNodeInfoService {
         this.asymmetricalLoadRestService = asymmetricalLoadRestService;
         this.logicalControlsRestService = logicalControlsRestService;
         this.userAdminService = userAdminService;
+        this.notificationService = notificationService;
     }
 
     public void createRootNetworkLinks(@NonNull UUID studyUuid, @NonNull RootNetworkEntity rootNetworkEntity) {
@@ -891,54 +895,57 @@ public class RootNetworkNodeInfoService {
     /*******************************
      * STOP COMPUTATION EXECUTIONS *
      *******************************/
-    private void stopWithQuotaRelease(Runnable runnable, String userId, UUID resultUuid) {
+    private void stopWithQuotaRelease(Runnable runnable, String userId, UUID resultUuid, ComputationType computationType) {
         try {
             runnable.run();
         } finally {
-            userAdminService.releaseQuota(userId, resultUuid);
+            // releaseQuota returns true for a null result, there is nothing to notify then
+            if (resultUuid != null && userAdminService.releaseQuota(userId, resultUuid)) {
+                notificationService.emitQuotaChange(userId, QuotaType.mapFromComputationType(computationType));
+            }
         }
     }
 
     @Transactional
     public void stopLoadFlow(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, LOAD_FLOW);
-        stopWithQuotaRelease(() -> loadFlowRestService.stopLoadFlow(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid);
+        stopWithQuotaRelease(() -> loadFlowRestService.stopLoadFlow(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid, LOAD_FLOW);
     }
 
     @Transactional
     public void stopSecurityAnalysis(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, SECURITY_ANALYSIS);
-        stopWithQuotaRelease(() -> securityAnalysisRestService.stopSecurityAnalysis(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid);
+        stopWithQuotaRelease(() -> securityAnalysisRestService.stopSecurityAnalysis(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid, SECURITY_ANALYSIS);
     }
 
     @Transactional
     public void stopSensitivityAnalysis(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, SENSITIVITY_ANALYSIS);
-        stopWithQuotaRelease(() -> sensitivityAnalysisRestService.stopSensitivityAnalysis(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid);
+        stopWithQuotaRelease(() -> sensitivityAnalysisRestService.stopSensitivityAnalysis(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid, SENSITIVITY_ANALYSIS);
     }
 
     @Transactional
     public void stopShortCircuitAnalysis(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, SHORT_CIRCUIT);
-        stopWithQuotaRelease(() -> shortCircuitRestService.stopShortCircuitAnalysis(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid);
+        stopWithQuotaRelease(() -> shortCircuitRestService.stopShortCircuitAnalysis(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid, SHORT_CIRCUIT);
     }
 
     @Transactional
     public void stopVoltageInit(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, VOLTAGE_INITIALIZATION);
-        stopWithQuotaRelease(() -> voltageInitRestService.stopVoltageInit(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid);
+        stopWithQuotaRelease(() -> voltageInitRestService.stopVoltageInit(studyUuid, nodeUuid, rootNetworkUuid, resultUuid, userId), userId, resultUuid, VOLTAGE_INITIALIZATION);
     }
 
     @Transactional
     public void stopStateEstimation(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, STATE_ESTIMATION);
-        stopWithQuotaRelease(() -> stateEstimationRestService.stopStateEstimation(studyUuid, nodeUuid, rootNetworkUuid, resultUuid), userId, resultUuid);
+        stopWithQuotaRelease(() -> stateEstimationRestService.stopStateEstimation(studyUuid, nodeUuid, rootNetworkUuid, resultUuid), userId, resultUuid, STATE_ESTIMATION);
     }
 
     @Transactional
     public void stopPccMin(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, PCC_MIN);
-        stopWithQuotaRelease(() -> pccMinRestService.stopPccMin(studyUuid, nodeUuid, rootNetworkUuid, resultUuid), userId, resultUuid);
+        stopWithQuotaRelease(() -> pccMinRestService.stopPccMin(studyUuid, nodeUuid, rootNetworkUuid, resultUuid), userId, resultUuid, PCC_MIN);
     }
 
     public void invalidateSecurityAnalysisStatusOnAllNodes(UUID studyUuid) {

@@ -7,13 +7,26 @@
 package org.gridsuite.study.server.service;
 
 import org.gridsuite.study.server.ContextConfigurationWithTestChannel;
+import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.QuotaState;
 import org.gridsuite.study.server.dto.QuotaType;
 import org.gridsuite.study.server.error.StudyException;
+import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.QuotaConsumptionRepository;
+import org.gridsuite.study.server.service.loadflow.LoadFlowRestService;
+import org.gridsuite.study.server.service.pccmin.PccMinRestService;
+import org.gridsuite.study.server.service.securityanalysis.SecurityAnalysisRestService;
+import org.gridsuite.study.server.service.sensitivityanalysis.SensitivityAnalysisRestService;
+import org.gridsuite.study.server.service.shortcircuit.ShortCircuitRestService;
+import org.gridsuite.study.server.service.stateestimation.StateEstimationRestService;
+import org.gridsuite.study.server.service.voltageinit.VoltageInitRestService;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,14 +38,22 @@ import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.matches;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,6 +70,9 @@ import static org.mockito.Mockito.when;
 @ContextConfigurationWithTestChannel
 class UserAdminServiceTest {
     private static final String USER_ID = "userId";
+    private static final UUID STUDY_UUID = UUID.randomUUID();
+    private static final UUID NODE_UUID = UUID.randomUUID();
+    private static final UUID ROOT_NETWORK_UUID = UUID.randomUUID();
 
     @Autowired
     private UserAdminService userAdminService;
@@ -58,6 +82,22 @@ class UserAdminServiceTest {
 
     @MockitoBean(answers = RETURNS_DEEP_STUBS)
     private RestClient restClient;
+
+    private ShortCircuitRestService shortCircuitRestService;
+    private NotificationService notificationService;
+    private RootNetworkNodeInfoService rootNetworkNodeInfoService;
+
+    @BeforeEach
+    void setUp() {
+        // only the stop dependencies are needed, the real userAdminService keeps the quota mapping semantics
+        shortCircuitRestService = mock(ShortCircuitRestService.class);
+        notificationService = mock(NotificationService.class);
+        rootNetworkNodeInfoService = spy(new RootNetworkNodeInfoService(null, null, null,
+                mock(LoadFlowRestService.class), mock(SecurityAnalysisRestService.class), mock(SensitivityAnalysisRestService.class),
+                shortCircuitRestService, mock(VoltageInitRestService.class), null, null, null,
+                mock(StateEstimationRestService.class), mock(PccMinRestService.class), null, null, null,
+                userAdminService, notificationService));
+    }
 
     @AfterEach
     void cleanDB() {
@@ -158,5 +198,64 @@ class UserAdminServiceTest {
         userAdminService.releaseFailedQuotaId(USER_ID, quotaId);
 
         verify(restClient.post(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/" + quotaId + "/release$"));
+    }
+
+    private static Stream<Arguments> stopComputations() {
+        return Stream.of(
+                Arguments.of(ComputationType.LOAD_FLOW, QuotaType.LOAD_FLOW, (Consumer<RootNetworkNodeInfoService>) s -> s.stopLoadFlow(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.SECURITY_ANALYSIS, QuotaType.SECURITY_ANALYSIS, (Consumer<RootNetworkNodeInfoService>) s -> s.stopSecurityAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.SENSITIVITY_ANALYSIS, QuotaType.SENSITIVITY_ANALYSIS, (Consumer<RootNetworkNodeInfoService>) s -> s.stopSensitivityAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.SHORT_CIRCUIT, QuotaType.SHORT_CIRCUIT, (Consumer<RootNetworkNodeInfoService>) s -> s.stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.VOLTAGE_INITIALIZATION, QuotaType.VOLTAGE_INITIALIZATION, (Consumer<RootNetworkNodeInfoService>) s -> s.stopVoltageInit(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.STATE_ESTIMATION, QuotaType.STATE_ESTIMATION, (Consumer<RootNetworkNodeInfoService>) s -> s.stopStateEstimation(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID)),
+                Arguments.of(ComputationType.PCC_MIN, QuotaType.PCC_MIN, (Consumer<RootNetworkNodeInfoService>) s -> s.stopPccMin(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID))
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("stopComputations")
+    void testStopReleasesAndNotifiesQuota(ComputationType computationType, QuotaType quotaType, Consumer<RootNetworkNodeInfoService> stop) {
+        UUID resultUuid = UUID.randomUUID();
+        userAdminService.registerQuotaConsumption(resultUuid, UUID.randomUUID());
+        doReturn(resultUuid).when(rootNetworkNodeInfoService).getComputationResultUuid(NODE_UUID, ROOT_NETWORK_UUID, computationType);
+
+        stop.accept(rootNetworkNodeInfoService);
+
+        assertTrue(quotaConsumptionRepository.findById(resultUuid).isEmpty());
+        verify(notificationService, times(1)).emitQuotaChange(USER_ID, quotaType);
+    }
+
+    @Test
+    void testStopFailureStillReleasesAndNotifiesQuota() {
+        UUID resultUuid = UUID.randomUUID();
+        userAdminService.registerQuotaConsumption(resultUuid, UUID.randomUUID());
+        doReturn(resultUuid).when(rootNetworkNodeInfoService).getComputationResultUuid(NODE_UUID, ROOT_NETWORK_UUID, ComputationType.SHORT_CIRCUIT);
+        doThrow(new RuntimeException("stop failed")).when(shortCircuitRestService).stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, resultUuid, USER_ID);
+
+        assertThrows(RuntimeException.class, () -> rootNetworkNodeInfoService.stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID));
+
+        assertTrue(quotaConsumptionRepository.findById(resultUuid).isEmpty());
+        verify(notificationService, times(1)).emitQuotaChange(USER_ID, QuotaType.SHORT_CIRCUIT);
+    }
+
+    @Test
+    void testStopAfterQuotaAlreadyReleasedDoesNotNotify() {
+        // the result was consumed before the stop: no mapping left
+        doReturn(UUID.randomUUID()).when(rootNetworkNodeInfoService).getComputationResultUuid(NODE_UUID, ROOT_NETWORK_UUID, ComputationType.SHORT_CIRCUIT);
+
+        rootNetworkNodeInfoService.stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID);
+
+        verify(restClient, times(0)).post();
+        verify(notificationService, never()).emitQuotaChange(any(), any());
+    }
+
+    @Test
+    void testStopWithoutResultDoesNotNotify() {
+        doReturn(null).when(rootNetworkNodeInfoService).getComputationResultUuid(NODE_UUID, ROOT_NETWORK_UUID, ComputationType.SHORT_CIRCUIT);
+
+        rootNetworkNodeInfoService.stopShortCircuitAnalysis(STUDY_UUID, NODE_UUID, ROOT_NETWORK_UUID, USER_ID);
+
+        verify(restClient, times(0)).post();
+        verify(notificationService, never()).emitQuotaChange(any(), any());
     }
 }
