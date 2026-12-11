@@ -372,12 +372,11 @@ public class ConsumerService {
         String receiver = msg.getHeaders().get(HEADER_RECEIVER, String.class);
         String errorMessage = msg.getHeaders().get(StudyConstants.HEADER_ERROR_MESSAGE, String.class);
         String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
-        UUID resultUuid = null;
+        UUID resultUuid = getResultUuid(msg);
 
-        String resultId = msg.getHeaders().get(RESULT_UUID, String.class);
-        if (resultId != null) {
-            resultUuid = UUID.fromString(resultId);
-        }
+        // free quota if all necessary headers are available
+        releaseQuotaFromHeaders(msg, computationType);
+
         if (!Strings.isBlank(receiver)) {
             NodeReceiver receiverObj = null;
             try {
@@ -395,11 +394,6 @@ public class ConsumerService {
                     UUID studyUuid = networkModificationTreeService.getStudyUuidForNodeId(receiverObj.getNodeUuid());
                     removeComputationActivity(studyUuid, receiverObj);
 
-                    // free quota
-                    if (userId != null && resultUuid != null) {
-                        handleQuotaEnd(computationType, userId, resultUuid);
-                    }
-
                     // send notification for failed computation
                     notificationService.emitStudyError(studyUuid, receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), computationType.getUpdateFailedType(), errorMessage, userId);
                 }
@@ -407,30 +401,61 @@ public class ConsumerService {
         }
     }
 
-    private void handleQuotaEnd(ComputationType computationType, String userId, UUID resultUuid) {
-        QuotaType quotaType = QuotaType.mapFromComputationType(computationType);
-        if (!shouldCheckOperationQuotas || quotaType == null) {
-            return;
+    private static UUID getResultUuid(Message<String> msg) {
+        String value = msg.getHeaders().get(RESULT_UUID, String.class);
+        if (value == null) {
+            return null;
         }
-        /* Todo: it's a temporary workaround to make sure we release the quota even if we get here before the quota
-            is not registered yet. It can sometime happen with a fast computation (race condition).
-            delete this retry when we can make sure that the quota is available at this point */
-        if (userAdminService.releaseQuota(userId, resultUuid)) {
-            notificationService.emitQuotaChange(userId, quotaType);
-        } else {
-            CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
-                LOGGER.warn("Retrying to release quota for user {} and result {}, first attempted failed", userId, resultUuid);
-                if (userAdminService.releaseQuota(userId, resultUuid)) {
-                    notificationService.emitQuotaChange(userId, quotaType);
-                    LOGGER.info("Release of quota for user {} and result {} succeeded after one retry", userId, resultUuid);
-                } else {
-                    LOGGER.warn("Release of quota for user {} and result {} failed even after one delayed retry", userId, resultUuid);
-                }
-            });
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("Invalid result uuid '{}' in message headers", value);
+            return null;
+        }
+    }
+
+    /**
+     * Systematically releases the quota when user id and result uuid headers are available.
+     */
+    private void releaseQuotaFromHeaders(Message<String> msg, ComputationType computationType) {
+        UUID resultUuid = getResultUuid(msg);
+        String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
+        if (userId != null && resultUuid != null) {
+            handleQuotaEnd(computationType, userId, resultUuid);
+        }
+    }
+
+    private void handleQuotaEnd(ComputationType computationType, String userId, UUID resultUuid) {
+        try {
+            QuotaType quotaType = QuotaType.mapFromComputationType(computationType);
+            if (!shouldCheckOperationQuotas || quotaType == null) {
+                return;
+            }
+            /* Todo: it's a temporary workaround to make sure we release the quota even if we get here before the quota
+                is not registered yet. It can sometime happen with a fast computation (race condition).
+                delete this retry when we can make sure that the quota is available at this point */
+            if (userAdminService.releaseQuota(userId, resultUuid)) {
+                notificationService.emitQuotaChange(userId, quotaType);
+            } else {
+                CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
+                    LOGGER.warn("Retrying to release quota for user {} and result {}, first attempted failed", userId, resultUuid);
+                    if (userAdminService.releaseQuota(userId, resultUuid)) {
+                        notificationService.emitQuotaChange(userId, quotaType);
+                        LOGGER.info("Release of quota for user {} and result {} succeeded after one retry", userId, resultUuid);
+                    } else {
+                        LOGGER.warn("Release of quota for user {} and result {} failed even after one delayed retry", userId, resultUuid);
+                    }
+                });
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Release of quota for user {} and result {} failed", userId, resultUuid, e);
         }
     }
 
     public void consumeCalculationStopped(Message<String> msg, ComputationType computationType) {
+        // free quota if all necessary headers are available
+        releaseQuotaFromHeaders(msg, computationType);
+
         String receiver = msg.getHeaders().get(HEADER_RECEIVER, String.class);
         if (!Strings.isBlank(receiver)) {
             NodeReceiver receiverObj = null;
@@ -443,14 +468,6 @@ public class ConsumerService {
                 rootNetworkNodeInfoService.updateComputationResultUuid(receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), null, computationType);
                 // send notification for stopped computation
                 notificationService.emitStudyChanged(studyUuid, receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), computationType.getUpdateStatusType());
-
-                // free quota
-                String resultId = msg.getHeaders().get(RESULT_UUID, String.class);
-                String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
-                if (resultId != null && userId != null) {
-                    UUID resultUuid = UUID.fromString(resultId);
-                    handleQuotaEnd(computationType, userId, resultUuid);
-                }
 
                 LOGGER.info("{} stopped for node '{}'", computationType.getLabel(), receiverObj.getNodeUuid());
             } catch (JsonProcessingException e) {
@@ -506,13 +523,16 @@ public class ConsumerService {
 
     @SuppressWarnings("checkstyle:LambdaBodyLength")
     public void consumeCalculationResult(Message<String> msg, ComputationType computationType) {
-        Optional.ofNullable(msg.getHeaders().get(RESULT_UUID, String.class))
-            .map(UUID::fromString)
+        // free quota if all necessary headers are available
+        releaseQuotaFromHeaders(msg, computationType);
+
+        Optional.ofNullable(getResultUuid(msg))
             .ifPresent(resultUuid -> getNodeReceiver(msg).ifPresent(receiverObj -> {
                 LOGGER.info("{} result '{}' available for node '{}'",
                     computationType.getLabel(),
                     resultUuid,
                     receiverObj.getNodeUuid());
+                String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
 
                 // update DB
                 if (computationType == LOAD_FLOW) {
@@ -526,14 +546,7 @@ public class ConsumerService {
                 removeComputationActivity(studyUuid, receiverObj);
 
                 if (computationType == LOAD_FLOW) {
-                    String userId = (String) msg.getHeaders().get(HEADER_USER_ID);
                     handleLoadFlowSuccess(studyUuid, receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), resultUuid, userId);
-                }
-
-                // free quota
-                String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
-                if (userId != null) {
-                    handleQuotaEnd(computationType, userId, resultUuid);
                 }
 
                 // send notifications
