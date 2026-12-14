@@ -7,7 +7,6 @@
 package org.gridsuite.study.server.service.sensitivityanalysis;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +30,6 @@ class SensitivityAnalysisRestServiceTest {
 
     private static final String BASE_URI = "http://sensitivity-analysis-server";
 
-    @Mock
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock(answer = RETURNS_DEEP_STUBS)
     private RestClient restClient;
     @Mock
@@ -42,8 +39,7 @@ class SensitivityAnalysisRestServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(remoteServicesProperties.getServiceUri("sensitivity-analysis-server")).thenReturn(BASE_URI);
-        sensitivityAnalysisRestService = new SensitivityAnalysisRestService(remoteServicesProperties, remoteServicesInspector, restClient, new ObjectMapper());
+        sensitivityAnalysisRestService = new SensitivityAnalysisRestService(BASE_URI, remoteServicesInspector, restClient, new ObjectMapper());
     }
 
     @Test

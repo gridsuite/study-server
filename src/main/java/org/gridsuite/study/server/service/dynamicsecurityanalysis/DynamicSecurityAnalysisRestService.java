@@ -11,7 +11,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.dto.dynamicsecurityanalysis.DynamicSecurityAnalysisStatus;
@@ -20,6 +19,7 @@ import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -55,9 +55,9 @@ public class DynamicSecurityAnalysisRestService extends AbstractComputationRestS
 
     private final ObjectMapper objectMapper;
 
-    public DynamicSecurityAnalysisRestService(RemoteServicesProperties remoteServicesProperties,
+    public DynamicSecurityAnalysisRestService(@Value("${gridsuite.services.dynamic-security-analysis-server.base-uri:http://dynamic-security-analysis-server/}") String dynamicSecurityAnalysisServerBaseUri,
                                               RemoteServicesInspector remoteServicesInspector, RestClient restClient, ObjectMapper objectMapper) {
-        super(remoteServicesProperties.getServiceUri("dynamic-security-analysis-server"), restClient, remoteServicesInspector, DYNAMIC_SECURITY_ANALYSIS_SERVER);
+        super(dynamicSecurityAnalysisServerBaseUri, restClient, remoteServicesInspector, DYNAMIC_SECURITY_ANALYSIS_SERVER);
         this.objectMapper = objectMapper;
     }
 

@@ -31,66 +31,45 @@ powsybl:
 
 gridsuite:
   services:
-    -
-      name: geo-data-server
+    geo-data-server:
       base-uri: http://localhost:8087
-    -
-      name: network-map-server
+    network-map-server:
       base-uri: http://localhost:5006
-    -
-      name: network-modification-server
+    network-modification-server:
       base-uri: http://localhost:5007
-    -
-      name: loadflow-server
+    loadflow-server:
       base-uri: http://localhost:5008
-    -
-      name: actions-server
+    actions-server:
       base-uri: http://localhost:5022
-    -
-      name: security-analysis-server
+    security-analysis-server:
       base-uri: http://localhost:5023
-    -
-      name: report-server
+    report-server:
       base-uri: http://localhost:5028
-    -
-      name: sensitivity-analysis-server
+    sensitivity-analysis-server:
       base-uri: http://localhost:5030
-    -
-      name: shortcircuit-server
+    shortcircuit-server:
       base-uri: http://localhost:5031
-    -
-      name: dynamic-simulation-server
+    dynamic-simulation-server:
       base-uri: http://localhost:5032
-    -
-      name: dynamic-security-analysis-server
+    dynamic-security-analysis-server:
       base-uri: http://localhost:5040
-    -
-      name: dynamic-margin-calculation-server
+    dynamic-margin-calculation-server:
       base-uri: http://localhost:5041
-    -
-      name: timeseries-server
+    timeseries-server:
       base-uri: http://localhost:5037
-    -
-      name: dynamic-mapping-server
+    dynamic-mapping-server:
       base-uri: http://localhost:5036
-    -
-      name: voltage-init-server
+    voltage-init-server:
       base-uri: http://localhost:5038
-    -
-      name: filter-server
+    filter-server:
       base-uri: http://localhost:5027
-    -
-      name: user-admin-server
+    user-admin-server:
       base-uri: http://localhost:5033
-    -
-      name: state-estimation-server
+    state-estimation-server:
       base-uri: http://localhost:6040
-    -
-      name: pcc-min-server
+    pcc-min-server:
       base-uri: http://localhost:6042
-    -
-      name: study-config-server
+    study-config-server:
       base-uri: http://localhost:5035/
-    -
-      name: directory-server
+    directory-server:
       base-uri: http://localhost:5026

@@ -475,12 +475,10 @@ class LogicalControlsTest {
     @MethodSource("logicalControlsFetchErrors")
     void testGetLogicalControlFetchError(IOException cause, HttpStatus expectedStatus, String expectedReason) {
         UUID resultUuid = UUID.randomUUID();
-        RemoteServicesProperties remoteServicesProperties = mock(RemoteServicesProperties.class);
-        when(remoteServicesProperties.getServiceUri("state-estimation-server")).thenReturn(wireMockServer.baseUrl());
         RestClient restClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         ResourceAccessException error = new ResourceAccessException("Fetch failed", cause);
         when(restClient.get().uri(any(URI.class)).retrieve().body(String.class)).thenThrow(error);
-        LogicalControlsRestService service = new LogicalControlsRestService(remoteServicesProperties, remoteServicesInspector, objectMapper, restClient);
+        LogicalControlsRestService service = new LogicalControlsRestService(wireMockServer.baseUrl(), remoteServicesInspector, objectMapper, restClient);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
             () -> service.getLogicalControlsResult(resultUuid, UUID.fromString(NETWORK_UUID_STRING), VARIANT_ID, null));

@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.sensitivityanalysis;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.sensianalysis.SensitivityAnalysisCsvFileInfos;
 import org.gridsuite.study.server.error.StudyException;
@@ -19,6 +18,7 @@ import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -52,11 +52,11 @@ public class SensitivityAnalysisRestService extends AbstractComputationRestServi
 
     private final ObjectMapper objectMapper;
 
-    SensitivityAnalysisRestService(RemoteServicesProperties remoteServicesProperties,
+    SensitivityAnalysisRestService(@Value("${gridsuite.services.sensitivity-analysis-server.base-uri:http://sensitivity-analysis-server/}") String sensitivityAnalysisServerBaseUri,
                                    RemoteServicesInspector remoteServicesInspector,
                                    RestClient restClient,
                                    ObjectMapper objectMapper) {
-        super(remoteServicesProperties.getServiceUri("sensitivity-analysis-server"), restClient, remoteServicesInspector, SENSITIVITY_ANALYSIS_SERVER);
+        super(sensitivityAnalysisServerBaseUri, restClient, remoteServicesInspector, SENSITIVITY_ANALYSIS_SERVER);
         this.objectMapper = objectMapper;
     }
 

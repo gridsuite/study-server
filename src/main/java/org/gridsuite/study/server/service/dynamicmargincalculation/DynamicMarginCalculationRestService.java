@@ -11,7 +11,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.dto.dynamicmargincalculation.DynamicMarginCalculationStatus;
@@ -21,6 +20,7 @@ import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
 import org.springframework.core.io.Resource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -57,9 +57,9 @@ public class DynamicMarginCalculationRestService extends AbstractComputationRest
     private final ObjectMapper objectMapper;
 
     public DynamicMarginCalculationRestService(
-            RemoteServicesProperties remoteServicesProperties,
+            @Value("${gridsuite.services.dynamic-margin-calculation-server.base-uri:http://dynamic-margin-calculation-server/}") String dynamicMarginCalculationServerBaseUri,
             RemoteServicesInspector remoteServicesInspector, RestClient restClient, ObjectMapper objectMapper) {
-        super(remoteServicesProperties.getServiceUri("dynamic-margin-calculation-server"), restClient, remoteServicesInspector, DYNAMIC_MARGIN_CALCULATION_SERVER);
+        super(dynamicMarginCalculationServerBaseUri, restClient, remoteServicesInspector, DYNAMIC_MARGIN_CALCULATION_SERVER);
         this.objectMapper = objectMapper;
     }
 

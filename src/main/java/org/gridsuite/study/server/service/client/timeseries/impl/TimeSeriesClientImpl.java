@@ -9,11 +9,11 @@ package org.gridsuite.study.server.service.client.timeseries.impl;
 
 import com.powsybl.timeseries.TimeSeries;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.timeseries.rest.TimeSeriesGroupRest;
 import org.gridsuite.study.server.service.client.AbstractRestClientService;
 import org.gridsuite.study.server.service.client.timeseries.TimeSeriesClient;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -31,9 +31,9 @@ import static org.gridsuite.study.server.service.client.util.UrlUtil.buildEndPoi
 @Service
 public class TimeSeriesClientImpl extends AbstractRestClientService implements TimeSeriesClient {
 
-    public TimeSeriesClientImpl(RemoteServicesProperties remoteServicesProperties,
+    public TimeSeriesClientImpl(@Value("${gridsuite.services.timeseries-server.base-uri:http://timeseries-server/}") String timeseriesServerBaseUri,
                                 RestClient restClient) {
-        super(remoteServicesProperties.getServiceUri("timeseries-server"), restClient);
+        super(timeseriesServerBaseUri, restClient);
     }
 
     @Override

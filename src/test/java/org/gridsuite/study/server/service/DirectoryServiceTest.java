@@ -6,7 +6,6 @@
  */
 package org.gridsuite.study.server.service;
 
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.ReferenceAttributes;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,9 +38,6 @@ class DirectoryServiceTest {
     private static final String DIRECTORY_SERVER_URI = "http://directory-server";
     private static final String USER_ID = "userId";
 
-    @Mock
-    private RemoteServicesProperties remoteServicesProperties;
-
     @Mock(answer = RETURNS_DEEP_STUBS)
     private RestClient restClient;
 
@@ -49,8 +45,7 @@ class DirectoryServiceTest {
 
     @BeforeEach
     void setup() {
-        when(remoteServicesProperties.getServiceUri("directory-server")).thenReturn(DIRECTORY_SERVER_URI);
-        directoryService = new DirectoryService(remoteServicesProperties, restClient);
+        directoryService = new DirectoryService(DIRECTORY_SERVER_URI, restClient);
     }
 
     @Test
