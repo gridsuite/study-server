@@ -55,8 +55,9 @@ public class DynamicSecurityAnalysisRestService extends AbstractComputationRestS
 
     private final ObjectMapper objectMapper;
 
-    public DynamicSecurityAnalysisRestService(@Value("${gridsuite.services.dynamic-security-analysis-server.base-uri:http://dynamic-security-analysis-server/}") String dynamicSecurityAnalysisServerBaseUri,
-                                              RemoteServicesInspector remoteServicesInspector, RestClient restClient, ObjectMapper objectMapper) {
+    public DynamicSecurityAnalysisRestService(
+            @Value("${gridsuite.services.dynamic-security-analysis-server.base-uri:http://dynamic-security-analysis-server/}") String dynamicSecurityAnalysisServerBaseUri,
+            RemoteServicesInspector remoteServicesInspector, RestClient restClient, ObjectMapper objectMapper) {
         super(dynamicSecurityAnalysisServerBaseUri, restClient, remoteServicesInspector, DYNAMIC_SECURITY_ANALYSIS_SERVER);
         this.objectMapper = objectMapper;
     }

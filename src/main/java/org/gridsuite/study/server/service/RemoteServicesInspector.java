@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import lombok.NonNull;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.AboutInfo;
 import org.gridsuite.study.server.dto.AboutInfo.ModuleType;
 import org.gridsuite.study.server.dto.ServiceStatusInfos;
@@ -27,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.info.InfoEndpoint;
+import org.springframework.core.env.Environment;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -57,30 +57,35 @@ public class RemoteServicesInspector {
 
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
-    private final RemoteServicesProperties remoteServicesProperties;
+    private final Environment environment;
+    private final Map<FrontService, EnumSet<RemoteServiceName>> remoteServiceViewFilter = new EnumMap<>(FrontService.class);
+    private EnumSet<RemoteServiceName> remoteServiceViewDefault = EnumSet.allOf(RemoteServiceName.class);
     private final InfoEndpoint infoEndpoint;
     private final StudyServerExecutionService studyServerExecutionService;
 
     @Autowired
     public RemoteServicesInspector(ObjectMapper objectMapper,
-                                   RemoteServicesProperties remoteServicesProperties,
+                                   Environment environment,
                                    StudyServerExecutionService studyServerExecutionService,
                                    RestClient.Builder restClientBuilder,
                                    InfoEndpoint infoEndpoint) {
         this.objectMapper = objectMapper;
-        this.remoteServicesProperties = remoteServicesProperties;
+        this.environment = environment;
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofMillis(REQUEST_TIMEOUT_IN_MS));
         requestFactory.setReadTimeout(Duration.ofMillis(REQUEST_TIMEOUT_IN_MS));
         this.restClient = restClientBuilder.requestFactory(requestFactory).build();
         this.infoEndpoint = infoEndpoint;
         this.studyServerExecutionService = studyServerExecutionService;
+        loadRemoteServiceViewConfiguration();
     }
 
     public List<ServiceStatusInfos> getOptionalServices() {
         // parallel health status check for all services marked as "optional: true" in application.yaml
-        List<CompletableFuture<ServiceStatusInfos>> futures = remoteServicesProperties.getServices().stream()
-            .filter(RemoteServicesProperties.Service::isOptional)
+        List<CompletableFuture<ServiceStatusInfos>> futures = Arrays.stream(RemoteServiceName.values())
+            .map(this::getService)
+            .filter(Objects::nonNull)
+            .filter(RemoteService::optional)
             .map(service -> studyServerExecutionService.supplyAsync(() -> ServiceStatusInfos.builder()
                 .name(service.getName())
                 .status(isServiceUp(service) ? ServiceStatus.UP : ServiceStatus.DOWN)
@@ -96,7 +101,7 @@ public class RemoteServicesInspector {
      *
      * @param service the optional service to check
      */
-    public boolean isServiceUp(@NonNull RemoteServicesProperties.Service service) {
+    public boolean isServiceUp(@NonNull RemoteService service) {
         try {
             final String result = restClient
                 .get()
@@ -117,15 +122,67 @@ public class RemoteServicesInspector {
         return false;
     }
 
-    public RemoteServicesProperties.Service getService(RemoteServiceName name) {
-        final List<RemoteServicesProperties.Service> services = remoteServicesProperties.getServices();
-        if (services == null) {
+    @Nullable
+    public RemoteService getService(RemoteServiceName name) {
+        String propertyPrefix = "gridsuite.services." + name.serviceName();
+        String baseUri = environment.getProperty(propertyPrefix + ".base-uri");
+        Boolean optional = environment.getProperty(propertyPrefix + ".optional", Boolean.class);
+        if (baseUri == null && optional == null) {
             return null;
         }
-        return services.stream()
-                .filter(s -> s.getName().equalsIgnoreCase(name.serviceName()))
-                .findFirst()
+        return new RemoteService(name.serviceName(), baseUri == null ? defaultUri(name.serviceName()) : baseUri, Boolean.TRUE.equals(optional));
+    }
+
+    public record RemoteService(String name, String baseUri, boolean optional) {
+        public String getName() {
+            return name;
+        }
+
+        public String getBaseUri() {
+            return baseUri;
+        }
+
+        public boolean isOptional() {
+            return optional;
+        }
+    }
+
+    private String defaultUri(String serviceName) {
+        return "http://" + serviceName + "/";
+    }
+
+    private void loadRemoteServiceViewConfiguration() {
+        org.springframework.boot.context.properties.bind.Binder binder =
+            org.springframework.boot.context.properties.bind.Binder.get(environment);
+        for (FrontService frontService : FrontService.values()) {
+            List<String> serviceNames = binder.bind(
+                "gridsuite.remote-service-view-filter." + frontService.name().toLowerCase(Locale.ROOT),
+                org.springframework.boot.context.properties.bind.Bindable.listOf(String.class))
                 .orElse(null);
+            if (serviceNames != null) {
+                remoteServiceViewFilter.put(frontService, serviceNames.stream()
+                    .map(RemoteServiceName::valueOfServiceName)
+                    .collect(() -> EnumSet.noneOf(RemoteServiceName.class), EnumSet::add, EnumSet::addAll));
+            }
+        }
+        List<String> defaultServices = binder.bind(
+            "gridsuite.remote-service-view-default",
+            org.springframework.boot.context.properties.bind.Bindable.listOf(String.class))
+            .orElse(null);
+        if (defaultServices != null) {
+            remoteServiceViewDefault = defaultServices.stream()
+                .map(RemoteServiceName::valueOfServiceName)
+                .collect(() -> EnumSet.noneOf(RemoteServiceName.class), EnumSet::add, EnumSet::addAll);
+        }
+
+    }
+
+    Map<FrontService, EnumSet<RemoteServiceName>> getRemoteServiceViewFilter() {
+        return remoteServiceViewFilter;
+    }
+
+    void setRemoteServiceViewDefault(EnumSet<RemoteServiceName> serviceNames) {
+        remoteServiceViewDefault = serviceNames;
     }
 
     /**
@@ -138,8 +195,8 @@ public class RemoteServicesInspector {
      */
     public Map<String, JsonNode> getServicesInfo(@Nullable FrontService view) throws PartialResultException {
         final List<CompletableFuture<Entry<String, JsonNode>>> futures = Optional.ofNullable(view)
-                .map(viewFilter -> remoteServicesProperties.getRemoteServiceViewFilter().get(viewFilter))
-                .orElse(remoteServicesProperties.getRemoteServiceViewDefault())
+                .map(remoteServiceViewFilter::get)
+                .orElse(remoteServiceViewDefault)
                 .stream()
                 .map(serviceName -> studyServerExecutionService.supplyAsync(() -> Map.entry(serviceName.serviceName(), getServiceInfo(serviceName))))
                 .toList();
@@ -172,17 +229,24 @@ public class RemoteServicesInspector {
                 final String rawJson = this.restClient
                     .get()
                     .uri(
-                        URI.create(this.remoteServicesProperties.getServiceUri(serviceName.serviceName()) + "/actuator/info")
+                        URI.create(getServiceBaseUri(serviceName) + "/actuator/info")
                         .normalize()
                     )
                     .retrieve()
                     .body(String.class);
                 return this.objectMapper.readTree(rawJson);
             }
+
         } catch (final RuntimeException | JacksonException ex) {
             LOGGER.debug("Error while retrieving informations for {}", serviceName, ex);
             return NullNode.instance;
         }
+    }
+
+    private String getServiceBaseUri(RemoteServiceName serviceName) {
+        return environment.getProperty(
+            "gridsuite.services." + serviceName.serviceName() + ".base-uri",
+            defaultUri(serviceName.serviceName()));
     }
 
     /**
