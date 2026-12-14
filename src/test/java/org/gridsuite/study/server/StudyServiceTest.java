@@ -17,7 +17,10 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.notification.dto.AlertLevel;
+import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
+import org.gridsuite.study.server.service.DirectoryService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.StudyService;
@@ -29,6 +32,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -37,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_ELEMENTS_EXCEEDED;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.UNSHARE_MODIFICATIONS;
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,6 +61,8 @@ class StudyServiceTest {
     private NetworkModificationService networkModificationService;
     @MockitoBean
     private UserAdminService userAdminService;
+    @MockitoBean
+    private DirectoryService directoryService;
     @MockitoSpyBean
     private NetworkModificationTreeService networkModificationTreeService;
     @MockitoBean
@@ -390,5 +398,48 @@ class StudyServiceTest {
                 () -> networkModificationService.unshareModificationReferences(studyUuid, Map.of(nodeUuid, List.of(modificationUuid)), userId));
 
         verify(notificationService, never()).emitModificationsUpdated(any(), any(), any());
+    }
+
+    @Test
+    void testAssertCanCreateCase() {
+        String userId = "userId";
+        UUID studyUuid = UUID.randomUUID();
+        UUID nodeUuid = UUID.randomUUID();
+        UUID rootNetworkUuid = UUID.randomUUID();
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(userId, null));
+        try {
+            // no CASES quota: no check against the directory
+            doReturn(Map.of()).when(userAdminService).getUserQuotaState(userId);
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(directoryService, never()).getUserCasesCount();
+            verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
+
+            // quota is still available and under the threshold
+            doReturn(Map.of(QuotaType.CASES, new QuotaState(0, 5))).when(userAdminService).getUserQuotaState(userId);
+            doReturn(90).when(userAdminService).getCasesAlertThreshold();
+            doReturn(3).when(directoryService).getUserCasesCount();
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
+
+            // usage is over the threshold but no threshold is configured
+            doReturn(null).when(userAdminService).getCasesAlertThreshold();
+            doReturn(4).when(directoryService).getUserCasesCount();
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
+
+            // the new case makes the usage reach the threshold ==> alert
+            doReturn(90).when(userAdminService).getCasesAlertThreshold();
+            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            verify(notificationService).emitStudyAlert(eq(studyUuid), eq(nodeUuid), eq(rootNetworkUuid), eq(userId),
+                eq(new StudyAlert(AlertLevel.WARNING, "CASES_ALERT_THRESHOLD", Map.of("userUsagePercentage", "100", "casesCount", "5"))));
+
+            //quota is reached ==> throw exception
+            doReturn(5).when(directoryService).getUserCasesCount();
+            StudyException e = assertThrows(StudyException.class, () -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            assertEquals(MAX_ELEMENTS_EXCEEDED, e.getBusinessErrorCode());
+            verify(notificationService, times(1)).emitStudyAlert(any(), any(), any(), any(), any());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }
