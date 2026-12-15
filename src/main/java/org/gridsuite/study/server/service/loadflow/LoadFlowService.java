@@ -7,7 +7,6 @@
 
 package org.gridsuite.study.server.service.loadflow;
 
-import com.powsybl.loadflow.LoadFlowParameters;
 import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.UserProfileInfos;
@@ -117,12 +116,6 @@ public class LoadFlowService extends AbstractComputationService {
         UUID referenceLoadflowParametersUuid = getReferenceLoadflowParametersUuid(userId);
 
         return loadflowRestService.getParameters(studyLoadFlowParamsUuid, true, referenceLoadflowParametersUuid);
-    }
-
-    @Transactional
-    public LoadFlowParameters getCommonParameters(StudyEntity studyEntity) {
-        UUID loadFlowParamsUuid = loadflowRestService.getLoadFlowParametersOrDefaultsUuid(studyEntity);
-        return loadflowRestService.getCommonParameters(loadFlowParamsUuid);
     }
 
     @Transactional

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
+import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.pccmin.PccMinService;
@@ -43,13 +44,16 @@ public class PccMinController {
     private final StudyService studyService;
     private final PccMinService pccMinService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
+    private final NetworkModificationTreeService networkModificationTreeService;
 
     public PccMinController(RootNetworkNodeInfoService rootNetworkNodeInfoService, StudyService studyService,
-                            PccMinService pccMinService, NodeActivityRunnerService nodeActivityRunnerService) {
+                            PccMinService pccMinService, NodeActivityRunnerService nodeActivityRunnerService,
+                            NetworkModificationTreeService networkModificationTreeService) {
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
         this.studyService = studyService;
         this.pccMinService = pccMinService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
+        this.networkModificationTreeService = networkModificationTreeService;
     }
 
     @PostMapping(value = "/result/csv", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -75,7 +79,7 @@ public class PccMinController {
     public ResponseEntity<Void> runPccMin(@Parameter(description = "studyUuid") @PathVariable("studyUuid") UUID studyUuid,
                                           @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                           @Parameter(description = "nodeUuid") @PathVariable("nodeUuid") UUID nodeUuid) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         QuotaRunner.runComputationWithQuota(studyService, PCC_MIN, userId, quotaId ->
             nodeActivityRunnerService.runWith(COMPUTE, studyUuid, rootNetworkUuid, List.of(nodeUuid),
