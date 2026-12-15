@@ -6,6 +6,7 @@
  */
 package org.gridsuite.study.server.service.common;
 
+import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.client.AbstractRestClientService;
 import org.gridsuite.study.server.service.client.RemoteServiceName;
@@ -38,11 +39,11 @@ public abstract class AbstractComputationRestService extends AbstractRestClientS
     }
 
     public boolean isOptionalAndDown() {
-        RemoteServicesInspector.RemoteService service = servicesInspector.getService(serviceName);
+        RemoteServicesProperties.Service service = servicesInspector.getService(serviceName);
         if (service == null || !service.isOptional()) {
             return false;
         }
-        return !servicesInspector.isServiceUp(service);
+        return !servicesInspector.isServiceUp(serviceName.serviceName(), service);
     }
 
     protected void callWithOptionalServer(Runnable request) {

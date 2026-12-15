@@ -15,6 +15,7 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.assertj.core.api.WithAssertions;
+import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.StudyAppConfig;
 import org.gridsuite.study.server.config.DisableCloudStream;
 import org.gridsuite.study.server.config.DisableJpa;
@@ -33,13 +34,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.info.InfoEndpoint;
 import org.springframework.boot.test.autoconfigure.web.client.RestClientTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseActions;
@@ -59,17 +59,20 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 @DisableElasticsearch
 @DisableCloudStream
 @DisableJpa
-@Import(StudyAppConfig.class)
+@Import({StudyAppConfig.class, RemoteServicesProperties.class})
 @RestClientTest({RemoteServicesInspector.class, StudyServerExecutionService.class})
+@TestPropertySource(properties = {
+    "gridsuite.services.loadflow-server.optional=true"
+})
 @ExtendWith({MockitoExtension.class})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class RemoteServicesInspectorTest implements WithAssertions {
     @Autowired
-    private RemoteServicesInspector remoteServicesInspector;
+    private RemoteServicesProperties remoteServicesProperties;
 
     @Autowired
-    private ConfigurableEnvironment environment;
+    private RemoteServicesInspector remoteServicesInspector;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -97,22 +100,19 @@ class RemoteServicesInspectorTest implements WithAssertions {
     @BeforeAll
     void setup() {
         server = TestConfig.server;
-        TestPropertyValues.of(Arrays.stream(RemoteServiceName.values())
+        assertThat(remoteServicesProperties.getServices().get(RemoteServiceName.LOADFLOW_SERVER.serviceName()).isOptional()).isTrue();
+        remoteServicesProperties.setServices(Arrays.stream(RemoteServiceName.values())
             .filter(name -> name != RemoteServiceName.USER_IDENTITY_SERVER)
-            .flatMap(name -> java.util.stream.Stream.of(
-                "gridsuite.services." + name.serviceName() + ".base-uri=http://" + name.serviceName() + "/",
-                "gridsuite.services." + name.serviceName() + ".optional=false"))
-            .toArray(String[]::new)).applyTo(environment);
+            .collect(Collectors.toMap(
+                RemoteServiceName::serviceName,
+                name -> new RemoteServicesProperties.Service("http://" + name.serviceName() + "/", false))));
     }
 
     @BeforeEach
     void prepareCleanEnv() {
-        remoteServicesInspector.getRemoteServiceViewFilter().clear();
-        remoteServicesInspector.setRemoteServiceViewDefault(EnumSet.allOf(RemoteServiceName.class));
-        TestPropertyValues.of(Arrays.stream(RemoteServiceName.values())
-            .filter(name -> name != RemoteServiceName.USER_IDENTITY_SERVER)
-            .map(name -> "gridsuite.services." + name.serviceName() + ".optional=false")
-            .toArray(String[]::new)).applyTo(environment);
+        remoteServicesProperties.getRemoteServiceViewFilter().clear();
+        setRemoteServiceViewDefault(EnumSet.allOf(RemoteServiceName.class));
+        remoteServicesProperties.getServices().values().forEach(service -> service.setOptional(false));
     }
 
     @AfterEach
@@ -178,27 +178,27 @@ class RemoteServicesInspectorTest implements WithAssertions {
 
     @Test
     void testOptionalServiceUpSyncWithNetworkError() {
-        final RemoteServicesInspector.RemoteService service = new RemoteServicesInspector.RemoteService("sync-service", "http://sync-service", false);
-        server.expect(requestToUriTemplate("http://{service}/actuator/health", service.getName()))
+        final RemoteServicesProperties.Service service = new RemoteServicesProperties.Service("http://sync-service", false);
+        server.expect(requestToUriTemplate("http://{service}/actuator/health", "sync-service"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withException(new SocketException("Test no server")));
 
-        assertThat(remoteServicesInspector.isServiceUp(service)).isFalse();
+        assertThat(remoteServicesInspector.isServiceUp("sync-service", service)).isFalse();
     }
 
     @Test
     void testOptionalServiceUpSyncWithNullService() {
-        assertThatNullPointerException().isThrownBy(() -> remoteServicesInspector.isServiceUp(null))
+        assertThatNullPointerException().isThrownBy(() -> remoteServicesInspector.isServiceUp("sync-service", null))
                 .withMessage("service is marked non-null but is null");
     }
 
     private void assertOptionalServiceUpSync(final String jsonResponse, final boolean expected) {
-        final RemoteServicesInspector.RemoteService service = new RemoteServicesInspector.RemoteService("sync-service", "http://sync-service", false);
-        server.expect(requestToUriTemplate("http://{service}/actuator/health", service.getName()))
+        final RemoteServicesProperties.Service service = new RemoteServicesProperties.Service("http://sync-service", false);
+        server.expect(requestToUriTemplate("http://{service}/actuator/health", "sync-service"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(jsonResponse, MediaType.APPLICATION_JSON));
 
-        assertThat(remoteServicesInspector.isServiceUp(service)).isEqualTo(expected);
+        assertThat(remoteServicesInspector.isServiceUp("sync-service", service)).isEqualTo(expected);
     }
 
     @Test
@@ -206,7 +206,7 @@ class RemoteServicesInspectorTest implements WithAssertions {
         final RemoteServiceName serviceName = RemoteServiceName.LOADFLOW_SERVER;
 
         assertThat(remoteServicesInspector.getService(serviceName))
-                .isEqualTo(new RemoteServicesInspector.RemoteService(serviceName.serviceName(), "http://loadflow-server/", false));
+                .isSameAs(remoteServicesProperties.getServices().get(serviceName.serviceName()));
     }
 
     @Test
@@ -218,9 +218,7 @@ class RemoteServicesInspectorTest implements WithAssertions {
         // select 3 services to be optional
         final List<String> optionalServices = List.of(RemoteServiceName.LOADFLOW_SERVER.serviceName(), RemoteServiceName.SECURITY_ANALYSIS_SERVER.serviceName(),
                 RemoteServiceName.VOLTAGE_INIT_SERVER.serviceName());
-        TestPropertyValues.of(optionalServices.stream()
-            .map(name -> "gridsuite.services." + name + ".optional=true")
-            .toArray(String[]::new)).applyTo(environment);
+        optionalServices.forEach(name -> remoteServicesProperties.getServices().get(name).setOptional(true));
 
         // any optional service will be mocked with JSON to respond
         optionalServices.forEach(name -> server.expect(requestToUriTemplate("http://{service}/actuator/health", name))
@@ -277,7 +275,9 @@ class RemoteServicesInspectorTest implements WithAssertions {
             RemoteServiceName.CONFIG_SERVER,
             RemoteServiceName.CONFIG_NOTIFICATION_SERVER
         );
-        remoteServicesInspector.getRemoteServiceViewFilter().put(FrontService.STUDY, studyView);
+        remoteServicesProperties.getRemoteServiceViewFilter().put(
+            FrontService.STUDY,
+            studyView.stream().map(RemoteServiceName::serviceName).toList());
         testServiceInfo(0, EnumSet.of(
                 // STUDY_SERVER is done locally
                 RemoteServiceName.STUDY_NOTIFICATION_SERVER,
@@ -305,7 +305,7 @@ class RemoteServicesInspectorTest implements WithAssertions {
                 RemoteServiceName.SHORTCIRCUIT_SERVER,
                 RemoteServiceName.VOLTAGE_INIT_SERVER
         );
-        remoteServicesInspector.setRemoteServiceViewDefault(services);
+        setRemoteServiceViewDefault(services);
         testServiceInfo(0, services);
         assertThat(remoteServicesInspector.getServicesInfo(null)).containsExactlyInAnyOrderEntriesOf(
             services.stream().collect(Collectors.toMap(RemoteServiceName::serviceName, srv -> EMPTY_OBJ)));
@@ -318,7 +318,7 @@ class RemoteServicesInspectorTest implements WithAssertions {
                 RemoteServiceName.EXPLORE_SERVER,
                 RemoteServiceName.VOLTAGE_INIT_SERVER
         );
-        remoteServicesInspector.setRemoteServiceViewDefault(services);
+        setRemoteServiceViewDefault(services);
         testServiceInfo(0, services);
         assertThat(remoteServicesInspector.getServicesInfo(FrontService.STUDY)).containsExactlyInAnyOrderEntriesOf(
             services.stream().collect(Collectors.toMap(RemoteServiceName::serviceName, srv -> EMPTY_OBJ)));
@@ -346,6 +346,12 @@ class RemoteServicesInspectorTest implements WithAssertions {
     private ResponseActions serverExpectInfo(@NonNull final RemoteServiceName service) {
         return server.expect(requestToUriTemplate("http://{service}/actuator/info", service.serviceName()))
                 .andExpect(method(HttpMethod.GET));
+    }
+
+    private void setRemoteServiceViewDefault(EnumSet<RemoteServiceName> serviceNames) {
+        remoteServicesProperties.getRemoteServiceViewDefault().clear();
+        remoteServicesProperties.getRemoteServiceViewDefault().addAll(
+            serviceNames.stream().map(RemoteServiceName::serviceName).toList());
     }
 
     @Test

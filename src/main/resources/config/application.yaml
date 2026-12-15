@@ -251,6 +251,7 @@ powsybl-ws:
   autoconfigure:
     authorization-system:
       enable: true
+      directory-server-base-uri: ${gridsuite.services.directory-server.base-uri:http://directory-server/}
   database:
     name: study
 

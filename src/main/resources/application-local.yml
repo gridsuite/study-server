@@ -12,9 +12,6 @@ spring:
     # password:
 
 powsybl-ws:
-  autoconfigure:
-    authorization-system:
-      directory-server-base-uri: http://localhost:5026
   database:
     host: localhost
 
