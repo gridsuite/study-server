@@ -105,8 +105,8 @@ class ReportServiceTest {
     @Autowired
     private TestUtils studyTestUtils;
     @Autowired
-    // TODO remove studyService (use the repositories to create a node)
-    private StudyService studyService;
+    // TODO remove treeService (use the repositories to create a node)
+    private StudyTreeService studyTreeService;
     @StartStop
     final MockWebServer server = new MockWebServer();
 
@@ -184,7 +184,7 @@ class ReportServiceTest {
         checkReports(reports, expectedRootReports);
         assertTrue(TestUtils.getRequestsDone(1, server).stream().anyMatch(r -> r.matches("/v1/reports/.*")));
 
-        NetworkModificationNode node = studyService.createNode(studyEntity.getId(), rootNode.getId(), createModificationNodeInfo("Node1"), InsertMode.AFTER, null);
+        NetworkModificationNode node = studyTreeService.createNode(studyEntity.getId(), rootNode.getId(), createModificationNodeInfo("Node1"), InsertMode.AFTER, null);
         TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION);  // message for modification node creation
         List<Report> expectedNodeReports = List.of(getNodeReport(MODIFICATION_NODE_REPORT_UUID, node.getId().toString()));
 
@@ -211,9 +211,9 @@ class ReportServiceTest {
         RootNode rootNode = createRoot();
         StudyEntity studyEntity = studyRepository.findById(rootNode.getStudyId()).orElseThrow(() -> new StudyException(NOT_FOUND));
         UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyEntity.getId());
-        NetworkModificationNode node = studyService.createNode(studyEntity.getId(), rootNode.getId(), createModificationNodeInfo("Modification Node"), InsertMode.AFTER, null);
-        NetworkModificationNode child1 = studyService.createNode(studyEntity.getId(), node.getId(), createModificationNodeInfo("Child 1"), InsertMode.AFTER, null);
-        NetworkModificationNode child2 = studyService.createNode(studyEntity.getId(), node.getId(), createModificationNodeInfo("Child 2"), InsertMode.AFTER, null);
+        NetworkModificationNode node = studyTreeService.createNode(studyEntity.getId(), rootNode.getId(), createModificationNodeInfo("Modification Node"), InsertMode.AFTER, null);
+        NetworkModificationNode child1 = studyTreeService.createNode(studyEntity.getId(), node.getId(), createModificationNodeInfo("Child 1"), InsertMode.AFTER, null);
+        NetworkModificationNode child2 = studyTreeService.createNode(studyEntity.getId(), node.getId(), createModificationNodeInfo("Child 2"), InsertMode.AFTER, null);
 
         // message for 3 modification nodes creation
         TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION);
