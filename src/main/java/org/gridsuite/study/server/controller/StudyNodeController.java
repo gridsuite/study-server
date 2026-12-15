@@ -15,7 +15,7 @@ import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.nodeactivity.NetworkModificationActivityRunnerService;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
-import org.gridsuite.study.server.service.NodeService;
+import org.gridsuite.study.server.service.StudyNodeService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -37,19 +37,19 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.*;
 @RestController
 @RequestMapping(value = "/" + StudyApi.API_VERSION + "/studies/{studyUuid}/nodes")
 @Tag(name = "Study server - node controller")
-public class NodeController {
+public class StudyNodeController {
 
-    private final NodeService studyNodeService;
+    private final StudyNodeService studyNodeService;
     private final NetworkModificationActivityRunnerService networkModificationActivityRunnerService;
     private final NetworkModificationService networkModificationService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
     private final NetworkModificationTreeService networkModificationTreeService;
 
-    public NodeController(NodeService studyNodeService,
-                          NetworkModificationActivityRunnerService networkModificationActivityRunnerService,
-                          NetworkModificationService networkModificationService,
-                          NodeActivityRunnerService nodeActivityRunnerService,
-                          NetworkModificationTreeService networkModificationTreeService) {
+    public StudyNodeController(StudyNodeService studyNodeService,
+                               NetworkModificationActivityRunnerService networkModificationActivityRunnerService,
+                               NetworkModificationService networkModificationService,
+                               NodeActivityRunnerService nodeActivityRunnerService,
+                               NetworkModificationTreeService networkModificationTreeService) {
         this.studyNodeService = studyNodeService;
         this.networkModificationActivityRunnerService = networkModificationActivityRunnerService;
         this.networkModificationService = networkModificationService;

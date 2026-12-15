@@ -53,22 +53,22 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.*;
 @RestController
 @RequestMapping(value = "/" + StudyApi.API_VERSION + "/studies/{studyUuid}/root-networks")
 @Tag(name = "Study server - Root networks")
-public class RootNetworkStudyController {
+public class StudyRootNetworkController {
 
     private final NetworkService networkStoreService;
     private final NetworkModificationActivityRunnerService networkModificationActivityRunnerService;
     private final NetworkModificationTreeService networkModificationTreeService;
-    private final RootNetworkStudyService rootNetworkStudyService;
+    private final StudyRootNetworkService studyRootNetworkService;
     private final CaseService caseService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
     private final RootNetworkService rootNetworkService;
     private final NetworkModificationService networkModificationService;
     private final StudyService studyService;
 
-    public RootNetworkStudyController(NetworkService networkStoreService,
+    public StudyRootNetworkController(NetworkService networkStoreService,
                                       NetworkModificationActivityRunnerService networkModificationActivityRunnerService,
                                       NetworkModificationTreeService networkModificationTreeService,
-                                      RootNetworkStudyService rootNetworkStudyService,
+                                      StudyRootNetworkService rootNetworkStudyService,
                                       CaseService caseService,
                                       NodeActivityRunnerService nodeActivityRunnerService,
                                       RootNetworkService rootNetworkService,
@@ -77,7 +77,7 @@ public class RootNetworkStudyController {
         this.networkStoreService = networkStoreService;
         this.networkModificationActivityRunnerService = networkModificationActivityRunnerService;
         this.networkModificationTreeService = networkModificationTreeService;
-        this.rootNetworkStudyService = rootNetworkStudyService;
+        this.studyRootNetworkService = rootNetworkStudyService;
         this.caseService = caseService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
         this.rootNetworkService = rootNetworkService;
@@ -115,7 +115,7 @@ public class RootNetworkStudyController {
     @ApiResponse(responseCode = "200", description = "List of root networks")
     @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<List<BasicRootNetworkInfos>> getRootNetworks(@PathVariable("studyUuid") UUID studyUuid) {
-        return ResponseEntity.ok().body(rootNetworkStudyService.getAllBasicRootNetworkInfos(studyUuid));
+        return ResponseEntity.ok().body(studyRootNetworkService.getAllBasicRootNetworkInfos(studyUuid));
     }
 
     @PostMapping(value = "")
@@ -125,7 +125,7 @@ public class RootNetworkStudyController {
     public ResponseEntity<RootNetworkRequestInfos> createRootNetwork(@PathVariable("studyUuid") UUID studyUuid,
                                                                      @RequestBody RootNetworkInfos rootNetworkInfos) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ResponseEntity.ok().body(rootNetworkStudyService.createRootNetworkRequest(studyUuid, rootNetworkInfos, userId));
+        return ResponseEntity.ok().body(studyRootNetworkService.createRootNetworkRequest(studyUuid, rootNetworkInfos, userId));
     }
 
     @PutMapping(value = "/{rootNetworkUuid}")
@@ -141,10 +141,10 @@ public class RootNetworkStudyController {
             // the reimport unbuilds the whole tree of this root network, so it is held on the root node
             UUID rootNodeUuid = networkModificationTreeService.getStudyRootNodeUuid(studyUuid);
             nodeActivityRunnerService.runWith(REIMPORT_CASE, studyUuid, rootNetworkUuid, List.of(rootNodeUuid),
-                    () -> rootNetworkStudyService.updateRootNetworkRequest(studyUuid, rootNetworkInfos, userId));
+                    () -> studyRootNetworkService.updateRootNetworkRequest(studyUuid, rootNetworkInfos, userId));
         } else {
             // only the basic infos (name, tag) are updated, the tree is left untouched
-            rootNetworkStudyService.updateRootNetworkRequest(studyUuid, rootNetworkInfos, userId);
+            studyRootNetworkService.updateRootNetworkRequest(studyUuid, rootNetworkInfos, userId);
         }
         return ResponseEntity.ok().build();
     }
@@ -188,7 +188,7 @@ public class RootNetworkStudyController {
     public ResponseEntity<Void> deleteRootNetwork(@PathVariable("studyUuid") UUID studyUuid,
                                                   @RequestBody List<UUID> rootNetworksUuids) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        rootNetworkStudyService.deleteRootNetworks(studyUuid, rootNetworksUuids, userId);
+        studyRootNetworkService.deleteRootNetworks(studyUuid, rootNetworksUuids, userId);
         return ResponseEntity.ok().build();
     }
 
@@ -236,7 +236,7 @@ public class RootNetworkStudyController {
                                                                    @RequestParam(value = "caseUuid") UUID caseUuid,
                                                                    @Parameter(description = "case format") @RequestParam(name = "caseFormat", required = false) String caseFormat) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        rootNetworkStudyService.recreateNetwork(caseUuid, userId, studyUuid, rootNetworkUuid, caseFormat, importParameters);
+        studyRootNetworkService.recreateNetwork(caseUuid, userId, studyUuid, rootNetworkUuid, caseFormat, importParameters);
         return ResponseEntity.ok().build();
     }
 
@@ -251,7 +251,7 @@ public class RootNetworkStudyController {
                                                                 @Parameter(description = "case format") @RequestParam(name = "caseFormat", required = false) String caseFormat
     ) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        rootNetworkStudyService.recreateNetwork(userId, studyUuid, rootNetworkUuid, caseFormat);
+        studyRootNetworkService.recreateNetwork(userId, studyUuid, rootNetworkUuid, caseFormat);
         return ResponseEntity.ok().build();
     }
 
@@ -263,7 +263,7 @@ public class RootNetworkStudyController {
         @ApiResponse(responseCode = "404", description = "The root network or network doesn't exist")})
     @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<String> checkRootNetworkIndexationStatus(@PathVariable("studyUuid") UUID studyUuid, @PathVariable("rootNetworkUuid") UUID rootNetworkUuid) {
-        String result = rootNetworkStudyService.getRootNetworkIndexationStatus(studyUuid, rootNetworkUuid).name();
+        String result = studyRootNetworkService.getRootNetworkIndexationStatus(studyUuid, rootNetworkUuid).name();
         return result != null ? ResponseEntity.ok().body(result) :
                 ResponseEntity.noContent().build();
     }
@@ -279,7 +279,7 @@ public class RootNetworkStudyController {
             @PathVariable("nodeUuid") UUID nodeUuid,
             @PathVariable("voltageLevelId") String voltageLevelId,
             @RequestBody Map<String, Object> sldRequestInfos) {
-        byte[] result = rootNetworkStudyService.generateVoltageLevelSvg(
+        byte[] result = studyRootNetworkService.generateVoltageLevelSvg(
                 voltageLevelId,
                 nodeUuid,
                 rootNetworkUuid,
@@ -299,7 +299,7 @@ public class RootNetworkStudyController {
             @PathVariable("nodeUuid") UUID nodeUuid,
             @PathVariable("voltageLevelId") String voltageLevelId,
             @RequestBody Map<String, Object> sldRequestInfos) {
-        String result = rootNetworkStudyService.generateVoltageLevelSvgAndMetadata(
+        String result = studyRootNetworkService.generateVoltageLevelSvgAndMetadata(
                 voltageLevelId,
                 nodeUuid,
                 rootNetworkUuid,
@@ -319,7 +319,7 @@ public class RootNetworkStudyController {
             @PathVariable("voltageLevelId") String voltageLevelId,
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getVoltageLevelBusesOrBusbarSections(nodeUuid, rootNetworkUuid, voltageLevelId,
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getVoltageLevelBusesOrBusbarSections(nodeUuid, rootNetworkUuid, voltageLevelId,
                 inUpstreamBuiltParentNode));
     }
 
@@ -335,7 +335,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getVoltageLevelTopologyInfos(nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode,
+                studyRootNetworkService.getVoltageLevelTopologyInfos(nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode,
                 "switches"));
     }
 
@@ -351,7 +351,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getVoltageLevelTopologyInfos(nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode,
+                studyRootNetworkService.getVoltageLevelTopologyInfos(nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode,
                 "bus-bar-sections"));
     }
 
@@ -367,7 +367,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getVoltageLevelTopologyInfos(nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode,
+                studyRootNetworkService.getVoltageLevelTopologyInfos(nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode,
                 "feeder-bays"));
     }
 
@@ -382,7 +382,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "voltageLevelId") @PathVariable("voltageLevelId") String voltageLevelId,
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
-        return ResponseEntity.ok().body(rootNetworkStudyService.getVoltageLevelSubstationId(
+        return ResponseEntity.ok().body(studyRootNetworkService.getVoltageLevelSubstationId(
                 studyUuid, nodeUuid, rootNetworkUuid, voltageLevelId, inUpstreamBuiltParentNode));
     }
 
@@ -397,7 +397,7 @@ public class RootNetworkStudyController {
             @PathVariable("hvdcId") String hvdcId,
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
-        String hvdcInfos = rootNetworkStudyService.getHvdcLineShuntCompensators(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, hvdcId);
+        String hvdcInfos = studyRootNetworkService.getHvdcLineShuntCompensators(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, hvdcId);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(hvdcInfos);
     }
 
@@ -412,7 +412,7 @@ public class RootNetworkStudyController {
             @PathVariable("nodeUuid") UUID nodeUuid,
             @RequestBody(required = false) List<String> linesIds) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getLinesGraphics(rootNetworkService.getNetworkUuid(rootNetworkUuid), nodeUuid, rootNetworkUuid, linesIds));
+                studyRootNetworkService.getLinesGraphics(rootNetworkService.getNetworkUuid(rootNetworkUuid), nodeUuid, rootNetworkUuid, linesIds));
     }
 
     @PostMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/geo-data/substations", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -426,7 +426,7 @@ public class RootNetworkStudyController {
             @PathVariable("nodeUuid") UUID nodeUuid,
             @RequestBody(required = false) List<String> substationsIds) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getSubstationsGraphics(rootNetworkService.getNetworkUuid(rootNetworkUuid), nodeUuid, rootNetworkUuid,
+                studyRootNetworkService.getSubstationsGraphics(rootNetworkService.getNetworkUuid(rootNetworkUuid), nodeUuid, rootNetworkUuid,
                 substationsIds));
     }
 
@@ -445,7 +445,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Nominal Voltages") @RequestParam(name = "nominalVoltages", required = false) List<Double> nominalVoltages) {
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getNetworkElementsIds(nodeUuid, rootNetworkUuid, substationsIds, inUpstreamBuiltParentNode, equipmentType,
+                studyRootNetworkService.getNetworkElementsIds(nodeUuid, rootNetworkUuid, substationsIds, inUpstreamBuiltParentNode, equipmentType,
                 nominalVoltages));
     }
 
@@ -465,7 +465,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Nominal Voltages") @RequestParam(name = "nominalVoltages", required = false) List<Double> nominalVoltages) {
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getNetworkElementsInfos(studyUuid, nodeUuid, rootNetworkUuid, substationsIds, infoType, elementType,
+                studyRootNetworkService.getNetworkElementsInfos(studyUuid, nodeUuid, rootNetworkUuid, substationsIds, infoType, elementType,
                 inUpstreamBuiltParentNode, nominalVoltages));
     }
 
@@ -485,7 +485,7 @@ public class RootNetworkStudyController {
             @RequestBody @NonNull List<UUID> filterUuids) {
         networkModificationTreeService.assertIsRootNetworkAndNodeInStudy(studyUuid, rootNetworkUuid, nodeUuid);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(rootNetworkStudyService.getNetworkElementsInfosFromFilters(studyUuid, nodeUuid, rootNetworkUuid, equipmentType, infoType, filterUuids));
+                .body(studyRootNetworkService.getNetworkElementsInfosFromFilters(studyUuid, nodeUuid, rootNetworkUuid, equipmentType, infoType, filterUuids));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network/elements/{elementId}")
@@ -502,7 +502,7 @@ public class RootNetworkStudyController {
                     defaultValue = "false") boolean inUpstreamBuiltParentNode,
             @Parameter(description = "Info type parameters") InfoTypeParameters infoTypeParameters) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getNetworkElementInfos(studyUuid, nodeUuid, rootNetworkUuid, elementType, infoTypeParameters, elementId,
+                studyRootNetworkService.getNetworkElementInfos(studyUuid, nodeUuid, rootNetworkUuid, elementType, infoTypeParameters, elementId,
                 inUpstreamBuiltParentNode));
     }
 
@@ -518,7 +518,7 @@ public class RootNetworkStudyController {
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getNetworkCountries(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode));
+                studyRootNetworkService.getNetworkCountries(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network-map/nominal-voltages")
@@ -533,7 +533,7 @@ public class RootNetworkStudyController {
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getNetworkNominalVoltages(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode));
+                studyRootNetworkService.getNetworkNominalVoltages(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network-map/branch-or-3wt/{equipmentId}/voltage-level-id")
@@ -548,7 +548,7 @@ public class RootNetworkStudyController {
             @PathVariable("equipmentId") String equipmentId,
             @RequestParam(value = "side") ThreeSides side,
             @RequestParam(value = "inUpstreamBuiltParentNode", required = false, defaultValue = "false") boolean inUpstreamBuiltParentNode) {
-        String voltageLevelId = rootNetworkStudyService.getBranchOr3WTVoltageLevelId(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, equipmentId, side);
+        String voltageLevelId = studyRootNetworkService.getBranchOr3WTVoltageLevelId(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, equipmentId, side);
         return StringUtils.isEmpty(voltageLevelId) ? ResponseEntity.noContent().build() : ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(voltageLevelId);
     }
 
@@ -565,7 +565,7 @@ public class RootNetworkStudyController {
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getVoltageLevelEquipments(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, voltageLevelId));
+                studyRootNetworkService.getVoltageLevelEquipments(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, voltageLevelId));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network-map/all")
@@ -579,7 +579,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Substations id") @RequestParam(name = "substationId", required = false) List<String> substationsIds) {
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getAllMapData(studyUuid, nodeUuid, rootNetworkUuid, substationsIds));
+                studyRootNetworkService.getAllMapData(studyUuid, nodeUuid, rootNetworkUuid, substationsIds));
     }
 
     @PostMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/export-network/{format}")
@@ -599,12 +599,12 @@ public class RootNetworkStudyController {
             @RequestParam(value = "description", required = false) String description) {
 
         if (exportToGridExplore) {
-            rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid);
+            studyRootNetworkService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid);
         }
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        rootNetworkStudyService.assertRootNodeOrBuiltNode(studyUuid, nodeUuid, rootNetworkUuid);
+        studyRootNetworkService.assertRootNodeOrBuiltNode(studyUuid, nodeUuid, rootNetworkUuid);
         UUID parentDirectoryUuid = parentDirectoryUuidStr != null ? UUID.fromString(parentDirectoryUuidStr) : null;
-        UUID exportUuid = rootNetworkStudyService.exportNetwork(studyUuid,
+        UUID exportUuid = studyRootNetworkService.exportNetwork(studyUuid,
                 nodeUuid,
                 rootNetworkUuid,
                 new NodeExportInfos(exportToGridExplore, parentDirectoryUuid, fileName, description),
@@ -626,7 +626,7 @@ public class RootNetworkStudyController {
                                                                         required = false) List<UUID> contingencyListIds) {
         return ResponseEntity.ok().body(CollectionUtils.isEmpty(contingencyListIds)
                 ? ActionsService.EMPTY_CONTINGENCY_COUNT
-                : rootNetworkStudyService.getContingencyCount(studyUuid, contingencyListIds, nodeUuid, rootNetworkUuid));
+                : studyRootNetworkService.getContingencyCount(studyUuid, contingencyListIds, nodeUuid, rootNetworkUuid));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/limit-violations")
@@ -639,7 +639,7 @@ public class RootNetworkStudyController {
                                                 @Parameter(description = "JSON array of filters") @RequestParam(name = "filters", required = false) String filters,
                                                 @Parameter(description = "JSON array of global filters") @RequestParam(name = "globalFilters", required = false) String globalFilters,
                                                                         Sort sort) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getLimitViolations(nodeUuid, rootNetworkUuid, filters, globalFilters, sort));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getLimitViolations(nodeUuid, rootNetworkUuid, filters, globalFilters, sort));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/computation/result/enum-values")
@@ -651,7 +651,7 @@ public class RootNetworkStudyController {
                                                             @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid,
                                                             @Parameter(description = "Computing Type") @RequestParam(name = "computingType") ComputationType computingType,
                                                             @Parameter(description = "Enum name") @RequestParam(name = "enumName") String enumName) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getResultEnumValues(nodeUuid, rootNetworkUuid, computingType, enumName));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getResultEnumValues(nodeUuid, rootNetworkUuid, computingType, enumName));
     }
 
     @PostMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network/substations/{substationId}/svg")
@@ -665,7 +665,7 @@ public class RootNetworkStudyController {
             @PathVariable("nodeUuid") UUID nodeUuid,
             @PathVariable("substationId") String substationId,
             @RequestBody Map<String, Object> sldRequestInfos) {
-        byte[] result = rootNetworkStudyService.generateSubstationSvg(substationId, nodeUuid, rootNetworkUuid, sldRequestInfos);
+        byte[] result = studyRootNetworkService.generateSubstationSvg(substationId, nodeUuid, rootNetworkUuid, sldRequestInfos);
         return result != null ? ResponseEntity.ok().contentType(MediaType.APPLICATION_XML).body(result) :
                 ResponseEntity.noContent().build();
     }
@@ -681,7 +681,7 @@ public class RootNetworkStudyController {
             @PathVariable("nodeUuid") UUID nodeUuid,
             @PathVariable("substationId") String substationId,
             @RequestBody Map<String, Object> sldRequestInfos) {
-        String result = rootNetworkStudyService.generateSubstationSvgAndMetadata(substationId, nodeUuid, rootNetworkUuid, sldRequestInfos);
+        String result = studyRootNetworkService.generateSubstationSvgAndMetadata(substationId, nodeUuid, rootNetworkUuid, sldRequestInfos);
         return result != null ? ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(result) :
                 ResponseEntity.noContent().build();
     }
@@ -695,7 +695,7 @@ public class RootNetworkStudyController {
             @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
             @PathVariable("nodeUuid") UUID nodeUuid,
             @RequestBody Map<String, Object> nadRequestInfos) {
-        String result = rootNetworkStudyService.generateNetworkAreaDiagram(nodeUuid, rootNetworkUuid, nadRequestInfos);
+        String result = studyRootNetworkService.generateNetworkAreaDiagram(nodeUuid, rootNetworkUuid, nadRequestInfos);
         return result != null ? ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(result) :
                 ResponseEntity.noContent().build();
     }
@@ -712,7 +712,7 @@ public class RootNetworkStudyController {
                                                              @Parameter(description = "The report Type") @RequestParam(name = "reportType") StudyService.ReportType reportType,
                                                              @Parameter(description = "Severity levels") @RequestParam(name = "severityLevels", required = false) Set<String> severityLevels) {
         networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getParentNodesReport(nodeUuid, rootNetworkUuid, nodeOnlyReport, reportType, severityLevels));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getParentNodesReport(nodeUuid, rootNetworkUuid, nodeOnlyReport, reportType, severityLevels));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -733,7 +733,7 @@ public class RootNetworkStudyController {
         networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
         rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkUuid);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getReportLogs(nodeUuid, rootNetworkUuid, reportId, messageFilter, severityLevels, paged, pageable));
+                studyRootNetworkService.getReportLogs(nodeUuid, rootNetworkUuid, reportId, messageFilter, severityLevels, paged, pageable));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -756,7 +756,7 @@ public class RootNetworkStudyController {
         networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
         rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkUuid);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(
-                rootNetworkStudyService.getSearchTermMatchesInFilteredLogs(nodeUuid, rootNetworkUuid, reportId, severityLevels, messageFilter, searchTerm, pageSize));
+                studyRootNetworkService.getSearchTermMatchesInFilteredLogs(nodeUuid, rootNetworkUuid, reportId, severityLevels, messageFilter, searchTerm, pageSize));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/report/aggregated-severities", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -770,7 +770,7 @@ public class RootNetworkStudyController {
                                                                                 @Parameter(description = "reportId") @RequestParam(name = "reportId", required = false) UUID reportId) {
         networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
         rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkUuid);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getAggregatedReportSeverities(nodeUuid, rootNetworkUuid, reportId));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getAggregatedReportSeverities(nodeUuid, rootNetworkUuid, reportId));
     }
 
     @PutMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/root-network-applicability", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -809,7 +809,7 @@ public class RootNetworkStudyController {
         @Parameter(description = "Should search in upstream built node") @RequestParam(value = "inUpstreamBuiltParentNode", required = false, defaultValue = "false") boolean inUpstreamBuiltParentNode,
         @Parameter(description = "Equipment type") @RequestParam(value = "equipmentType", required = false) String equipmentType) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(rootNetworkStudyService.searchEquipments(nodeUuid, rootNetworkUuid, userInput, fieldSelector, equipmentType, inUpstreamBuiltParentNode));
+                .body(studyRootNetworkService.searchEquipments(nodeUuid, rootNetworkUuid, userInput, fieldSelector, equipmentType, inUpstreamBuiltParentNode));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/modifications/indexation-infos", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -826,7 +826,7 @@ public class RootNetworkStudyController {
         networkModificationTreeService.assertIsStudyExist(studyUuid);
         rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkUuid);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(rootNetworkStudyService.searchModifications(rootNetworkUuid, userInput));
+                .body(studyRootNetworkService.searchModifications(rootNetworkUuid, userInput));
     }
 
     @PostMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/build")
@@ -861,7 +861,7 @@ public class RootNetworkStudyController {
         NodeActivityType unbuildType = networkModificationTreeService.isSecurityNodeWithLoadFlowDone(nodeUuid, rootNetworkUuid)
                 ? UNBUILD_CHILDREN : UNBUILD;
         nodeActivityRunnerService.runWith(unbuildType, studyUuid, rootNetworkUuid, List.of(nodeUuid),
-                () -> rootNetworkStudyService.unbuildStudyNode(studyUuid, nodeUuid, rootNetworkUuid, userId));
+                () -> studyRootNetworkService.unbuildStudyNode(studyUuid, nodeUuid, rootNetworkUuid, userId));
         return ResponseEntity.ok().build();
     }
 
@@ -873,7 +873,7 @@ public class RootNetworkStudyController {
     public ResponseEntity<Void> stopBuild(@Parameter(description = "Study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                           @Parameter(description = "rootNetworkUuid") @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                           @Parameter(description = "nodeUuid") @PathVariable("nodeUuid") UUID nodeUuid) {
-        rootNetworkStudyService.stopBuild(nodeUuid, rootNetworkUuid);
+        studyRootNetworkService.stopBuild(nodeUuid, rootNetworkUuid);
         return ResponseEntity.ok().build();
     }
 
@@ -883,7 +883,7 @@ public class RootNetworkStudyController {
     @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> reindexRootNetwork(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid,
                                                    @Parameter(description = "root network uuid") @PathVariable("rootNetworkUuid") UUID rootNetworkUuid) {
-        rootNetworkStudyService.reindexRootNetwork(studyUuid, rootNetworkUuid);
+        studyRootNetworkService.reindexRootNetwork(studyUuid, rootNetworkUuid);
         return ResponseEntity.ok().build();
     }
 
@@ -896,7 +896,7 @@ public class RootNetworkStudyController {
                                                               @Parameter(description = "rootNetworkUuid") @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                                               @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid) {
         networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getVoltageInitModifications(nodeUuid, rootNetworkUuid));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getVoltageInitModifications(nodeUuid, rootNetworkUuid));
     }
 
     @PostMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/network-modifications/voltage-init")
@@ -910,7 +910,7 @@ public class RootNetworkStudyController {
         networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
         networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         nodeActivityRunnerService.runWith(EDIT_MODIFICATIONS, studyUuid, List.of(nodeUuid),
-                () -> rootNetworkStudyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, userId));
+                () -> studyRootNetworkService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, userId));
         return ResponseEntity.ok().build();
     }
 
@@ -925,7 +925,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode,
             @RequestBody String filter) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.evaluateFilter(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, filter));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.evaluateFilter(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode, filter));
     }
 
     @PostMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/global-filter/evaluate",
@@ -940,7 +940,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "The equipments types to filter and return") @RequestParam(name = "equipmentTypes") @NonNull final List<EquipmentType> equipmentTypes,
             @RequestBody @NonNull GlobalFilter filter) {
         this.networkModificationTreeService.assertIsRootNetworkAndNodeInStudy(studyUuid, rootNetworkUuid, nodeUuid);
-        return ResponseEntity.ok(rootNetworkStudyService.evaluateGlobalFilter(nodeUuid, rootNetworkUuid, equipmentTypes, filter));
+        return ResponseEntity.ok(studyRootNetworkService.evaluateGlobalFilter(nodeUuid, rootNetworkUuid, equipmentTypes, filter));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/filters/{filterUuid}/elements")
@@ -951,7 +951,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Study uuid") @PathVariable("studyUuid") UUID studyUuid,
             @Parameter(description = "Root network uuid") @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
             @Parameter(description = "Filter uuid to be applied") @PathVariable("filterUuid") UUID filterUuid) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.exportFilter(rootNetworkUuid, filterUuid));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.exportFilter(rootNetworkUuid, filterUuid));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/filters/elements")
@@ -965,7 +965,7 @@ public class RootNetworkStudyController {
             @Parameter(description = "Filters uuid to be resolved") @RequestParam("filtersUuid") List<UUID> filtersUuid,
             @Parameter(description = "Should get in upstream built node ?") @RequestParam(value = "inUpstreamBuiltParentNode", required = false,
                     defaultValue = "false") boolean inUpstreamBuiltParentNode) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.exportFilters(rootNetworkUuid, filtersUuid, nodeUuid, inUpstreamBuiltParentNode));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.exportFilters(rootNetworkUuid, filtersUuid, nodeUuid, inUpstreamBuiltParentNode));
     }
 
     @GetMapping(value = "/{rootNetworkUuid}/nodes/{nodeUuid}/computations/status")
@@ -975,6 +975,6 @@ public class RootNetworkStudyController {
     public ResponseEntity<Map<ComputationType, String>> getAllComputationsStatus(@Parameter(description = "Study UUID") @PathVariable("studyUuid") UUID studyUuid,
                                                                                  @Parameter(description = "Root network UUID") @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                                                                  @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(rootNetworkStudyService.getAllComputationsStatus(studyUuid, rootNetworkUuid, nodeUuid));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(studyRootNetworkService.getAllComputationsStatus(studyUuid, rootNetworkUuid, nodeUuid));
     }
 }

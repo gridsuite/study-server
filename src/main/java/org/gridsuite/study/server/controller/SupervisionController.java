@@ -18,7 +18,7 @@ import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.supervision.SupervisionStudyInfos;
 import org.gridsuite.study.server.elasticsearch.EquipmentInfosService;
 import org.gridsuite.study.server.service.RootNetworkService;
-import org.gridsuite.study.server.service.RootNetworkStudyService;
+import org.gridsuite.study.server.service.StudyRootNetworkService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.SupervisionService;
 import org.springframework.http.MediaType;
@@ -45,14 +45,14 @@ public class SupervisionController {
     private final EquipmentInfosService equipmentInfosService;
 
     private final RestClient restClient;
-    private final RootNetworkStudyService rootNetworkStudyService;
+    private final StudyRootNetworkService rootNetworkStudyService;
 
     public SupervisionController(SupervisionService supervisionService,
                                  StudyService studyService,
                                  RootNetworkService rootNetworkService,
                                  EquipmentInfosService equipmentInfosService,
                                  RestClient restClient,
-                                 RootNetworkStudyService rootNetworkStudyService) {
+                                 StudyRootNetworkService rootNetworkStudyService) {
         this.supervisionService = supervisionService;
         this.studyService = studyService;
         this.rootNetworkService = rootNetworkService;

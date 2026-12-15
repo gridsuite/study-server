@@ -9,9 +9,9 @@ package org.gridsuite.study.server.studycontroller;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
-import org.gridsuite.study.server.controller.NodeController;
-import org.gridsuite.study.server.controller.RootNetworkStudyController;
 import org.gridsuite.study.server.controller.StudyController;
+import org.gridsuite.study.server.controller.StudyNodeController;
+import org.gridsuite.study.server.controller.StudyRootNetworkController;
 import org.gridsuite.study.server.dto.modification.ModificationMoveInfos;
 import org.gridsuite.study.server.networkmodificationtree.dto.BuildStatus;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
@@ -82,10 +82,10 @@ class StudyControllerRebuildNodeTest {
     private StudyController studyController;
 
     @Autowired
-    private RootNetworkStudyController rootNetworkStudyController;
+    private StudyRootNetworkController rootNetworkStudyController;
 
     @Autowired
-    private NodeController studyNodeController;
+    private StudyNodeController studyNodeController;
 
     private final UUID studyUuid = UUID.randomUUID();
     private final UUID rootNetworkUuid = UUID.randomUUID();

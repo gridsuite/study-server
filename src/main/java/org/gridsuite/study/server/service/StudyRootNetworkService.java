@@ -70,9 +70,9 @@ import static org.gridsuite.study.server.service.StudyService.STUDY_NOT_FOUND;
  */
 
 @Service
-public class RootNetworkStudyService {
+public class StudyRootNetworkService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RootNetworkStudyService.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(StudyRootNetworkService.class);
 
     private final RootNetworkService rootNetworkService;
     private final StudyRepository studyRepository;
@@ -100,7 +100,7 @@ public class RootNetworkStudyService {
     private static final String ROOT_NETWORK_NOT_FOUND = "Root network not found";
     private final UserAdminService userAdminService;
 
-    public RootNetworkStudyService(RootNetworkService rootNetworkService,
+    public StudyRootNetworkService(RootNetworkService rootNetworkService,
                                    StudyRepository studyRepository,
                                    NotificationService notificationService,
                                    NetworkModificationRestService networkModificationRestService,

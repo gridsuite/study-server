@@ -9,8 +9,8 @@ package org.gridsuite.study.server;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
-import org.gridsuite.study.server.controller.NodeController;
-import org.gridsuite.study.server.controller.RootNetworkStudyController;
+import org.gridsuite.study.server.controller.StudyNodeController;
+import org.gridsuite.study.server.controller.StudyRootNetworkController;
 import org.gridsuite.study.server.dto.BuildInfos;
 import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters;
 import org.gridsuite.study.server.dto.NodeInfos;
@@ -85,9 +85,9 @@ class NetworkModificationUnitTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private RootNetworkStudyController rootNetworkStudyController;
+    private StudyRootNetworkController rootNetworkStudyController;
     @Autowired
-    private NodeController studyNodeController;
+    private StudyNodeController studyNodeController;
 
     @MockitoBean
     private NetworkService networkService;

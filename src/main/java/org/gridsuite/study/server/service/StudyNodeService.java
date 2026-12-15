@@ -39,7 +39,7 @@ import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_ALLOWE
  */
 
 @Service
-public class NodeService {
+public class StudyNodeService {
 
     private final NetworkModificationTreeService networkModificationTreeService;
     private final NetworkModificationRestService networkModificationRestService;
@@ -48,12 +48,12 @@ public class NodeService {
     private final RootNetworkService rootNetworkService;
     private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
 
-    public NodeService(NetworkModificationTreeService networkModificationTreeService,
-                       NetworkModificationRestService networkModificationRestService,
-                       DirectoryService directoryService,
-                       NotificationService notificationService,
-                       RootNetworkService rootNetworkService,
-                       RootNetworkNodeInfoService rootNetworkNodeInfoService) {
+    public StudyNodeService(NetworkModificationTreeService networkModificationTreeService,
+                            NetworkModificationRestService networkModificationRestService,
+                            DirectoryService directoryService,
+                            NotificationService notificationService,
+                            RootNetworkService rootNetworkService,
+                            RootNetworkNodeInfoService rootNetworkNodeInfoService) {
         this.networkModificationTreeService = networkModificationTreeService;
         this.networkModificationRestService = networkModificationRestService;
         this.directoryService = directoryService;

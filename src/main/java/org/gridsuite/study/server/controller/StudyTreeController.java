@@ -21,7 +21,7 @@ import org.gridsuite.study.server.nodeactivity.NodeActivityInfos;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.nodeactivity.NodeActivityService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
-import org.gridsuite.study.server.service.TreeService;
+import org.gridsuite.study.server.service.StudyTreeService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationService;
 import org.springframework.data.util.Pair;
 import org.springframework.http.MediaType;
@@ -43,23 +43,24 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.*;
 @RestController
 @RequestMapping(value = "/" + StudyApi.API_VERSION + "/studies/{studyUuid}/tree")
 @Tag(name = "Study server - Tree controller")
-public class TreeController {
+public class StudyTreeController {
 
     private final NetworkModificationTreeService networkModificationTreeService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
     private final NodeActivityService nodeActivityService;
     private final NetworkModificationService networkModificationService;
-    private final TreeService treeService;
+    private final StudyTreeService studyTreeService;
 
-    public TreeController(NetworkModificationTreeService networkModificationTreeService,
-                          NodeActivityRunnerService nodeActivityRunnerService,
-                          NodeActivityService nodeActivityService,
-                          NetworkModificationService networkModificationService, TreeService treeService) {
+    public StudyTreeController(NetworkModificationTreeService networkModificationTreeService,
+                               NodeActivityRunnerService nodeActivityRunnerService,
+                               NodeActivityService nodeActivityService,
+                               NetworkModificationService networkModificationService,
+                               StudyTreeService studyTreeService) {
         this.networkModificationTreeService = networkModificationTreeService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
         this.nodeActivityService = nodeActivityService;
         this.networkModificationService = networkModificationService;
-        this.treeService = treeService;
+        this.studyTreeService = studyTreeService;
     }
 
     @PostMapping(value = "/nodes", params = {"nodeToCutUuid", "referenceNodeUuid", "insertMode"})
@@ -79,7 +80,7 @@ public class TreeController {
         // the node leaves its former parent, so its own children are reparented there whatever the insert mode
         List<UUID> heldNodes = Stream.concat(Stream.of(nodeToCutUuid), insertMode.isChild() ? Stream.empty() : Stream.of(referenceNodeUuid)).distinct().toList();
         nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, heldNodes,
-                () -> treeService.moveStudyNode(studyUuid, nodeToCutUuid, referenceNodeUuid, insertMode, userId));
+                () -> studyTreeService.moveStudyNode(studyUuid, nodeToCutUuid, referenceNodeUuid, insertMode, userId));
         return ResponseEntity.ok().build();
     }
 
@@ -120,7 +121,7 @@ public class TreeController {
         networkModificationTreeService.assertIsNodeNotReadOnly(subtreeToCutParentNodeUuid);
         // a subtree always attaches as a child at the destination, reparenting nothing there
         nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, List.of(subtreeToCutParentNodeUuid),
-                () -> treeService.moveStudySubtree(studyUuid, subtreeToCutParentNodeUuid, referenceNodeUuid, userId));
+                () -> studyTreeService.moveStudySubtree(studyUuid, subtreeToCutParentNodeUuid, referenceNodeUuid, userId));
         return ResponseEntity.ok().build();
     }
 
@@ -138,7 +139,7 @@ public class TreeController {
                                                  @Parameter(description = "The reference node to where we want to paste") @RequestParam("referenceNodeUuid") UUID referenceNodeUuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // added as a child of the reference, and the origin subtree is only read: nothing to hold
-        treeService.duplicateStudySubtree(sourceStudyUuid, targetStudyUuid, subtreeToCopyParentNodeUuid, referenceNodeUuid, userId);
+        studyTreeService.duplicateStudySubtree(sourceStudyUuid, targetStudyUuid, subtreeToCopyParentNodeUuid, referenceNodeUuid, userId);
         return ResponseEntity.ok().build();
     }
 
@@ -156,7 +157,7 @@ public class TreeController {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
 
         NetworkModificationNode newNode = nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, insertMode.isChild() ? List.of() : List.of(referenceId),
-                () -> treeService.createNode(studyUuid, referenceId, node, insertMode, userId));
+                () -> studyTreeService.createNode(studyUuid, referenceId, node, insertMode, userId));
         buildNewNode(studyUuid, referenceId, newNode, userId);
 
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(newNode);
@@ -174,7 +175,7 @@ public class TreeController {
             @Parameter(description = "sequence to create") @RequestParam("sequenceType") NodeSequenceType nodeSequenceType) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // a sequence is added as a child at every level, so it reparents nothing and holds nothing
-        NetworkModificationNode sequenceParentNode = treeService.createSequence(studyUuid, referenceId, nodeSequenceType, userId);
+        NetworkModificationNode sequenceParentNode = studyTreeService.createSequence(studyUuid, referenceId, nodeSequenceType, userId);
         buildNewNode(studyUuid, referenceId, sequenceParentNode, userId);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(sequenceParentNode);
     }
@@ -190,7 +191,7 @@ public class TreeController {
                                             @Parameter(description = "deleteChildren") @RequestParam(value = "deleteChildren", defaultValue = "false") boolean deleteChildren) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         nodeActivityRunnerService.runWith(DELETE_NODES, studyUuid, nodeIds,
-                () -> treeService.deleteNodes(studyUuid, nodeIds, deleteChildren, userId, true));
+                () -> studyTreeService.deleteNodes(studyUuid, nodeIds, deleteChildren, userId, true));
         return ResponseEntity.ok().build();
     }
 
@@ -207,7 +208,7 @@ public class TreeController {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationTreeService.assertIsNodeNotReadOnly(nodeId);
         nodeActivityRunnerService.runWith(DELETE_NODES, studyUuid, List.of(nodeId),
-                () -> treeService.stashNode(studyUuid, nodeId, stashChildren, userId));
+                () -> studyTreeService.stashNode(studyUuid, nodeId, stashChildren, userId));
         return ResponseEntity.ok().build();
     }
 
@@ -217,7 +218,7 @@ public class TreeController {
         @ApiResponse(responseCode = "200", description = "The list of nodes in the trash")})
     @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<List<Pair<AbstractNode, Integer>>> getStashedNodes(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid) {
-        return ResponseEntity.ok().body(treeService.getStashedNodes(studyUuid));
+        return ResponseEntity.ok().body(studyTreeService.getStashedNodes(studyUuid));
     }
 
     @PostMapping(value = "/nodes/restore")
@@ -231,7 +232,7 @@ public class TreeController {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         // the restored nodes land under the anchor, so it is held exactly as an insertion under it would be
         nodeActivityRunnerService.runWith(EDIT_TREE, studyUuid, List.of(anchorNodeId),
-                () -> treeService.restoreNodes(studyUuid, nodeIds, anchorNodeId, userId));
+                () -> studyTreeService.restoreNodes(studyUuid, nodeIds, anchorNodeId, userId));
         return ResponseEntity.ok().build();
     }
 
@@ -278,7 +279,7 @@ public class TreeController {
     }
 
     private void buildNewNode(UUID studyUuid, UUID referenceId, NetworkModificationNode createdNode, String userId) {
-        treeService.getRootNetworksToBuildNewNode(studyUuid, referenceId, createdNode).forEach(rootNetworkUuid ->
+        studyTreeService.getRootNetworksToBuildNewNode(studyUuid, referenceId, createdNode).forEach(rootNetworkUuid ->
                 nodeActivityRunnerService.runWith(BUILD, studyUuid, rootNetworkUuid, List.of(createdNode.getId()),
                         () -> networkModificationService.buildNode(studyUuid, createdNode.getId(), rootNetworkUuid, userId)));
     }

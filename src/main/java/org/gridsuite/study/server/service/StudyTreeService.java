@@ -41,7 +41,7 @@ import static org.gridsuite.study.server.service.StudyService.STUDY_NOT_FOUND;
  */
 
 @Service
-public class TreeService {
+public class StudyTreeService {
 
     private final NetworkModificationTreeService networkModificationTreeService;
     private final NotificationService notificationService;
@@ -53,17 +53,17 @@ public class TreeService {
     private final NetworkService networkStoreService;
     private final DynamicSimulationEventService dynamicSimulationEventService;
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(TreeService.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(StudyTreeService.class);
 
-    public TreeService(NetworkModificationTreeService networkModificationTreeService,
-                       NotificationService notificationService,
-                       RootNetworkService rootNetworkService,
-                       NetworkModificationRestService networkModificationRestService,
-                       StudyRepository studyRepository,
-                       RootNetworkNodeInfoService rootNetworkNodeInfoService,
-                       StudyServerExecutionService studyServerExecutionService,
-                       NetworkService networkStoreService,
-                       DynamicSimulationEventService dynamicSimulationEventService) {
+    public StudyTreeService(NetworkModificationTreeService networkModificationTreeService,
+                            NotificationService notificationService,
+                            RootNetworkService rootNetworkService,
+                            NetworkModificationRestService networkModificationRestService,
+                            StudyRepository studyRepository,
+                            RootNetworkNodeInfoService rootNetworkNodeInfoService,
+                            StudyServerExecutionService studyServerExecutionService,
+                            NetworkService networkStoreService,
+                            DynamicSimulationEventService dynamicSimulationEventService) {
         this.networkModificationTreeService = networkModificationTreeService;
         this.notificationService = notificationService;
         this.rootNetworkService = rootNetworkService;

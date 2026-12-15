@@ -83,8 +83,8 @@ public class StudyService {
     private final FilterService filterService;
     private final CaseService caseService;
     private final RootNetworkService rootNetworkService;
-    private final RootNetworkStudyService rootNetworkStudyService;
-    private final TreeService treeService;
+    private final StudyRootNetworkService studyRootNetworkService;
+    private final StudyTreeService studyTreeService;
 
     private final ComputationParametersService computationParametersService;
     private final DynamicMappingService dynamicMappingService;
@@ -146,8 +146,8 @@ public class StudyService {
             WorkspaceService workspaceService,
             NodeRepository nodeRepository,
             NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository,
-            RootNetworkStudyService rootNetworkStudyService,
-            TreeService treeService) {
+            StudyRootNetworkService studyRootNetworkService,
+            StudyTreeService studyTreeService) {
         this.studyRepository = studyRepository;
         this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.studyCreationRequestRepository = studyCreationRequestRepository;
@@ -168,8 +168,8 @@ public class StudyService {
         this.self = studyService;
         this.rootNetworkService = rootNetworkService;
         this.nodeRepository = nodeRepository;
-        this.rootNetworkStudyService = rootNetworkStudyService;
-        this.treeService = treeService;
+        this.studyRootNetworkService = studyRootNetworkService;
+        this.studyTreeService = studyTreeService;
         this.computationParametersService = computationParametersService;
         this.workspaceService = workspaceService;
     }
@@ -286,7 +286,7 @@ public class StudyService {
         rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
             try {
                 rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
-                rootNetworkStudyService.invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
+                studyRootNetworkService.invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
                 rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
             } catch (Exception e) {
                 rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
@@ -314,7 +314,7 @@ public class StudyService {
                 .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
                 .toList();
         networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
-        treeService.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
+        studyTreeService.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
     }
 
     public SharedModificationsWriteAccess getSharedModificationsWriteAccess(UUID studyUuid, String userId) {

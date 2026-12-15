@@ -7,7 +7,7 @@
 package org.gridsuite.study.server;
 
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
-import org.gridsuite.study.server.controller.NodeController;
+import org.gridsuite.study.server.controller.StudyNodeController;
 import org.gridsuite.study.server.dto.modification.ModificationMoveInfos;
 import org.gridsuite.study.server.networkmodificationtree.dto.BuildStatus;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
 @WithMockUser(username = "userId")
 class RebuildNodeServiceTest {
     @Autowired
-    private NodeController studyNodeController;
+    private StudyNodeController studyNodeController;
 
     @MockitoBean
     private NetworkModificationService networkModificationService;

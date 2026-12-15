@@ -160,7 +160,7 @@ class RootNetworkTest {
     @MockitoSpyBean
     private StudyService studyService;
     @MockitoSpyBean
-    private RootNetworkStudyService rootNetworkStudyService;
+    private StudyRootNetworkService rootNetworkStudyService;
     @MockitoSpyBean
     private StudyServerExecutionService studyServerExecutionService;
 

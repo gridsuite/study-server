@@ -80,7 +80,7 @@ class EquipmentInfosServiceTests implements WithAssertions {
     private RootNetworkService rootNetworkService;
 
     @Autowired
-    private RootNetworkStudyService rootNetworkStudyService;
+    private StudyRootNetworkService rootNetworkStudyService;
 
     @BeforeEach
     void setup() {

@@ -13,7 +13,7 @@ import org.gridsuite.study.server.dto.elasticsearch.TombstonedEquipmentInfos;
 import org.gridsuite.study.server.elasticsearch.EquipmentInfosService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkService;
-import org.gridsuite.study.server.service.RootNetworkStudyService;
+import org.gridsuite.study.server.service.StudyRootNetworkService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +56,7 @@ class StudyServiceSearchTests {
     private NetworkModificationTreeService networkModificationTreeService;
 
     @Autowired
-    private RootNetworkStudyService rootNetworkStudyService;
+    private StudyRootNetworkService rootNetworkStudyService;
 
     @MockitoBean
     private RootNetworkService rootNetworkService;

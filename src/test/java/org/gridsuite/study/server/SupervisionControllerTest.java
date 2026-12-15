@@ -110,7 +110,7 @@ class SupervisionControllerTest {
     private StudyService studyService;
 
     @MockitoSpyBean
-    private RootNetworkStudyService rootNetworkStudyService;
+    private StudyRootNetworkService rootNetworkStudyService;
 
     @Autowired
     private RestClient restClient;

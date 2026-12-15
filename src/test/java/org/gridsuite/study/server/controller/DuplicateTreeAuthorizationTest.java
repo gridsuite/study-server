@@ -9,7 +9,7 @@ package org.gridsuite.study.server.controller;
 import org.gridsuite.study.server.networkmodificationtree.dto.InsertMode;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.service.StudyService;
-import org.gridsuite.study.server.service.TreeService;
+import org.gridsuite.study.server.service.StudyTreeService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,9 +32,9 @@ class DuplicateTreeAuthorizationTest {
     private final UUID subtree = UUID.randomUUID();
     private final UUID reference = UUID.randomUUID();
     private AnnotationConfigApplicationContext context;
-    private TreeController controller;
+    private StudyTreeController controller;
     private StudyController studyController;
-    private TreeService treeService;
+    private StudyTreeService studyTreeService;
     private StudyService studyService;
     private NodeActivityRunnerService nodeActivityRunnerService;
     private AuthorizationStub authorization;
@@ -42,14 +42,14 @@ class DuplicateTreeAuthorizationTest {
     @BeforeEach
     void setUp() {
         context = new AnnotationConfigApplicationContext();
-        context.getBeanFactory().registerSingleton("treeService", mock(TreeService.class));
+        context.getBeanFactory().registerSingleton("treeService", mock(StudyTreeService.class));
         context.getBeanFactory().registerSingleton("studyService", mock(StudyService.class));
         context.getBeanFactory().registerSingleton("nodeActivityRunnerService", mock(NodeActivityRunnerService.class));
         context.register(Config.class);
         context.refresh();
-        controller = context.getBean(TreeController.class);
+        controller = context.getBean(StudyTreeController.class);
         studyController = context.getBean(StudyController.class);
-        treeService = context.getBean(TreeService.class);
+        studyTreeService = context.getBean(StudyTreeService.class);
         studyService = context.getBean(StudyService.class);
         nodeActivityRunnerService = context.getBean(NodeActivityRunnerService.class);
         doAnswer(invocation -> {
@@ -72,21 +72,21 @@ class DuplicateTreeAuthorizationTest {
         authorization.writable = target;
         authorization.readable = source;
         assertEquals(200, controller.duplicateSubtree(target, source, subtree, reference).getStatusCode().value());
-        verify(treeService).duplicateStudySubtree(source, target, subtree, reference, "user");
+        verify(studyTreeService).duplicateStudySubtree(source, target, subtree, reference, "user");
     }
 
     @Test
     void deniesCopyWithoutTargetWriteAccess() {
         authorization.readable = source;
         assertThrows(AccessDeniedException.class, () -> controller.duplicateSubtree(target, source, subtree, reference));
-        verifyNoInteractions(treeService);
+        verifyNoInteractions(studyTreeService);
     }
 
     @Test
     void deniesCopyWithoutSourceReadAccess() {
         authorization.writable = target;
         assertThrows(AccessDeniedException.class, () -> controller.duplicateSubtree(target, source, subtree, reference));
-        verifyNoInteractions(treeService);
+        verifyNoInteractions(studyTreeService);
     }
 
     @Test
@@ -94,7 +94,7 @@ class DuplicateTreeAuthorizationTest {
         authorization.writable = target;
         authorization.readable = target;
         assertEquals(200, controller.duplicateSubtree(target, target, subtree, reference).getStatusCode().value());
-        verify(treeService).duplicateStudySubtree(target, target, subtree, reference, "user");
+        verify(studyTreeService).duplicateStudySubtree(target, target, subtree, reference, "user");
     }
 
     @Test
@@ -157,8 +157,8 @@ class DuplicateTreeAuthorizationTest {
         }
 
         @Bean
-        TreeController treeController(TreeService treeService, NodeActivityRunnerService nodeActivityRunnerService) {
-            return new TreeController(null, nodeActivityRunnerService, null, null, treeService);
+        StudyTreeController treeController(StudyTreeService studyTreeService, NodeActivityRunnerService nodeActivityRunnerService) {
+            return new StudyTreeController(null, nodeActivityRunnerService, null, null, studyTreeService);
         }
 
         @Bean

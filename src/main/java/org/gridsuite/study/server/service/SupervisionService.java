@@ -110,8 +110,8 @@ public class SupervisionService {
     private final RestClient restClient;
 
     public static final String SUPERVISION_USER = "Supervision";
-    private final NodeService studyNodeService;
-    private final RootNetworkStudyService rootNetworkStudyService;
+    private final StudyNodeService studyNodeService;
+    private final StudyRootNetworkService studyRootNetworkService;
 
     public SupervisionService(StudyService studyService,
                               NetworkModificationTreeService networkModificationTreeService, LoadFlowService loadFlowService,
@@ -135,7 +135,8 @@ public class SupervisionService {
                               RootNetworkService rootNetworkService,
                               StudyRepository studyRepository,
                               NetworkModificationRestService networkModificationService,
-                              RestClient restClient, NodeService studyNodeService, RootNetworkStudyService rootNetworkStudyService) {
+                              RestClient restClient, StudyNodeService studyNodeService,
+                              StudyRootNetworkService studyRootNetworkService) {
 
         this.studyService = studyService;
         this.networkModificationTreeService = networkModificationTreeService;
@@ -162,7 +163,7 @@ public class SupervisionService {
         this.networkModificationService = networkModificationService;
         this.restClient = restClient;
         this.studyNodeService = studyNodeService;
-        this.rootNetworkStudyService = rootNetworkStudyService;
+        this.studyRootNetworkService = studyRootNetworkService;
     }
 
     @Transactional
@@ -519,7 +520,7 @@ public class SupervisionService {
         studyService.getStudies().forEach(study -> {
             List<RootNetworkInfos> rootNetworkInfos = rootNetworkService.getRootNetworkInfosWithLinksInfos(study.getId());
             for (RootNetworkInfos rootNetworkInfo : rootNetworkInfos) {
-                rootNetworkStudyService.updateRootNetworkIndexationStatus(study.getId(), rootNetworkInfo.getId(), RootNetworkIndexationStatus.NOT_INDEXED);
+                studyRootNetworkService.updateRootNetworkIndexationStatus(study.getId(), rootNetworkInfo.getId(), RootNetworkIndexationStatus.NOT_INDEXED);
             }
         });
     }

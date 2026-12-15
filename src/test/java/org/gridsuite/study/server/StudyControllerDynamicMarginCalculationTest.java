@@ -118,7 +118,7 @@ class StudyControllerDynamicMarginCalculationTest {
     StudyService spyStudyService;
 
     @MockitoSpyBean
-    TreeService spyTreeService;
+    StudyTreeService spyStudyTreeService;
 
     @MockitoBean
     private LoadFlowRestService mockLoadFlowRestService;
@@ -217,8 +217,8 @@ class StudyControllerDynamicMarginCalculationTest {
                 .nodeBuildStatus(NodeBuildStatus.from(buildStatus))
                 .children(Collections.emptyList()).build();
 
-        reset(spyTreeService);
-        doReturn(List.of()).when(spyTreeService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
+        reset(spyStudyTreeService);
+        doReturn(List.of()).when(spyStudyTreeService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
 
         studyClient.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid)
                         .content(objectMapper.writeValueAsString(modificationNode))
@@ -233,7 +233,7 @@ class StudyControllerDynamicMarginCalculationTest {
 
         rootNetworkNodeInfoService.updateRootNetworkNode(newNodeId, studyTestUtils.getOneRootNetworkUuid(studyUuid), RootNetworkNodeInfo.builder().variantId(variantId).build());
 
-        verify(spyTreeService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
+        verify(spyStudyTreeService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
 
         return modificationNode;
     }

@@ -120,7 +120,7 @@ class StudyControllerDynamicSecurityAnalysisTest {
     StudyService spyStudyService;
 
     @MockitoSpyBean
-    TreeService spyTreeService;
+    StudyTreeService spyStudyTreeService;
 
     @MockitoBean
     private LoadFlowRestService mockLoadFlowRestService;
@@ -222,8 +222,8 @@ class StudyControllerDynamicSecurityAnalysisTest {
                 .nodeBuildStatus(NodeBuildStatus.from(buildStatus))
                 .children(Collections.emptyList()).build();
 
-        reset(spyTreeService);
-        doReturn(List.of()).when(spyTreeService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
+        reset(spyStudyTreeService);
+        doReturn(List.of()).when(spyStudyTreeService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
 
         studyClient.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid)
                         .content(objectMapper.writeValueAsString(modificationNode))
@@ -238,7 +238,7 @@ class StudyControllerDynamicSecurityAnalysisTest {
 
         rootNetworkNodeInfoService.updateRootNetworkNode(newNodeId, studyTestUtils.getOneRootNetworkUuid(studyUuid), RootNetworkNodeInfo.builder().variantId(variantId).build());
 
-        verify(spyTreeService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
+        verify(spyStudyTreeService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
 
         return modificationNode;
     }

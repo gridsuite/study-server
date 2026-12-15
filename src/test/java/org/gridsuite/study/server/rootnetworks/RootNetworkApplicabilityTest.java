@@ -88,7 +88,7 @@ class RootNetworkApplicabilityTest {
     @Autowired
     private StudyService studyService;
     @Autowired
-    private RootNetworkStudyService rootNetworkStudyService;
+    private StudyRootNetworkService rootNetworkStudyService;
     @Autowired
     private NetworkModificationService networkModificationService;
     @Autowired
