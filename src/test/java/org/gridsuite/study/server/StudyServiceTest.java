@@ -20,11 +20,7 @@ import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.notification.dto.AlertLevel;
 import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
-import org.gridsuite.study.server.service.DirectoryService;
-import org.gridsuite.study.server.service.NetworkModificationTreeService;
-import org.gridsuite.study.server.service.RootNetworkService;
-import org.gridsuite.study.server.service.StudyService;
-import org.gridsuite.study.server.service.UserAdminService;
+import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationService;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
@@ -57,6 +53,8 @@ class StudyServiceTest {
     private NodeRepository nodeRepository;
     @Autowired
     private StudyService studyService;
+    @Autowired
+    private RootNetworkStudyService rootNetworkStudyService;
     @Autowired
     private NetworkModificationService networkModificationService;
     @MockitoBean
@@ -410,7 +408,7 @@ class StudyServiceTest {
         try {
             // no CASES quota: no check against the directory
             doReturn(Map.of()).when(userAdminService).getUserQuotaState(userId);
-            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            assertDoesNotThrow(() -> rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             verify(directoryService, never()).getUserCasesCount();
             verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
 
@@ -418,24 +416,24 @@ class StudyServiceTest {
             doReturn(Map.of(QuotaType.CASES, new QuotaState(0, 5))).when(userAdminService).getUserQuotaState(userId);
             doReturn(90).when(userAdminService).getCasesAlertThreshold();
             doReturn(3).when(directoryService).getUserCasesCount();
-            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            assertDoesNotThrow(() -> rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
 
             // usage is over the threshold but no threshold is configured
             doReturn(null).when(userAdminService).getCasesAlertThreshold();
             doReturn(4).when(directoryService).getUserCasesCount();
-            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            assertDoesNotThrow(() -> rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             verify(notificationService, never()).emitStudyAlert(any(), any(), any(), any(), any());
 
             // the new case makes the usage reach the threshold ==> alert
             doReturn(90).when(userAdminService).getCasesAlertThreshold();
-            assertDoesNotThrow(() -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            assertDoesNotThrow(() -> rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             verify(notificationService).emitStudyAlert(eq(studyUuid), eq(nodeUuid), eq(rootNetworkUuid), eq(userId),
                 eq(new StudyAlert(AlertLevel.WARNING, "CASES_ALERT_THRESHOLD", Map.of("userUsagePercentage", "100", "casesCount", "5"))));
 
             //quota is reached ==> throw exception
             doReturn(5).when(directoryService).getUserCasesCount();
-            StudyException e = assertThrows(StudyException.class, () -> studyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
+            StudyException e = assertThrows(StudyException.class, () -> rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid));
             assertEquals(MAX_ELEMENTS_EXCEEDED, e.getBusinessErrorCode());
             verify(notificationService, times(1)).emitStudyAlert(any(), any(), any(), any(), any());
         } finally {

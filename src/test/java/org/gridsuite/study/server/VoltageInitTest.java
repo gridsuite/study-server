@@ -248,6 +248,9 @@ class VoltageInitTest {
     @Autowired
     private ReportService reportService;
 
+    @Autowired
+    private RootNetworkStudyService rootNetworkStudyService;
+
     @MockitoSpyBean
     private LoadFlowRestService loadFlowRestService;
 
@@ -648,7 +651,7 @@ class VoltageInitTest {
                 studyUuid, rootNetworkUuid, nodeUuid)).andExpect(status().isOk());
         } else {
             HttpServerErrorException exception = assertThrows(HttpServerErrorException.class,
-                () -> studyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, "userId"));
+                () -> rootNetworkStudyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, "userId"));
             assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
         }
 
