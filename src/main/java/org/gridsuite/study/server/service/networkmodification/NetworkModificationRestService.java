@@ -750,18 +750,13 @@ public class NetworkModificationRestService {
      */
     public void assertRootNetworkTagsAllowed(List<UUID> containerUuids, List<UUID> modificationUuids, List<UUID> sharedUuids,
                                              List<String> rootNetworkTags, String userId) {
-        assertRootNetworkTagsAllowed(containerUuids, modificationUuids, sharedUuids, rootNetworkTags, List.of(), userId);
-    }
-
-    public void assertRootNetworkTagsAllowed(List<UUID> containerUuids, List<UUID> modificationUuids, List<UUID> sharedUuids,
-                                             List<String> rootNetworkTags, List<String> usedTags, String userId) {
         if (rootNetworkTags.isEmpty() || containerUuids.isEmpty() && modificationUuids.isEmpty() && sharedUuids.isEmpty()) {
             return;
         }
         restClient.post().uri(getNetworkModificationServerURI(false) + CONTAINERS + DELIMITER + "root-network-tags/authorized")
                 .headers(headers -> headers.set(HEADER_USER_ID, userId))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new RootNetworkTagsCheckInfos(containerUuids, modificationUuids, sharedUuids, rootNetworkTags, usedTags))
+                .body(new RootNetworkTagsCheckInfos(containerUuids, modificationUuids, sharedUuids, rootNetworkTags))
                 .retrieve().toBodilessEntity();
     }
 

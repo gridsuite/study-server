@@ -67,6 +67,7 @@ public class ConsumerService {
     private static final String HEADER_ERROR_MESSAGE = "errorMessage";
     private static final String HEADER_EXPORT_UUID = "exportUuid";
     private static final String HEADER_ONLY_METADATA = "onlyMetadata";
+    private static final String NETWORK_EXPORT_FAILED_DEFAULT_MESSAGE = "Network export failed";
 
     private final ObjectMapper objectMapper;
 
@@ -373,12 +374,11 @@ public class ConsumerService {
         String receiver = msg.getHeaders().get(HEADER_RECEIVER, String.class);
         String errorMessage = msg.getHeaders().get(StudyConstants.HEADER_ERROR_MESSAGE, String.class);
         String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
-        UUID resultUuid = null;
+        UUID resultUuid = getResultUuid(msg);
 
-        String resultId = msg.getHeaders().get(RESULT_UUID, String.class);
-        if (resultId != null) {
-            resultUuid = UUID.fromString(resultId);
-        }
+        // free quota if all necessary headers are available
+        releaseQuotaFromHeaders(msg, computationType);
+
         if (!Strings.isBlank(receiver)) {
             NodeReceiver receiverObj = null;
             try {
@@ -396,11 +396,6 @@ public class ConsumerService {
                     UUID studyUuid = networkModificationTreeService.getStudyUuidForNodeId(receiverObj.getNodeUuid());
                     removeComputationActivity(studyUuid, receiverObj);
 
-                    // free quota
-                    if (userId != null && resultUuid != null) {
-                        handleQuotaEnd(computationType, userId, resultUuid);
-                    }
-
                     // send notification for failed computation
                     notificationService.emitStudyError(studyUuid, receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), computationType.getUpdateFailedType(), errorMessage, userId);
                 }
@@ -408,30 +403,61 @@ public class ConsumerService {
         }
     }
 
-    private void handleQuotaEnd(ComputationType computationType, String userId, UUID resultUuid) {
-        QuotaType quotaType = QuotaType.mapFromComputationType(computationType);
-        if (!shouldCheckOperationQuotas || quotaType == null) {
-            return;
+    private static UUID getResultUuid(Message<String> msg) {
+        String value = msg.getHeaders().get(RESULT_UUID, String.class);
+        if (value == null) {
+            return null;
         }
-        /* Todo: it's a temporary workaround to make sure we release the quota even if we get here before the quota
-            is not registered yet. It can sometime happen with a fast computation (race condition).
-            delete this retry when we can make sure that the quota is available at this point */
-        if (userAdminService.releaseQuota(userId, resultUuid)) {
-            notificationService.emitQuotaChange(userId, quotaType);
-        } else {
-            CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
-                LOGGER.warn("Retrying to release quota for user {} and result {}, first attempted failed", userId, resultUuid);
-                if (userAdminService.releaseQuota(userId, resultUuid)) {
-                    notificationService.emitQuotaChange(userId, quotaType);
-                    LOGGER.info("Release of quota for user {} and result {} succeeded after one retry", userId, resultUuid);
-                } else {
-                    LOGGER.warn("Release of quota for user {} and result {} failed even after one delayed retry", userId, resultUuid);
-                }
-            });
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("Invalid result uuid '{}' in message headers", value);
+            return null;
+        }
+    }
+
+    /**
+     * Systematically releases the quota when user id and result uuid headers are available.
+     */
+    private void releaseQuotaFromHeaders(Message<String> msg, ComputationType computationType) {
+        UUID resultUuid = getResultUuid(msg);
+        String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
+        if (userId != null && resultUuid != null) {
+            handleQuotaEnd(computationType, userId, resultUuid);
+        }
+    }
+
+    private void handleQuotaEnd(ComputationType computationType, String userId, UUID resultUuid) {
+        try {
+            QuotaType quotaType = QuotaType.mapFromComputationType(computationType);
+            if (!shouldCheckOperationQuotas || quotaType == null) {
+                return;
+            }
+            /* Todo: it's a temporary workaround to make sure we release the quota even if we get here before the quota
+                is not registered yet. It can sometime happen with a fast computation (race condition).
+                delete this retry when we can make sure that the quota is available at this point */
+            if (userAdminService.releaseQuota(userId, resultUuid)) {
+                notificationService.emitQuotaChange(userId, quotaType);
+            } else {
+                CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> {
+                    LOGGER.warn("Retrying to release quota for user {} and result {}, first attempted failed", userId, resultUuid);
+                    if (userAdminService.releaseQuota(userId, resultUuid)) {
+                        notificationService.emitQuotaChange(userId, quotaType);
+                        LOGGER.info("Release of quota for user {} and result {} succeeded after one retry", userId, resultUuid);
+                    } else {
+                        LOGGER.warn("Release of quota for user {} and result {} failed even after one delayed retry", userId, resultUuid);
+                    }
+                });
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Release of quota for user {} and result {} failed", userId, resultUuid, e);
         }
     }
 
     public void consumeCalculationStopped(Message<String> msg, ComputationType computationType) {
+        // free quota if all necessary headers are available
+        releaseQuotaFromHeaders(msg, computationType);
+
         String receiver = msg.getHeaders().get(HEADER_RECEIVER, String.class);
         if (!Strings.isBlank(receiver)) {
             NodeReceiver receiverObj = null;
@@ -444,14 +470,6 @@ public class ConsumerService {
                 rootNetworkNodeInfoService.updateComputationResultUuid(receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), null, computationType);
                 // send notification for stopped computation
                 notificationService.emitStudyChanged(studyUuid, receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), computationType.getUpdateStatusType());
-
-                // free quota
-                String resultId = msg.getHeaders().get(RESULT_UUID, String.class);
-                String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
-                if (resultId != null && userId != null) {
-                    UUID resultUuid = UUID.fromString(resultId);
-                    handleQuotaEnd(computationType, userId, resultUuid);
-                }
 
                 LOGGER.info("{} stopped for node '{}'", computationType.getLabel(), receiverObj.getNodeUuid());
             } catch (JsonProcessingException e) {
@@ -507,13 +525,16 @@ public class ConsumerService {
 
     @SuppressWarnings("checkstyle:LambdaBodyLength")
     public void consumeCalculationResult(Message<String> msg, ComputationType computationType) {
-        Optional.ofNullable(msg.getHeaders().get(RESULT_UUID, String.class))
-            .map(UUID::fromString)
+        // free quota if all necessary headers are available
+        releaseQuotaFromHeaders(msg, computationType);
+
+        Optional.ofNullable(getResultUuid(msg))
             .ifPresent(resultUuid -> getNodeReceiver(msg).ifPresent(receiverObj -> {
                 LOGGER.info("{} result '{}' available for node '{}'",
                     computationType.getLabel(),
                     resultUuid,
                     receiverObj.getNodeUuid());
+                String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
 
                 // update DB
                 if (computationType == LOAD_FLOW) {
@@ -527,14 +548,7 @@ public class ConsumerService {
                 removeComputationActivity(studyUuid, receiverObj);
 
                 if (computationType == LOAD_FLOW) {
-                    String userId = (String) msg.getHeaders().get(HEADER_USER_ID);
                     handleLoadFlowSuccess(studyUuid, receiverObj.getNodeUuid(), receiverObj.getRootNetworkUuid(), resultUuid, userId);
-                }
-
-                // free quota
-                String userId = msg.getHeaders().get(HEADER_USER_ID, String.class);
-                if (userId != null) {
-                    handleQuotaEnd(computationType, userId, resultUuid);
                 }
 
                 // send notifications
@@ -876,47 +890,58 @@ public class ConsumerService {
     }
 
     public void consumeNetworkExportFinished(Message<String> msg) {
+        handleNetworkExportResult(msg, null);
+    }
+
+    public void consumeNetworkExportFailed(Message<String> msg) {
+        // String longer than 1024 bytes are converted to com.rabbitmq.client.LongString (https://docs.spring.io/spring-amqp/docs/3.0.0/reference/html/#message-properties-converters)
+        String errorMessage = Objects.toString(msg.getHeaders().get(StudyConstants.HEADER_ERROR_MESSAGE), NETWORK_EXPORT_FAILED_DEFAULT_MESSAGE);
+        handleNetworkExportResult(msg, errorMessage);
+    }
+
+    private void handleNetworkExportResult(Message<String> msg, String exportErrorMessage) {
         String receiverString = msg.getHeaders().get(HEADER_RECEIVER, String.class);
-        String s3Key = msg.getHeaders().get(HEADER_S3_KEY, String.class);
-        String exportInfosStr = msg.getHeaders().get(HEADER_EXPORT_INFOS, String.class);
-        String exportContentType = msg.getHeaders().get(HEADER_EXPORT_CONTENT_TYPE, String.class);
-
-        if (receiverString != null) {
-            NetworkExportReceiver receiver;
-            UUID studyUuid = null;
-            String userId = "";
-            UUID exportUuid = null;
-            String errorMessage = "";
-            String fileName = "";
-            boolean exportToGridExplore = false;
-            try {
-                receiver = objectMapper.readValue(URLDecoder.decode(receiverString, StandardCharsets.UTF_8), NetworkExportReceiver.class);
-                studyUuid = receiver.getStudyUuid();
-                userId = receiver.getUserId();
-                exportUuid = msg.getHeaders().containsKey(HEADER_EXPORT_UUID) ? UUID.fromString((String) Objects.requireNonNull(msg.getHeaders().get(HEADER_EXPORT_UUID))) : null;
-
-                NodeExportInfos nodeExport = null;
-                if (exportInfosStr != null) {
-                    nodeExport = objectMapper.readValue(URLDecoder.decode(exportInfosStr, StandardCharsets.UTF_8), NodeExportInfos.class);
-                }
-                fileName = nodeExport != null ? nodeExport.fileName() : "";
-                errorMessage = (String) msg.getHeaders().get(HEADER_ERROR);
-
-                if (nodeExport != null && nodeExport.exportToGridExplore()) {
-                    //Create case in directory-server and case-server
-                    exportToGridExplore = true;
-                    if (StringUtils.isEmpty(errorMessage)) {
-                        createCase(s3Key, nodeExport, userId, exportContentType);
-                    }
-                }
-            } catch (Exception e) {
-                errorMessage = e.getMessage();
-                LOGGER.error(e.toString(), e);
-            } finally {
-                networkModificationTreeService.updateExportNetworkStatus(exportUuid, errorMessage == null ? ExportNetworkStatus.SUCCESS : ExportNetworkStatus.FAILED);
-                notificationService.emitNetworkExportFinished(studyUuid, exportUuid, fileName, exportToGridExplore, userId, errorMessage);
-            }
+        if (receiverString == null) {
+            return;
         }
+
+        String errorMessage = exportErrorMessage;
+        NetworkExportReceiver receiver = null;
+        UUID exportUuid = null;
+        NodeExportInfos nodeExport = null;
+        try {
+            receiver = readUrlEncodedHeader(receiverString, NetworkExportReceiver.class);
+            exportUuid = getExportUuid(msg);
+            nodeExport = readUrlEncodedHeader(msg.getHeaders().get(HEADER_EXPORT_INFOS, String.class), NodeExportInfos.class);
+            if (errorMessage == null && nodeExport != null && nodeExport.exportToGridExplore()) {
+                //Create case in directory-server and case-server
+                createCase(msg.getHeaders().get(HEADER_S3_KEY, String.class), nodeExport, receiver.getUserId(),
+                    msg.getHeaders().get(HEADER_EXPORT_CONTENT_TYPE, String.class));
+            }
+        } catch (Exception e) {
+            // keep the original export error if any, the exception is only a consequence of it
+            errorMessage = Objects.requireNonNullElse(errorMessage, Objects.requireNonNullElse(e.getMessage(), NETWORK_EXPORT_FAILED_DEFAULT_MESSAGE));
+            LOGGER.error(e.toString(), e);
+        }
+        notifyNetworkExportResult(receiver, exportUuid, nodeExport, errorMessage);
+    }
+
+    private <T> T readUrlEncodedHeader(String headerValue, Class<T> valueType) throws JsonProcessingException {
+        return headerValue == null ? null : objectMapper.readValue(URLDecoder.decode(headerValue, StandardCharsets.UTF_8), valueType);
+    }
+
+    private static UUID getExportUuid(Message<String> msg) {
+        String exportUuid = msg.getHeaders().get(HEADER_EXPORT_UUID, String.class);
+        return exportUuid == null ? null : UUID.fromString(exportUuid);
+    }
+
+    private void notifyNetworkExportResult(NetworkExportReceiver receiver, UUID exportUuid, NodeExportInfos nodeExport, String errorMessage) {
+        UUID studyUuid = receiver != null ? receiver.getStudyUuid() : null;
+        String userId = receiver != null ? receiver.getUserId() : "";
+        String fileName = nodeExport != null ? nodeExport.fileName() : "";
+        boolean exportToGridExplore = nodeExport != null && nodeExport.exportToGridExplore();
+        networkModificationTreeService.updateExportNetworkStatus(exportUuid, errorMessage == null ? ExportNetworkStatus.SUCCESS : ExportNetworkStatus.FAILED);
+        notificationService.emitNetworkExportFinished(studyUuid, exportUuid, fileName, exportToGridExplore, userId, errorMessage);
     }
 
     public void createCase(String s3Key, NodeExportInfos nodeExport, String userId, String exportContentType) {
@@ -927,6 +952,11 @@ public class ConsumerService {
     @Bean
     public Consumer<Message<String>> consumeNetworkExportFinished() {
         return this::consumeNetworkExportFinished;
+    }
+
+    @Bean
+    public Consumer<Message<String>> consumeNetworkExportFailed() {
+        return this::consumeNetworkExportFailed;
     }
 
     @Bean

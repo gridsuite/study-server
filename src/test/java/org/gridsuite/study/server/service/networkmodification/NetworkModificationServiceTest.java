@@ -297,11 +297,8 @@ class NetworkModificationServiceTest {
         verify(requestSpec).body(new RootNetworkTagsCheckInfos(List.of(), List.of(modificationUuid), List.of(), List.of("PH1")));
         networkModificationService.assertRootNetworkTagsAllowed(List.of(), List.of(), List.of(sharedUuid), List.of("PH1"), USER_ID);
         verify(requestSpec).body(new RootNetworkTagsCheckInfos(List.of(), List.of(), List.of(sharedUuid), List.of("PH1")));
-        // the tags already used are sent to be left out of the allowed tags reported on refusal
-        networkModificationService.assertRootNetworkTagsAllowed(List.of(groupUuid), List.of(), List.of(), List.of("PH3"), List.of("PH1"), USER_ID);
-        verify(requestSpec).body(new RootNetworkTagsCheckInfos(List.of(groupUuid), List.of(), List.of(), List.of("PH3"), List.of("PH1")));
-        verify(requestSpec, times(4)).contentType(MediaType.APPLICATION_JSON);
-        verify(requestSpec, times(4)).headers(argThat(headersConsumer -> {
+        verify(requestSpec, times(3)).contentType(MediaType.APPLICATION_JSON);
+        verify(requestSpec, times(3)).headers(argThat(headersConsumer -> {
             HttpHeaders headers = new HttpHeaders();
             headersConsumer.accept(headers);
             return USER_ID.equals(headers.getFirst(HEADER_USER_ID));

@@ -29,6 +29,8 @@ import org.gridsuite.study.server.networkmodificationtree.dto.AbstractNode;
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeInfoEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeType;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.notification.dto.AlertLevel;
+import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
@@ -45,8 +47,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.util.Pair;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.util.UriUtils;
 
 import java.io.UncheckedIOException;
@@ -94,6 +98,7 @@ public class RootNetworkStudyService {
     private final ReportService reportService;
 
     private static final String ROOT_NETWORK_NOT_FOUND = "Root network not found";
+    private final UserAdminService userAdminService;
 
     public RootNetworkStudyService(RootNetworkService rootNetworkService,
                                    StudyRepository studyRepository,
@@ -116,7 +121,8 @@ public class RootNetworkStudyService {
                                    EquipmentInfosService equipmentInfosService,
                                    VoltageInitRestService voltageInitRestService,
                                    DirectoryService directoryService,
-                                   ReportService reportService) {
+                                   ReportService reportService,
+                                   UserAdminService userAdminService) {
         this.rootNetworkService = rootNetworkService;
         this.studyRepository = studyRepository;
         this.notificationService = notificationService;
@@ -139,6 +145,7 @@ public class RootNetworkStudyService {
         this.voltageInitRestService = voltageInitRestService;
         this.directoryService = directoryService;
         this.reportService = reportService;
+        this.userAdminService = userAdminService;
     }
 
     @Transactional(readOnly = true)
@@ -651,7 +658,7 @@ public class RootNetworkStudyService {
      */
     private void assertCanAddRootNetworkTag(UUID studyUuid, String newTag, String userId) {
         networkModificationRestService.assertRootNetworkTagsAllowed(getStudyModificationGroupUuids(studyUuid), List.of(), List.of(),
-                List.of(newTag), rootNetworkService.getStudyRootNetworkTags(studyUuid), userId);
+                List.of(newTag), userId);
     }
 
     private void updateRootNetworkCaseInfos(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId, RootNetworkRequestEntity rootNetworkModificationRequestEntity) {
@@ -786,7 +793,13 @@ public class RootNetworkStudyService {
         if (resultUuid == null) {
             throw new StudyException(NO_VOLTAGE_INIT_RESULTS_FOR_NODE, String.format("Missing results for rootNetwork %s on node %s", rootNetworkUuid, nodeUuid));
         }
-        UUID voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
+        UUID voltageInitModificationsGroupUuid;
+        try {
+            voltageInitModificationsGroupUuid = voltageInitRestService.getModificationsGroupUuid(nodeUuid, resultUuid);
+        } catch (HttpClientErrorException.NotFound _) {
+            LOGGER.info("No voltage-init modifications group for result {} on node {}, skipping insertion", resultUuid, nodeUuid);
+            return;
+        }
 
         List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
         try {
@@ -1077,5 +1090,31 @@ public class RootNetworkStudyService {
     public String getNetworkCountries(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
         UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
         return networkMapService.getCountries(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid));
+    }
+
+    public void assertCanCreateCase(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        Map<QuotaType, QuotaState> userQuotaState = userAdminService.getUserQuotaState(userId);
+
+        Integer maxCases = Optional.ofNullable(userQuotaState.get(QuotaType.CASES)).map(QuotaState::max).orElse(null);
+        if (maxCases != null) {
+            int currentCaseCount = directoryService.getUserCasesCount();
+            if (currentCaseCount >= maxCases) {
+                throw new StudyException(MAX_ELEMENTS_EXCEEDED, "max allowed cases/studies reached", Map.of("limit", maxCases));
+            }
+            notifyCasesThresholdReached(studyUuid, nodeUuid, rootNetworkUuid, userId, currentCaseCount + 1, maxCases);
+        }
+    }
+
+    private void notifyCasesThresholdReached(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String userId, int userCasesCount, int maxCases) {
+        Integer casesAlertThreshold = userAdminService.getCasesAlertThreshold();
+        if (casesAlertThreshold != null) {
+            int userCasesUsagePercentage = (100 * userCasesCount) / maxCases;
+            if (userCasesUsagePercentage >= casesAlertThreshold) {
+                notificationService.emitStudyAlert(studyUuid, nodeUuid, rootNetworkUuid, userId,
+                        new StudyAlert(AlertLevel.WARNING, "CASES_ALERT_THRESHOLD",
+                                Map.of("userUsagePercentage", String.valueOf(userCasesUsagePercentage), "casesCount", String.valueOf(userCasesCount))));
+            }
+        }
     }
 }

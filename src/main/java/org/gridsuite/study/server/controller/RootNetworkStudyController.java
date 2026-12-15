@@ -597,6 +597,10 @@ public class RootNetworkStudyController {
             @RequestParam(value = "exportToGridExplore", required = false, defaultValue = "false") boolean exportToGridExplore,
             @RequestParam(value = "parentDirectoryUuid", required = false) String parentDirectoryUuidStr,
             @RequestParam(value = "description", required = false) String description) {
+
+        if (exportToGridExplore) {
+            rootNetworkStudyService.assertCanCreateCase(studyUuid, nodeUuid, rootNetworkUuid);
+        }
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         rootNetworkStudyService.assertRootNodeOrBuiltNode(studyUuid, nodeUuid, rootNetworkUuid);
         UUID parentDirectoryUuid = parentDirectoryUuidStr != null ? UUID.fromString(parentDirectoryUuidStr) : null;
