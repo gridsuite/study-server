@@ -42,6 +42,7 @@ import org.gridsuite.study.server.service.shortcircuit.ShortCircuitRestService;
 import org.gridsuite.study.server.service.shortcircuit.ShortcircuitAnalysisType;
 import org.gridsuite.study.server.service.voltageinit.VoltageInitRestService;
 import org.gridsuite.study.server.utils.ElementType;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Pageable;
@@ -70,6 +71,7 @@ import static org.gridsuite.study.server.service.StudyService.STUDY_NOT_FOUND;
  */
 
 @Service
+@MainService
 public class StudyRootNetworkService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyRootNetworkService.class);
