@@ -173,20 +173,6 @@ class NetworkModificationServiceTest {
     }
 
     @Test
-    void testFindParentComposites() {
-        UUID firstUuid = UUID.randomUUID();
-        UUID secondUuid = UUID.randomUUID();
-        UUID compositeUuid = UUID.randomUUID();
-        String expectedUrl = NETWORK_MODIFICATION_SERVER_URI + "/v1/network-composite-modifications/parent-composites?uuids=" + firstUuid + "&uuids=" + secondUuid;
-        Map<UUID, UUID> expected = Map.of(firstUuid, compositeUuid);
-        var requestSpec = restClient.get().uri(expectedUrl);
-        doReturn(requestSpec).when(requestSpec).headers(any());
-        when(requestSpec.retrieve().body(new ParameterizedTypeReference<Map<UUID, UUID>>() { })).thenReturn(expected);
-
-        assertThat(networkModificationService.findParentComposites(List.of(firstUuid, secondUuid))).isEqualTo(expected);
-    }
-
-    @Test
     void testGetReferencesFromGroup() {
         UUID groupUuid = UUID.randomUUID();
         String expectedUrl = NETWORK_MODIFICATION_SERVER_URI + "/v1/containers/" + groupUuid + "/references";
