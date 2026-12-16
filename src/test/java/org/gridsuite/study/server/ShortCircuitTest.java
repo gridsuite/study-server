@@ -201,7 +201,7 @@ class ShortCircuitTest implements WithAssertions {
 
         // Stub quota operations to avoid HTTP latency inside @Transactional causing race conditions with @PostCompletion notifications
         doNothing().when(userAdminService).registerQuotaConsumption(any(), any());
-        doNothing().when(userAdminService).releaseQuota(any(), any());
+        doReturn(true).when(userAdminService).releaseQuota(any(), any());
     }
 
     @Test
