@@ -10,7 +10,6 @@ package org.gridsuite.study.server.service.voltageinit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.dto.VariantInfos;
@@ -20,6 +19,7 @@ import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.lang.Nullable;
@@ -48,11 +48,11 @@ public class VoltageInitRestService extends AbstractComputationRestService imple
 
     private final ObjectMapper objectMapper;
 
-    public VoltageInitRestService(RemoteServicesProperties remoteServicesProperties,
+    public VoltageInitRestService(@Value("${gridsuite.services.voltage-init-server.base-uri:http://voltage-init-server/}") String voltageInitServerBaseUri,
                                   RemoteServicesInspector remoteServicesInspector,
                                   RestClient restClient,
                                   ObjectMapper objectMapper) {
-        super(remoteServicesProperties.getServiceUri("voltage-init-server"), restClient, remoteServicesInspector, VOLTAGE_INIT_SERVER);
+        super(voltageInitServerBaseUri, restClient, remoteServicesInspector, VOLTAGE_INIT_SERVER);
         this.objectMapper = objectMapper;
     }
 

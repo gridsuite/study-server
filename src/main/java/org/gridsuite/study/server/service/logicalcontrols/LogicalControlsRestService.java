@@ -9,13 +9,13 @@ package org.gridsuite.study.server.service.logicalcontrols;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractStateEstimationRestService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -40,11 +40,11 @@ public class LogicalControlsRestService extends AbstractStateEstimationRestServi
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public LogicalControlsRestService(RemoteServicesProperties remoteServicesProperties,
+    public LogicalControlsRestService(@Value("${gridsuite.services.state-estimation-server.base-uri:http://state-estimation-server/}") String stateEstimationServerBaseUri,
                                       RemoteServicesInspector servicesInspector,
                                       ObjectMapper objectMapper,
                                       RestClient restClient) {
-        super(remoteServicesProperties, servicesInspector, restClient);
+        super(stateEstimationServerBaseUri, servicesInspector, restClient);
         this.objectMapper = objectMapper;
     }
 

@@ -7,7 +7,6 @@
 package org.gridsuite.study.server.service.voltageinit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.voltageinit.parameters.VoltageInitParametersInfos;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,8 +32,6 @@ class VoltageInitRestServiceTest {
 
     private static final String BASE_URI = "http://voltage-init-server";
 
-    @Mock
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock(answer = RETURNS_DEEP_STUBS)
     private RestClient restClient;
     @Mock
@@ -44,8 +41,7 @@ class VoltageInitRestServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(remoteServicesProperties.getServiceUri("voltage-init-server")).thenReturn(BASE_URI);
-        voltageInitRestService = new VoltageInitRestService(remoteServicesProperties, remoteServicesInspector, restClient, new ObjectMapper());
+        voltageInitRestService = new VoltageInitRestService(BASE_URI, remoteServicesInspector, restClient, new ObjectMapper());
     }
 
     @Test
