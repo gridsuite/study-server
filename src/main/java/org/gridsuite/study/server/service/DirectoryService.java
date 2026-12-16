@@ -9,14 +9,15 @@ package org.gridsuite.study.server.service;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.ElementAttributes;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.ReferenceAttributes;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -45,8 +46,8 @@ public class DirectoryService {
     private String directoryServerServerBaseUri;
 
     @Autowired
-    public DirectoryService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.directoryServerServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
+    public DirectoryService(@Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerServerBaseUri, RestClient restClient) {
+        this.directoryServerServerBaseUri = directoryServerServerBaseUri;
         this.restClient = restClient;
     }
 
@@ -249,5 +250,20 @@ public class DirectoryService {
             .contentType(MediaType.APPLICATION_JSON)
             .body(referencesAttributes)
             .retrieve().toBodilessEntity();
+    }
+
+    public int getUserCasesCount() {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        String path = UriComponentsBuilder
+                .fromPath(DELIMITER + DIRECTORY_API_VERSION + DELIMITER + "users/{userId}/cases/count")
+                .buildAndExpand(userId)
+                .toUriString();
+
+        return Objects.requireNonNull(
+                restClient.get()
+                        .uri(directoryServerServerBaseUri + path)
+                        .retrieve()
+                        .body(Integer.class)
+        );
     }
 }

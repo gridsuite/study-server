@@ -12,13 +12,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.loadflow.LoadFlowParameters;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.*;
@@ -54,11 +54,11 @@ public class LoadFlowRestService extends AbstractComputationRestService implemen
     ) {
     }
 
-    public LoadFlowRestService(RemoteServicesProperties remoteServicesProperties,
+    public LoadFlowRestService(@Value("${gridsuite.services.loadflow-server.base-uri:http://loadflow-server/}") String loadflowServerBaseUri,
                                RemoteServicesInspector remoteServicesInspector,
                                ObjectMapper objectMapper,
                                RestClient restClient) {
-        super(remoteServicesProperties.getServiceUri("loadflow-server"), restClient, remoteServicesInspector, LOADFLOW_SERVER);
+        super(loadflowServerBaseUri, restClient, remoteServicesInspector, LOADFLOW_SERVER);
         this.objectMapper = objectMapper;
     }
 

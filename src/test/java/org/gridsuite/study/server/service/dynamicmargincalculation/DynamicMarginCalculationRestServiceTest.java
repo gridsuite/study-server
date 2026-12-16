@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.dynamicmargincalculation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.dynamicmargincalculation.DynamicMarginCalculationStatus;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.StudyService;
@@ -60,16 +59,13 @@ class DynamicMarginCalculationRestServiceTest extends AbstractWireMockRestClient
     private RestClient restClient;
     @Autowired
     private ObjectMapper objectMapper;
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock
     private RemoteServicesInspector remoteServicesInspector;
 
     @BeforeEach
     void setup() {
         // config client
-        remoteServicesProperties.setServiceUri("dynamic-margin-calculation-server", initMockWebServer());
-        dynamicMarginCalculationRestService = new DynamicMarginCalculationRestService(remoteServicesProperties, remoteServicesInspector, restClient, objectMapper);
+        dynamicMarginCalculationRestService = new DynamicMarginCalculationRestService(initMockWebServer(), remoteServicesInspector, restClient, objectMapper);
     }
 
     @Test

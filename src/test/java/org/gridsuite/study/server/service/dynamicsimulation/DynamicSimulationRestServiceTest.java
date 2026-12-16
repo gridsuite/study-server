@@ -8,7 +8,6 @@ package org.gridsuite.study.server.service.dynamicsimulation;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.dynamicsimulation.DynamicSimulationStatus;
 import org.gridsuite.study.server.dto.dynamicsimulation.event.EventInfos;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
@@ -68,9 +67,6 @@ class DynamicSimulationRestServiceTest extends AbstractWireMockRestClientTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
-
     @Mock
     private RemoteServicesInspector remoteServicesInspector;
 
@@ -80,8 +76,7 @@ class DynamicSimulationRestServiceTest extends AbstractWireMockRestClientTest {
     @BeforeEach
     void setup() {
         // config client
-        remoteServicesProperties.setServiceUri("dynamic-simulation-server", initMockWebServer());
-        dynamicSimulationRestService = new DynamicSimulationRestService(remoteServicesProperties, remoteServicesInspector, restClient, objectMapper, timeSeriesClient);
+        dynamicSimulationRestService = new DynamicSimulationRestService(initMockWebServer(), remoteServicesInspector, restClient, objectMapper, timeSeriesClient);
     }
 
     @Test

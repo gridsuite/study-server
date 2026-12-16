@@ -14,7 +14,6 @@ import com.powsybl.timeseries.StringTimeSeries;
 import com.powsybl.timeseries.TimeSeries;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.dto.dynamicsimulation.DynamicSimulationStatus;
@@ -29,6 +28,7 @@ import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.client.timeseries.TimeSeriesClient;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -67,12 +67,12 @@ public class DynamicSimulationRestService extends AbstractComputationRestService
     private final ObjectMapper objectMapper;
     private final TimeSeriesClient timeSeriesClient;
 
-    public DynamicSimulationRestService(RemoteServicesProperties remoteServicesProperties,
+    public DynamicSimulationRestService(@Value("${gridsuite.services.dynamic-simulation-server.base-uri:http://dynamic-simulation-server/}") String dynamicSimulationServerBaseUri,
                                         RemoteServicesInspector remoteServicesInspector,
                                         RestClient restClient,
                                         ObjectMapper objectMapper,
                                         TimeSeriesClient timeSeriesClient) {
-        super(remoteServicesProperties.getServiceUri("dynamic-simulation-server"), restClient, remoteServicesInspector, DYNAMIC_SIMULATION_SERVER);
+        super(dynamicSimulationServerBaseUri, restClient, remoteServicesInspector, DYNAMIC_SIMULATION_SERVER);
         this.objectMapper = objectMapper;
         this.timeSeriesClient = timeSeriesClient;
     }

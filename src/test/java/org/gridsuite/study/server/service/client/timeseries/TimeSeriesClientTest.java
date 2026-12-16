@@ -23,7 +23,6 @@ import okhttp3.HttpUrl;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
 import org.gridsuite.study.server.ContextConfigurationWithTestChannel;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.timeseries.rest.TimeSeriesGroupRest;
 import org.gridsuite.study.server.dto.timeseries.rest.TimeSeriesMetadataRest;
 import org.gridsuite.study.server.service.client.timeseries.impl.TimeSeriesClientImpl;
@@ -77,9 +76,6 @@ class TimeSeriesClientTest {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
 
     @StartStop
     final MockWebServer server = new MockWebServer();
@@ -164,8 +160,7 @@ class TimeSeriesClientTest {
 
         // get base URL
         HttpUrl baseUrl = server.url("");
-        remoteServicesProperties.setServiceUri("timeseries-server", baseUrl.toString());
-        timeSeriesClient = new TimeSeriesClientImpl(remoteServicesProperties, restClient);
+        timeSeriesClient = new TimeSeriesClientImpl(baseUrl.toString(), restClient);
     }
 
     @Test

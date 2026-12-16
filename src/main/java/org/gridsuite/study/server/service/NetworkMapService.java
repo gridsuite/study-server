@@ -13,9 +13,9 @@ package org.gridsuite.study.server.service;
 
 import com.powsybl.iidm.network.ThreeSides;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.IdentifiableInfos;
 import org.gridsuite.study.server.dto.InfoTypeParameters;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -35,8 +35,8 @@ public class NetworkMapService {
 
     private String networkMapServerBaseUri;
 
-    public NetworkMapService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.networkMapServerBaseUri = remoteServicesProperties.getServiceUri("network-map-server");
+    public NetworkMapService(@Value("${gridsuite.services.network-map-server.base-uri:http://network-map-server/}") String networkMapServerBaseUri, RestClient restClient) {
+        this.networkMapServerBaseUri = networkMapServerBaseUri;
         this.restClient = restClient;
     }
 

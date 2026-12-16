@@ -248,6 +248,9 @@ class VoltageInitTest {
     @Autowired
     private ReportService reportService;
 
+    @Autowired
+    private StudyRootNetworkService rootNetworkStudyService;
+
     @MockitoSpyBean
     private LoadFlowRestService loadFlowRestService;
 
@@ -273,7 +276,7 @@ class VoltageInitTest {
     private UserAdminService userAdminService;
 
     @MockitoSpyBean
-    private StudyService studyService;
+    private StudyTreeService studyTreeService;
 
     @MockitoBean
     private NetworkStoreService networkStoreService;
@@ -648,7 +651,7 @@ class VoltageInitTest {
                 studyUuid, rootNetworkUuid, nodeUuid)).andExpect(status().isOk());
         } else {
             HttpServerErrorException exception = assertThrows(HttpServerErrorException.class,
-                () -> studyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, "userId"));
+                () -> rootNetworkStudyService.insertVoltageInitModifications(studyUuid, nodeUuid, rootNetworkUuid, "userId"));
             assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
         }
 
@@ -1340,7 +1343,7 @@ class VoltageInitTest {
         jsonObject.put("modificationGroupUuid", modificationGroupUuid);
         mnBodyJson = jsonObject.toString();
 
-        doReturn(List.of()).when(studyService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
+        doReturn(List.of()).when(studyTreeService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
 
         mockMvc.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNodeUuid).content(mnBodyJson).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
@@ -1352,7 +1355,7 @@ class VoltageInitTest {
         rootNetworkNodeInfoService.updateRootNetworkNode(modificationNode.getId(), studyTestUtils.getOneRootNetworkUuid(studyUuid),
             RootNetworkNodeInfo.builder().variantId(variantId).nodeBuildStatus(NodeBuildStatus.from(buildStatus)).build());
 
-        verify(studyService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
+        verify(studyTreeService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNodeUuid), any(NetworkModificationNode.class));
         return modificationNode;
     }
 

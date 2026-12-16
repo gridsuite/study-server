@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.dynamicsecurityanalysis;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.dynamicsecurityanalysis.DynamicSecurityAnalysisStatus;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.StudyService;
@@ -60,16 +59,13 @@ class DynamicSecurityAnalysisRestServiceTest extends AbstractWireMockRestClientT
     private RestClient restClient;
     @Autowired
     private ObjectMapper objectMapper;
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock
     private RemoteServicesInspector remoteServicesInspector;
 
     @BeforeEach
     void setup() {
         // config client
-        remoteServicesProperties.setServiceUri("dynamic-security-analysis-server", initMockWebServer());
-        dynamicSecurityAnalysisRestService = new DynamicSecurityAnalysisRestService(remoteServicesProperties, remoteServicesInspector, restClient, objectMapper);
+        dynamicSecurityAnalysisRestService = new DynamicSecurityAnalysisRestService(initMockWebServer(), remoteServicesInspector, restClient, objectMapper);
     }
 
     @Test
