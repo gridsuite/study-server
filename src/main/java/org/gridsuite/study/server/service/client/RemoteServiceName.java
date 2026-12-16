@@ -10,12 +10,11 @@ import com.google.common.base.CaseFormat;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.experimental.Accessors;
-import org.gridsuite.study.server.RemoteServicesProperties;
 
 /**
  * List of all backend services
  *
- * @see RemoteServicesProperties#getServices()
+ * @see org.gridsuite.study.server.service.RemoteServicesInspector
  */
 public enum RemoteServiceName {
     ACTIONS_SERVER,
@@ -54,7 +53,7 @@ public enum RemoteServiceName {
     STATE_ESTIMATION_SERVER;
 
     /**
-     * Service name in the format found in {@link RemoteServicesProperties.Service#getName() Service.name}
+     * Service name in the format used in {@code gridsuite.services}
      */
     @Accessors(fluent = true)
     @Getter(lazy = true)

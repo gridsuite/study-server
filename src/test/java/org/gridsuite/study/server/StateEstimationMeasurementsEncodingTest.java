@@ -102,8 +102,6 @@ class StateEstimationMeasurementsEncodingTest {
     private StateEstimationRestService stateEstimationRestService;
     @Autowired
     private TestUtils studyTestUtils;
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock
     private RemoteServicesInspector remoteServicesInspector;
     @StartStop
@@ -265,7 +263,7 @@ class StateEstimationMeasurementsEncodingTest {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory();
         requestFactory.setReadTimeout(Duration.ofMillis(300));
         StateEstimationRestService withTimeout = new StateEstimationRestService(
-            remoteServicesProperties, remoteServicesInspector, objectMapper, RestClient.builder().requestFactory(requestFactory).build());
+            "http://state-estimation-server/", remoteServicesInspector, objectMapper, RestClient.builder().requestFactory(requestFactory).build());
         withTimeout.setBaseUri(server.url("").toString().replaceAll("/$", ""));
         server.enqueue(new MockResponse.Builder().code(200).body("[]").headersDelay(3, TimeUnit.SECONDS).build());
 

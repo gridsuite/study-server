@@ -11,12 +11,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.commons.report.ReportNode;
 import lombok.NonNull;
 import org.apache.poi.util.StringUtil;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.Report;
 import org.gridsuite.study.server.dto.ReportPage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
@@ -53,9 +53,9 @@ public class ReportService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReportService.class);
 
     @Autowired
-    public ReportService(RemoteServicesProperties remoteServicesProperties,
+    public ReportService(@Value("${gridsuite.services.report-server.base-uri:http://report-server/}") String reportServerBaseUri,
                          RestClient restClient, ObjectMapper objectMapper) {
-        this.reportServerBaseUri = remoteServicesProperties.getServiceUri("report-server");
+        this.reportServerBaseUri = reportServerBaseUri;
         this.restClient = restClient;
         this.objectMapper = objectMapper;
     }

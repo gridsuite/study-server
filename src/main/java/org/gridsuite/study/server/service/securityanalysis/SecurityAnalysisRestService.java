@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.securityanalysis;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.dto.RunSecurityAnalysisParametersInfos;
@@ -20,6 +19,7 @@ import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.*;
@@ -51,10 +51,10 @@ public class SecurityAnalysisRestService extends AbstractComputationRestService 
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public SecurityAnalysisRestService(RemoteServicesProperties remoteServicesProperties,
+    public SecurityAnalysisRestService(@Value("${gridsuite.services.security-analysis-server.base-uri:http://security-analysis-server/}") String securityAnalysisServerBaseUri,
                                        RemoteServicesInspector remoteServicesInspector,
                                        ObjectMapper objectMapper, RestClient restClient) {
-        super(remoteServicesProperties.getServiceUri("security-analysis-server"), restClient, remoteServicesInspector, SECURITY_ANALYSIS_SERVER);
+        super(securityAnalysisServerBaseUri, restClient, remoteServicesInspector, SECURITY_ANALYSIS_SERVER);
         this.objectMapper = objectMapper;
     }
 
