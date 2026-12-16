@@ -20,6 +20,7 @@ import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.dynamicsimulation.DynamicSimulationEventService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.util.Pair;
@@ -41,6 +42,7 @@ import static org.gridsuite.study.server.service.StudyService.STUDY_NOT_FOUND;
  */
 
 @Service
+@MainService
 public class StudyTreeService {
 
     private final NetworkModificationTreeService networkModificationTreeService;

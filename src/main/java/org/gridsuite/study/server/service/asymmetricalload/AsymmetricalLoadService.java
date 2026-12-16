@@ -22,6 +22,7 @@ import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.UserAdminService;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ import static org.gridsuite.study.server.dto.ComputationType.ASYMMETRICAL_LOAD;
  * @author Etienne Lesot <etienne.lesot at rte-france.com>
  */
 @Service
+@MainService
 public class AsymmetricalLoadService extends AbstractComputationService {
 
     private final AsymmetricalLoadRestService asymmetricalLoadRestService;
