@@ -24,6 +24,8 @@ import org.gridsuite.study.server.networkmodificationtree.dto.NodeAlias;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,6 +47,8 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.EDIT_TREE
 @RequestMapping(value = "/" + StudyApi.API_VERSION)
 @Tag(name = "Study server")
 public class StudyController {
+    private static final Logger LOGGER = LoggerFactory.getLogger(StudyController.class);
+
     private final StudyService studyService;
     private final NetworkModificationTreeService networkModificationTreeService;
     private final SingleLineDiagramService singleLineDiagramService;
@@ -56,6 +60,8 @@ public class StudyController {
     private final StudyExportService studyExportService;
     private final StudyImportService studyImportService;
     private final NetworkModificationService networkModificationService;
+    private final StudyRootNetworkService studyRootNetworkService;
+    private final StudyTreeService studyTreeService;
 
     public StudyController(StudyService studyService,
                            NetworkModificationTreeService networkModificationTreeService,
@@ -67,7 +73,9 @@ public class StudyController {
                            NodeActivityRunnerService nodeActivityRunnerService,
                            StudyExportService studyExportService,
                            StudyImportService studyImportService,
-                           NetworkModificationService networkModificationService) {
+                           StudyTreeService studyTreeService,
+                           NetworkModificationService networkModificationService,
+                           StudyRootNetworkService studyRootNetworkService) {
         this.studyService = studyService;
         this.networkModificationTreeService = networkModificationTreeService;
         this.singleLineDiagramService = singleLineDiagramService;
@@ -79,6 +87,8 @@ public class StudyController {
         this.studyExportService = studyExportService;
         this.studyImportService = studyImportService;
         this.networkModificationService = networkModificationService;
+        this.studyRootNetworkService = studyRootNetworkService;
+        this.studyTreeService = studyTreeService;
     }
 
     @InitBinder
@@ -138,7 +148,12 @@ public class StudyController {
     @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> unloadStudy(@PathVariable("studyUuid") UUID studyUuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        studyService.unloadStudy(studyUuid, userId);
+        try {
+            studyTreeService.deleteAllStashedElements(studyUuid, userId);
+        } catch (Exception e) {
+            LOGGER.error("Error while deleting stashed elements", e);
+        }
+        studyRootNetworkService.unloadStudy(studyUuid, userId);
         return ResponseEntity.ok().build();
     }
 

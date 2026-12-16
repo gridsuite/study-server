@@ -972,6 +972,10 @@ public class RootNetworkNodeInfoService {
         dynamicMarginCalculationRestService.invalidateStatus(getComputationResultUuids(studyUuid, DYNAMIC_MARGIN_CALCULATION));
     }
 
+    public void invalidateAsymmetricalLoadStatusOnAllNodes(UUID studyUuid) {
+        asymmetricalLoadRestService.invalidateAsymmetricalLoadStatus(getComputationResultUuids(studyUuid, ASYMMETRICAL_LOAD));
+    }
+
     @Transactional
     public void stopAsymmetricalLoad(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid) {
         UUID resultUuid = getComputationResultUuid(nodeUuid, rootNetworkUuid, ASYMMETRICAL_LOAD);

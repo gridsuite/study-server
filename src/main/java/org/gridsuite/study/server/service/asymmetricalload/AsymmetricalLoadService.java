@@ -107,7 +107,7 @@ public class AsymmetricalLoadService extends AbstractComputationService {
         StudyEntity studyEntity = getStudy(studyUuid);
         createOrUpdateAsymmetricalLoadParameters(studyEntity, parameters);
 
-        invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
+        rootNetworkNodeInfoService.invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
         notificationService.emitStudyChanged(studyUuid, null, null, NotificationService.UPDATE_TYPE_ASYMMETRICAL_LOAD_STATUS);
         notificationService.emitElementUpdated(studyUuid, userId);
         notificationService.emitComputationParamsChanged(studyUuid, ASYMMETRICAL_LOAD);
@@ -118,7 +118,7 @@ public class AsymmetricalLoadService extends AbstractComputationService {
         StudyEntity studyEntity = getStudy(studyUuid);
         boolean userProfileIssue = resetAsymmetricalLoadParameters(studyEntity, userId);
 
-        invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
+        rootNetworkNodeInfoService.invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
         notificationService.emitStudyChanged(studyUuid, null, null, NotificationService.UPDATE_TYPE_ASYMMETRICAL_LOAD_STATUS);
         notificationService.emitElementUpdated(studyUuid, userId);
         notificationService.emitComputationParamsChanged(studyUuid, ASYMMETRICAL_LOAD);
@@ -164,9 +164,5 @@ public class AsymmetricalLoadService extends AbstractComputationService {
             asymmetricalLoadRestService.resetAsymmetricalLoadParameters(existingAsymmetricalLoadParametersUuid);
         }
         return userProfileIssue;
-    }
-
-    public void invalidateAsymmetricalLoadStatusOnAllNodes(UUID studyUuid) {
-        asymmetricalLoadRestService.invalidateAsymmetricalLoadStatus(rootNetworkNodeInfoService.getComputationResultUuids(studyUuid, ASYMMETRICAL_LOAD));
     }
 }

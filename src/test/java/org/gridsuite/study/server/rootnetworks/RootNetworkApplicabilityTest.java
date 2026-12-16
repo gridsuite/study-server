@@ -86,7 +86,7 @@ class RootNetworkApplicabilityTest {
     @Autowired
     private NetworkModificationTreeService networkModificationTreeService;
     @Autowired
-    private StudyService studyService;
+    private StudyRootNetworkService studyRootNetworkService;
     @Autowired
     private StudyRootNetworkService rootNetworkStudyService;
     @Autowired
@@ -258,7 +258,7 @@ class RootNetworkApplicabilityTest {
             .tag(ROOT_NETWORK_TAG_2)
             .build();
         rootNetworkService.insertCreationRequest(studyEntity.getId(), secondRootNetworkInfos, USER_ID);
-        studyService.createRootNetwork(studyEntity.getId(), secondRootNetworkInfos);
+        studyRootNetworkService.createRootNetwork(studyEntity.getId(), secondRootNetworkInfos);
 
         // the node was built while the applicabilities were ignored, it has to be built again now they are not
         assertFalse(studyRepository.findById(studyEntity.getId()).orElseThrow().isMonoRoot());

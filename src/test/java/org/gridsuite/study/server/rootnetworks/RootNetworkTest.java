@@ -159,6 +159,8 @@ class RootNetworkTest {
 
     @MockitoSpyBean
     private StudyService studyService;
+    @Autowired
+    private StudyRootNetworkService studyRootNetworkService;
     @MockitoSpyBean
     private StudyRootNetworkService rootNetworkStudyService;
     @MockitoSpyBean
@@ -885,7 +887,7 @@ class RootNetworkTest {
         UUID rootNetworkUuid = UUID.randomUUID();
         rootNetworkService.insertCreationRequest(studyEntity.getId(), RootNetworkInfos.builder().id(rootNetworkUuid).name("dummyRootNetwork3").tag("RN_3").description("rn3 description").build(),
                 USER_ID);
-        studyService.createRootNetwork(studyEntity.getId(), RootNetworkInfos.builder()
+        studyRootNetworkService.createRootNetwork(studyEntity.getId(), RootNetworkInfos.builder()
             .name(CASE_NAME2)
             .caseInfos(new CaseInfos(CASE_UUID2, CASE_UUID, CASE_NAME2, CASE_FORMAT2))
             .networkInfos(new NetworkInfos(NETWORK_UUID2, NETWORK_ID2))

@@ -6,21 +6,27 @@
  */
 package org.gridsuite.study.server.dependencies;
 
-import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.utils.annotations.MainService;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
 
 import java.lang.reflect.Constructor;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+/**
+ * @author Slimane amar <slimane.amar at rte-france.com>
+ */
 public class ServiceDependenciesTest {
-    private static final Set<Class> MAIN_SERVICES = Set.of(StudyService.class);
+    private static final ClassPathScanningCandidateComponentProvider SERVICES_SCANNER =
+            new ClassPathScanningCandidateComponentProvider(false);
 
     @Test
     void testForbiddenDependencies() {
-        for (Class<?> mainService : MAIN_SERVICES) {
+        for (Class<?> mainService : getMainServices()) {
             for (Constructor<?> constructor : mainService.getDeclaredConstructors()) {
                 for (Class<?> type : constructor.getParameterTypes()) {
                     assertFalse(
@@ -30,5 +36,20 @@ public class ServiceDependenciesTest {
                 }
             }
         }
+    }
+
+    private Set<Class<?>> getMainServices() {
+        SERVICES_SCANNER.addIncludeFilter(new AnnotationTypeFilter(MainService.class));
+        return SERVICES_SCANNER
+                .findCandidateComponents("org.gridsuite.study.server")
+                .stream()
+                .map(beanDefinition -> {
+                    try {
+                        return Class.forName(beanDefinition.getBeanClassName());
+                    } catch (ClassNotFoundException e) {
+                        throw new IllegalStateException(e);
+                    }
+                })
+                .collect(Collectors.toSet());
     }
 }

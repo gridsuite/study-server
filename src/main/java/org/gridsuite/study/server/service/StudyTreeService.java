@@ -13,10 +13,13 @@ import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.AbstractNode;
 import org.gridsuite.study.server.networkmodificationtree.dto.InsertMode;
 import org.gridsuite.study.server.networkmodificationtree.dto.NetworkModificationNode;
+import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeInfoEntity;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
+import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
+import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.dynamicsimulation.DynamicSimulationEventService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
@@ -54,6 +57,8 @@ public class StudyTreeService {
     private final StudyServerExecutionService studyServerExecutionService;
     private final NetworkService networkStoreService;
     private final DynamicSimulationEventService dynamicSimulationEventService;
+    private final NodeRepository nodeRepository;
+    private final NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyTreeService.class);
 
@@ -65,6 +70,8 @@ public class StudyTreeService {
                             RootNetworkNodeInfoService rootNetworkNodeInfoService,
                             StudyServerExecutionService studyServerExecutionService,
                             NetworkService networkStoreService,
+                            NodeRepository nodeRepository,
+                            NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository,
                             DynamicSimulationEventService dynamicSimulationEventService) {
         this.networkModificationTreeService = networkModificationTreeService;
         this.notificationService = notificationService;
@@ -74,6 +81,8 @@ public class StudyTreeService {
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
         this.studyServerExecutionService = studyServerExecutionService;
         this.networkStoreService = networkStoreService;
+        this.nodeRepository = nodeRepository;
+        this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.dynamicSimulationEventService = dynamicSimulationEventService;
     }
 
@@ -260,8 +269,28 @@ public class StudyTreeService {
         notificationService.emitElementUpdated(studyUuid, userId);
     }
 
-    @Transactional
-    public void deleteNodes(UUID studyUuid, List<UUID> nodeIds, boolean deleteChildren, String userId, boolean emitNotification) {
+    public void deleteAllStashedElements(UUID studyId, String userId) {
+        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
+        List<NodeEntity> stashedNodes = new ArrayList<>();
+        List<NodeEntity> notStashedNodes = new ArrayList<>();
+        for (NodeEntity nodeEntity : nodes) {
+            if (nodeEntity.isStashed()) {
+                stashedNodes.add(nodeEntity);
+            } else {
+                notStashedNodes.add(nodeEntity);
+            }
+        }
+
+        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
+                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
+        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
+                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
+                .toList();
+        networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
+        handleDeleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
+    }
+
+    private void handleDeleteNodes(UUID studyUuid, List<UUID> nodeIds, boolean deleteChildren, String userId, boolean emitNotification) {
         removeNodesFromAliases(studyUuid, nodeIds, deleteChildren);
 
         DeleteNodeInfos deleteNodeInfos = new DeleteNodeInfos();
@@ -287,6 +316,11 @@ public class StudyTreeService {
         if (emitNotification) {
             notificationService.emitElementUpdated(studyUuid, userId);
         }
+    }
+
+    @Transactional
+    public void deleteNodes(UUID studyUuid, List<UUID> nodeIds, boolean deleteChildren, String userId, boolean emitNotification) {
+        handleDeleteNodes(studyUuid, nodeIds, deleteChildren, userId, emitNotification);
     }
 
     private void removeNodesFromAliases(UUID studyUuid, List<UUID> nodeIds, boolean removeChildren) {
