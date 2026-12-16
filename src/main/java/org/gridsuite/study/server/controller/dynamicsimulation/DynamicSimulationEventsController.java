@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.dto.dynamicsimulation.event.EventInfos;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
-import org.gridsuite.study.server.service.StudyService;
+import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.dynamicsimulation.DynamicSimulationService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -34,15 +34,16 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.EDIT_EVEN
 @RequestMapping(value = "/" + StudyApi.API_VERSION + "/studies/{studyUuid}/nodes/{nodeUuid}/dynamic-simulation")
 @Tag(name = "Study server - Dynamic simulation events")
 public class DynamicSimulationEventsController {
-    private final StudyService studyService;
     private final DynamicSimulationService dynamicSimulationService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
+    private final NetworkModificationTreeService networkModificationTreeService;
 
-    public DynamicSimulationEventsController(StudyService studyService, DynamicSimulationService dynamicSimulationService,
-                                             NodeActivityRunnerService nodeActivityRunnerService) {
-        this.studyService = studyService;
+    public DynamicSimulationEventsController(DynamicSimulationService dynamicSimulationService,
+                                             NodeActivityRunnerService nodeActivityRunnerService,
+                                             NetworkModificationTreeService networkModificationTreeService) {
         this.dynamicSimulationService = dynamicSimulationService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
+        this.networkModificationTreeService = networkModificationTreeService;
     }
 
     @GetMapping(value = "/events")
@@ -80,7 +81,7 @@ public class DynamicSimulationEventsController {
     public ResponseEntity<Void> createDynamicSimulationEvent(@Parameter(description = "Study UUID") @PathVariable("studyUuid") UUID studyUuid,
                                                              @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid,
                                                              @RequestBody EventInfos event) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         nodeActivityRunnerService.runWith(EDIT_EVENTS, studyUuid, List.of(nodeUuid),
             () -> dynamicSimulationService.createDynamicSimulationEvent(studyUuid, nodeUuid, userId, event));
@@ -96,7 +97,7 @@ public class DynamicSimulationEventsController {
     public ResponseEntity<Void> updateDynamicSimulationEvent(@Parameter(description = "Study UUID") @PathVariable("studyUuid") UUID studyUuid,
                                                              @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid,
                                                              @RequestBody EventInfos event) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         nodeActivityRunnerService.runWith(EDIT_EVENTS, studyUuid, List.of(nodeUuid),
             () -> dynamicSimulationService.updateDynamicSimulationEvent(studyUuid, nodeUuid, userId, event));
@@ -112,7 +113,7 @@ public class DynamicSimulationEventsController {
     public ResponseEntity<Void> deleteDynamicSimulationEvents(@Parameter(description = "Study UUID") @PathVariable("studyUuid") UUID studyUuid,
                                                               @Parameter(description = "Node UUID") @PathVariable("nodeUuid") UUID nodeUuid,
                                                               @Parameter(description = "Dynamic simulation event UUIDs") @RequestParam("eventUuids") List<UUID> eventUuids) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         nodeActivityRunnerService.runWith(EDIT_EVENTS, studyUuid, List.of(nodeUuid),
             () -> dynamicSimulationService.deleteDynamicSimulationEvents(studyUuid, nodeUuid, userId, eventUuids));

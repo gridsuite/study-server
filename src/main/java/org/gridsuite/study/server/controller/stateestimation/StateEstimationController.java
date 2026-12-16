@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
+import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.stateestimation.StateEstimationService;
@@ -47,13 +48,16 @@ public class StateEstimationController {
     private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
     private final StateEstimationService stateEstimationService;
     private final NodeActivityRunnerService nodeActivityRunnerService;
+    private final NetworkModificationTreeService networkModificationTreeService;
 
     public StateEstimationController(StudyService studyService, RootNetworkNodeInfoService rootNetworkNodeInfoService,
-                                     StateEstimationService stateEstimationService, NodeActivityRunnerService nodeActivityRunnerService) {
+                                     StateEstimationService stateEstimationService, NodeActivityRunnerService nodeActivityRunnerService,
+                                     NetworkModificationTreeService networkModificationTreeService) {
         this.studyService = studyService;
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
         this.stateEstimationService = stateEstimationService;
         this.nodeActivityRunnerService = nodeActivityRunnerService;
+        this.networkModificationTreeService = networkModificationTreeService;
     }
 
     @PostMapping(value = "/run")
@@ -64,7 +68,7 @@ public class StateEstimationController {
                                                    @PathVariable("rootNetworkUuid") UUID rootNetworkUuid,
                                                    @Parameter(description = "nodeUuid") @PathVariable("nodeUuid") UUID nodeUuid,
                                                    @RequestParam(name = "debug", required = false, defaultValue = "false") boolean debug) {
-        studyService.assertIsNodeNotReadOnly(nodeUuid);
+        networkModificationTreeService.assertIsNodeNotReadOnly(nodeUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         QuotaRunner.runComputationWithQuota(studyService, STATE_ESTIMATION, userId, quotaId ->
             nodeActivityRunnerService.runWith(COMPUTE, studyUuid, rootNetworkUuid, List.of(nodeUuid),
@@ -102,7 +106,7 @@ public class StateEstimationController {
         if (request.getParameterMap().containsKey(QUERY_PARAM_FILTERS) || request.getParameterMap().containsKey(QUERY_PARAM_SORT)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only global filters are supported on state estimation measurements");
         }
-        studyService.assertIsRootNetworkAndNodeInStudy(studyUuid, rootNetworkUuid, nodeUuid);
+        networkModificationTreeService.assertIsRootNetworkAndNodeInStudy(studyUuid, rootNetworkUuid, nodeUuid);
         String measurements = stateEstimationService.getStateEstimationMeasurements(nodeUuid, rootNetworkUuid, globalFilters);
         return measurements != null ? ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(measurements) :
                 ResponseEntity.noContent().build();
