@@ -270,24 +270,28 @@ public class StudyTreeService {
     }
 
     public void deleteAllStashedElements(UUID studyId, String userId) {
-        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
-        List<NodeEntity> stashedNodes = new ArrayList<>();
-        List<NodeEntity> notStashedNodes = new ArrayList<>();
-        for (NodeEntity nodeEntity : nodes) {
-            if (nodeEntity.isStashed()) {
-                stashedNodes.add(nodeEntity);
-            } else {
-                notStashedNodes.add(nodeEntity);
+        try {
+            List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
+            List<NodeEntity> stashedNodes = new ArrayList<>();
+            List<NodeEntity> notStashedNodes = new ArrayList<>();
+            for (NodeEntity nodeEntity : nodes) {
+                if (nodeEntity.isStashed()) {
+                    stashedNodes.add(nodeEntity);
+                } else {
+                    notStashedNodes.add(nodeEntity);
+                }
             }
-        }
 
-        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
-                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
-        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
-                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
-                .toList();
-        networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
-        handleDeleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
+            List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
+                    .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
+            List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
+                    .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
+                    .toList();
+            networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
+            handleDeleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
+        } catch (Exception e) {
+            LOGGER.error("Error while deleting stashed elements", e);
+        }
     }
 
     private void handleDeleteNodes(UUID studyUuid, List<UUID> nodeIds, boolean deleteChildren, String userId, boolean emitNotification) {

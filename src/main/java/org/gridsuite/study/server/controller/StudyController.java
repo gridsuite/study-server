@@ -148,11 +148,7 @@ public class StudyController {
     @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> unloadStudy(@PathVariable("studyUuid") UUID studyUuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        try {
-            studyTreeService.deleteAllStashedElements(studyUuid, userId);
-        } catch (Exception e) {
-            LOGGER.error("Error while deleting stashed elements", e);
-        }
+        studyTreeService.deleteAllStashedElements(studyUuid, userId);
         studyRootNetworkService.unloadStudy(studyUuid, userId);
         return ResponseEntity.ok().build();
     }
