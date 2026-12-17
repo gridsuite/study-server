@@ -132,6 +132,30 @@ class WorkspaceConfigTest {
     }
 
     @Test
+    void testReplaceWorkspace() throws Exception {
+        StudyEntity studyEntity = insertStudy();
+        UUID sourceWorkspaceId = UUID.randomUUID();
+        String configServerUrl = "/v1/workspaces/" + WORKSPACE_ID + "/replace";
+
+        wireMockServer.stubFor(WireMock.put(WireMock.urlPathEqualTo(configServerUrl))
+                .willReturn(WireMock.noContent()));
+
+        mockMvc.perform(put("/v1/studies/{studyUuid}/workspaces/{workspaceId}/replace", studyEntity.getId(), WORKSPACE_ID)
+                        .param("duplicateFrom", sourceWorkspaceId.toString())
+                        .header("clientId", "client-1"))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        Message<byte[]> message = TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION, 1000);
+        assertEquals(studyEntity.getId(), message.getHeaders().get(NotificationService.HEADER_STUDY_UUID));
+        assertEquals(NotificationService.UPDATE_WORKSPACE_RENAMED, message.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals("client-1", message.getHeaders().get(NotificationService.HEADER_CLIENT_ID));
+        assertEquals(WORKSPACE_ID.toString(), new String(message.getPayload()));
+        wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlPathEqualTo(configServerUrl))
+                .withQueryParam("duplicateFrom", WireMock.equalTo(sourceWorkspaceId.toString())));
+    }
+
+    @Test
     void testGetPanels() throws Exception {
         StudyEntity studyEntity = insertStudy();
         String configServerUrl = "/v1/workspaces-configs/" + WORKSPACES_CONFIG_UUID + "/workspaces/" + WORKSPACE_ID + "/panels";
