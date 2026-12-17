@@ -7,7 +7,10 @@
 
 package org.gridsuite.study.server.service.shortcircuit;
 
-import org.gridsuite.study.server.dto.*;
+import org.gridsuite.study.server.dto.ComputationType;
+import org.gridsuite.study.server.dto.ReportInfos;
+import org.gridsuite.study.server.dto.UserProfileInfos;
+import org.gridsuite.study.server.dto.VariantInfos;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
@@ -15,9 +18,9 @@ import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.UserAdminService;
-import org.gridsuite.study.server.service.asymmetricalload.AsymmetricalLoadService;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -36,9 +39,9 @@ import static org.gridsuite.study.server.dto.ComputationType.SHORT_CIRCUIT_ONE_B
  */
 
 @Service
+@MainService
 public class ShortCircuitService extends AbstractComputationService {
     private final ShortCircuitRestService shortCircuitRestService;
-    private final AsymmetricalLoadService asymmetricalLoadService;
 
     protected ShortCircuitService(StudyRepository studyRepository,
                                   ComputationParametersService computationParametersService,
@@ -47,12 +50,10 @@ public class ShortCircuitService extends AbstractComputationService {
                                   ShortCircuitRestService shortCircuitServicerRest,
                                   NetworkModificationTreeService networkModificationTreeService,
                                   UserAdminService userAdminService,
-                                  RootNetworkService rootNetworkService,
-                                  AsymmetricalLoadService asymmetricalLoadService) {
+                                  RootNetworkService rootNetworkService) {
         super(studyRepository, notificationService, networkModificationTreeService, rootNetworkNodeInfoService,
             rootNetworkService, computationParametersService, userAdminService);
         this.shortCircuitRestService = shortCircuitServicerRest;
-        this.asymmetricalLoadService = asymmetricalLoadService;
     }
 
     @Transactional
@@ -107,7 +108,7 @@ public class ShortCircuitService extends AbstractComputationService {
                 SHORT_CIRCUIT,
                 List.of(this::invalidateShortCircuitStatusOnAllNodes,
                         rootNetworkNodeInfoService::invalidatePccMinStatusOnAllNodes,
-                        asymmetricalLoadService::invalidateAsymmetricalLoadStatusOnAllNodes),
+                        rootNetworkNodeInfoService::invalidateAsymmetricalLoadStatusOnAllNodes),
                 NotificationService.UPDATE_TYPE_SHORT_CIRCUIT_STATUS,
                 NotificationService.UPDATE_TYPE_ONE_BUS_SHORT_CIRCUIT_STATUS,
                 NotificationService.UPDATE_TYPE_PCC_MIN_STATUS
@@ -128,7 +129,7 @@ public class ShortCircuitService extends AbstractComputationService {
                 SHORT_CIRCUIT,
                 List.of(this::invalidateShortCircuitStatusOnAllNodes,
                         rootNetworkNodeInfoService::invalidatePccMinStatusOnAllNodes,
-                        asymmetricalLoadService::invalidateAsymmetricalLoadStatusOnAllNodes),
+                        rootNetworkNodeInfoService::invalidateAsymmetricalLoadStatusOnAllNodes),
                 NotificationService.UPDATE_TYPE_SHORT_CIRCUIT_STATUS,
                 NotificationService.UPDATE_TYPE_ONE_BUS_SHORT_CIRCUIT_STATUS,
                 NotificationService.UPDATE_TYPE_PCC_MIN_STATUS

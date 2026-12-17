@@ -42,6 +42,7 @@ import org.gridsuite.study.server.service.shortcircuit.ShortCircuitRestService;
 import org.gridsuite.study.server.service.shortcircuit.ShortcircuitAnalysisType;
 import org.gridsuite.study.server.service.voltageinit.VoltageInitRestService;
 import org.gridsuite.study.server.utils.ElementType;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Pageable;
@@ -56,6 +57,8 @@ import org.springframework.web.util.UriUtils;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -70,6 +73,7 @@ import static org.gridsuite.study.server.service.StudyService.STUDY_NOT_FOUND;
  */
 
 @Service
+@MainService
 public class StudyRootNetworkService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyRootNetworkService.class);
@@ -181,6 +185,22 @@ public class StudyRootNetworkService {
         return networkModificationTreeService.getAllNetworkModificationNodeInfos(studyUuid).stream()
                 .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
                 .toList();
+    }
+
+    public void unloadStudy(UUID studyUuid, String userId) {
+        AtomicReference<Long> startTime = new AtomicReference<>();
+        startTime.set(System.nanoTime());
+        rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
+            try {
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
+                invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
+            } catch (Exception e) {
+                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
+                LOGGER.error("Error while invalidating study root network", e);
+            }
+        });
+        LOGGER.trace("Study {} nodes builds deleted and root node invalidated in : {} milliseconds", studyUuid, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime.get()));
     }
 
     @Transactional
@@ -512,6 +532,37 @@ public class StudyRootNetworkService {
     }
 
     @Transactional
+    public void createRootNetwork(@NonNull UUID studyUuid, @NonNull RootNetworkInfos rootNetworkInfos) {
+        StudyEntity studyEntity = getStudy(studyUuid);
+        Optional<RootNetworkRequestEntity> rootNetworkCreationRequestEntityOpt = rootNetworkService.getRootNetworkRequest(rootNetworkInfos.getId());
+        if (rootNetworkCreationRequestEntityOpt.isPresent()) {
+            rootNetworkInfos.setName(rootNetworkCreationRequestEntityOpt.get().getName());
+            rootNetworkInfos.setTag(rootNetworkCreationRequestEntityOpt.get().getTag());
+            rootNetworkInfos.setDescription(rootNetworkCreationRequestEntityOpt.get().getDescription());
+            rootNetworkService.createRootNetwork(studyEntity, rootNetworkInfos);
+            rootNetworkService.deleteRootNetworkRequest(rootNetworkCreationRequestEntityOpt.get());
+            //update study entity to multi root
+            if (studyEntity.isMonoRoot()) {
+                studyEntity.setMonoRoot(false);
+                invalidatePreviousRootNetworkNodeTree(studyEntity);
+            }
+            networkModificationRestService.addRootNetworkTag(getStudyModificationGroupUuids(studyUuid), rootNetworkInfos.getTag());
+        } else {
+            rootNetworkService.deleteRootNetworks(studyEntity, List.of(rootNetworkInfos));
+        }
+        notificationService.emitRootNetworksUpdated(studyUuid);
+    }
+
+    /**
+     * The nodes built while the study was mono root network ignored the applicabilities, so they have to be built
+     * again now that these are taken into account.
+     */
+    private void invalidatePreviousRootNetworkNodeTree(StudyEntity studyEntity) {
+        UUID rootNodeUuid = networkModificationTreeService.getStudyRootNodeUuid(studyEntity.getId());
+        networkModificationTreeService.invalidateNodeTree(studyEntity.getId(), rootNodeUuid, studyEntity.getFirstRootNetwork().getId());
+    }
+
+    @Transactional
     public RootNetworkRequestInfos createRootNetworkRequest(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId) {
         rootNetworkService.assertCanCreateRootNetwork(studyUuid, rootNetworkInfos.getName(), rootNetworkInfos.getTag());
         if (rootNetworkInfos.getTag() != null) {
@@ -555,16 +606,11 @@ public class StudyRootNetworkService {
 
     @Transactional
     public void modifyRootNetwork(UUID studyUuid, RootNetworkInfos rootNetworkInfos, String userId) {
-        handleInvalidateStudyRootNetwork(studyUuid, rootNetworkInfos.getId(), userId, true);
+        invalidateStudyRootNetwork(studyUuid, rootNetworkInfos.getId(), userId, true);
         updateRootNetworkBasicInfos(studyUuid, rootNetworkInfos, true, userId);
     }
 
-    @Transactional
-    public void invalidateStudyRootNetwork(UUID studyUuid, UUID rootNetworkUuid, String userId, boolean updateCase) {
-        handleInvalidateStudyRootNetwork(studyUuid, rootNetworkUuid, userId, updateCase);
-    }
-
-    private void handleInvalidateStudyRootNetwork(UUID studyUuid, UUID rootNetworkUuid, String userId, boolean updateCase) {
+    private void invalidateStudyRootNetwork(UUID studyUuid, UUID rootNetworkUuid, String userId, boolean updateCase) {
         rootNetworkService.assertIsRootNetworkInStudy(studyUuid, rootNetworkUuid);
         var rootNodeUuid = networkModificationTreeService.getStudyRootNodeUuid(studyUuid);
         // First we unbuild all nodes
