@@ -378,9 +378,14 @@ public class StudyRootNetworkService {
         Map<String, String> additionalParameters = new HashMap<>();
         additionalParameters.put(InfoTypeParameters.QUERY_PARAM_DC_POWERFACTOR, String.valueOf(loadFlowParameters.getDcPowerFactor()));
         switch (elementType.toLowerCase()) {
-            case "branch" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
+            case "branch" -> {
+                additionalParameters.put(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
+                additionalParameters.put(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchBus()));
+            }
             case "line" -> {
                 additionalParameters.put(
                         InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
@@ -389,9 +394,14 @@ public class StudyRootNetworkService {
                         InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
                         String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineBus()));
             }
-            case "two_windings_transformer" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
+            case "two_windings_transformer" -> {
+                additionalParameters.put(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
+                additionalParameters.put(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtBus()));
+            }
             case "generator" -> {
                 additionalParameters.put(
                         InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
@@ -400,9 +410,26 @@ public class StudyRootNetworkService {
                         InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
                         String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorBus()));
             }
-            case "battery" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal()));
+            case "battery" -> {
+                additionalParameters.put(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal()));
+                additionalParameters.put(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryBus()));
+            }
+            case "load" -> additionalParameters.put(
+                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLoadBus()));
+            case "static_var_compensator" -> additionalParameters.put(
+                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadSvcBus()));
+            case "shunt_compensator" -> additionalParameters.put(
+                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadShuntBus()));
+            case "busbar_section" -> additionalParameters.put(
+                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusbarSectionBus()));
             case "bus" -> additionalParameters.put(
                     InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
                     String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusNetworkComponents()));
@@ -667,6 +694,9 @@ public class StudyRootNetworkService {
         optionalParameters.get(String.valueOf(ElementType.BRANCH)).put(
                 InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
                 String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
+        optionalParameters.get(String.valueOf(ElementType.BRANCH)).put(
+                InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchBus()));
         optionalParameters.get(String.valueOf(ElementType.LINE)).put(
                 InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
                 String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineOperationalLimitGroup()));
@@ -676,6 +706,9 @@ public class StudyRootNetworkService {
         optionalParameters.get(String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER)).put(
                 InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
                 String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
+        optionalParameters.get(String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER)).put(
+                InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtBus()));
         optionalParameters.put(String.valueOf(ElementType.GENERATOR),
                 Map.of(
                         InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
@@ -685,7 +718,25 @@ public class StudyRootNetworkService {
         optionalParameters.put(String.valueOf(ElementType.BATTERY),
                 Map.of(
                         InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal())));
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal()),
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryBus())));
+        optionalParameters.put(String.valueOf(ElementType.LOAD),
+                Map.of(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLoadBus())));
+        optionalParameters.put(String.valueOf(ElementType.STATIC_VAR_COMPENSATOR),
+                Map.of(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadSvcBus())));
+        optionalParameters.put(String.valueOf(ElementType.SHUNT_COMPENSATOR),
+                Map.of(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadShuntBus())));
+        optionalParameters.put(String.valueOf(ElementType.BUSBAR_SECTION),
+                Map.of(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusbarSectionBus())));
         optionalParameters.put(String.valueOf(ElementType.BUS),
                 Map.of(
                         InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
