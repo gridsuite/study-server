@@ -25,9 +25,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -156,6 +159,7 @@ public class ReportService {
         return getSearchTermMatchesInMultipleFilteredLogs(List.of(reportId), severityLevels, messageFilter, searchTerm, pageSize);
     }
 
+    /** Builds a strictly encoded report-server URI while preserving the message-filter decoding contract. */
     public String getSearchTermMatchesInMultipleFilteredLogs(
         @NonNull List<UUID> reportIds,
         Set<String> severityLevels,
@@ -163,25 +167,30 @@ public class ReportService {
         @NonNull String searchTerm,
         int pageSize
     ) {
-        var uriBuilder = reportIds.size() == 1
-            ? UriComponentsBuilder.fromPath("{id}/logs/search")
-            : UriComponentsBuilder.fromPath("logs/search").queryParam("reportIds", reportIds);
+        Map<String, Object> uriVariables = new HashMap<>();
+        var uriBuilder = UriComponentsBuilder.fromUriString(this.getReportsServerURI());
+        if (reportIds.size() == 1) {
+            uriBuilder.path("{id}/logs/search");
+            uriVariables.put("id", reportIds.getFirst());
+        } else {
+            uriBuilder.path("logs/search").queryParam("reportIds", reportIds);
+        }
 
-        uriBuilder.queryParam("searchTerm", searchTerm)
+        uriBuilder.queryParam("searchTerm", "{searchTerm}")
                 .queryParam("pageSize", pageSize);
+        uriVariables.put("searchTerm", searchTerm);
 
         if (severityLevels != null && !severityLevels.isEmpty()) {
             uriBuilder.queryParam(QUERY_PARAM_REPORT_SEVERITY_LEVEL, severityLevels);
         }
         if (!StringUtil.isBlank(messageFilter)) {
-            uriBuilder.queryParam(QUERY_PARAM_MESSAGE_FILTER, URLEncoder.encode(messageFilter, StandardCharsets.UTF_8));
+            uriBuilder.queryParam(QUERY_PARAM_MESSAGE_FILTER, "{message}");
+            uriVariables.put("message", URLEncoder.encode(messageFilter, StandardCharsets.UTF_8));
         }
 
-        var path = reportIds.size() == 1
-            ? uriBuilder.buildAndExpand(reportIds.get(0)).toUriString()
-            : uriBuilder.buildAndExpand().toUriString();
+        URI uri = uriBuilder.encode().buildAndExpand(uriVariables).toUri();
 
-        return restClient.get().uri(this.getReportsServerURI() + path)
+        return restClient.get().uri(uri)
             .headers(headers -> headers.setContentType(MediaType.APPLICATION_JSON))
             .retrieve().body(String.class);
     }
