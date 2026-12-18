@@ -21,7 +21,7 @@ import java.util.Map;
 public class EmbeddedElasticsearch {
 
     private static final String ES_DOCKER_IMAGE_NAME = "docker.elastic.co/elasticsearch/elasticsearch";
-    private static final String ES_DOCKER_IMAGE_VERSION = "8.19.10";
+    private static final String ES_DOCKER_IMAGE_VERSION = "9.2.8"; // springboot compatibility matrix https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html
 
     private static ElasticsearchContainer elasticsearchContainer;
 

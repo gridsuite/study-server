@@ -12,19 +12,18 @@ import lombok.ToString;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.amqp.autoconfigure.RabbitAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationImportFilter;
 import org.springframework.boot.autoconfigure.AutoConfigurationMetadata;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration;
-import org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchDataAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchRepositoriesAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
-import org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchClientAutoConfiguration;
-import org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchRestClientAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.liquibase.LiquibaseAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.data.elasticsearch.autoconfigure.DataElasticsearchAutoConfiguration;
+import org.springframework.boot.data.elasticsearch.autoconfigure.DataElasticsearchRepositoriesAutoConfiguration;
+import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
+import org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchClientAutoConfiguration;
+import org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchRestClientAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.liquibase.autoconfigure.LiquibaseAutoConfiguration;
 import org.springframework.cloud.stream.config.BindingServiceConfiguration;
 import org.springframework.cloud.stream.function.FunctionConfiguration;
 import org.springframework.context.EnvironmentAware;
@@ -59,17 +58,16 @@ public class ExcludeSpringBootTestComponents implements AutoConfigurationImportF
         if (environment.getProperty(DisableJpa.DISABLE_PROPERTY_NAME, Boolean.class, Boolean.FALSE)) {
             LOGGER.debug("Disabling SQL & JPA Autoconfiguration");
             autoConfigDisable.add(DataSourceAutoConfiguration.class.getName());
-            autoConfigDisable.add(JpaRepositoriesAutoConfiguration.class.getName());
+            autoConfigDisable.add(DataJpaRepositoriesAutoConfiguration.class.getName());
             autoConfigDisable.add(HibernateJpaAutoConfiguration.class.getName());
             autoConfigDisable.add(LiquibaseAutoConfiguration.class.getName());
-            autoConfigDisable.add(CacheAutoConfiguration.class.getName());
         }
         if (environment.getProperty(DisableElasticsearch.DISABLE_PROPERTY_NAME, Boolean.class, Boolean.FALSE)) {
             LOGGER.debug("Disabling ElasticSearch Autoconfiguration");
             autoConfigDisable.add(ElasticsearchClientAutoConfiguration.class.getName());
-            autoConfigDisable.add(ElasticsearchDataAutoConfiguration.class.getName());
+            autoConfigDisable.add(DataElasticsearchAutoConfiguration.class.getName());
             autoConfigDisable.add(ElasticsearchRestClientAutoConfiguration.class.getName());
-            autoConfigDisable.add(ElasticsearchRepositoriesAutoConfiguration.class.getName());
+            autoConfigDisable.add(DataElasticsearchRepositoriesAutoConfiguration.class.getName());
         }
         if (environment.getProperty(DisableCloudStream.DISABLE_PROPERTY_NAME, Boolean.class, Boolean.FALSE)) {
             LOGGER.debug("Disabling AMQP Autoconfiguration");
