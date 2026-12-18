@@ -77,7 +77,7 @@ public class WorkspaceService {
 
     @Transactional
     public void replaceWorkspace(UUID studyUuid, UUID workspaceId, UUID sourceWorkspaceId, String clientId) {
-        getStudy(studyUuid);
+        getWorkspace(studyUuid, workspaceId);
         studyConfigService.replaceWorkspace(workspaceId, sourceWorkspaceId);
         notificationService.emitWorkspaceUpdated(studyUuid, workspaceId, clientId);
     }
