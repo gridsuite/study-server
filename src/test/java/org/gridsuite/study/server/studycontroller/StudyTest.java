@@ -30,9 +30,12 @@ import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.utils.MatcherReport;
 import org.gridsuite.study.server.utils.TestUtils;
+import org.gridsuite.study.server.utils.wiremock.ReportLogSearchWireMockVerifier;
 import org.gridsuite.study.server.utils.wiremock.WireMockUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -611,24 +614,101 @@ class StudyTest extends StudyTestBase {
         wireMockStubs.verifyGetReport();
     }
 
-    @Test
-    void testGetSearchTermMatchesInFilteredLogs() throws Exception {
+    /** Verifies search-term forwarding independently of the message filter. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "French",
+        "|x|",
+        "2 French branch(es) have r > |x| (may cause numerical issues)",
+        "A&B",
+        "A+B",
+        "100%",
+        "%41",
+        "#test",
+        "a=b",
+        "{test}",
+        "répartition",
+        "A\\B",
+        "logs/search",
+        ": euro"
+    })
+    void testGetSearchTermMatchesInFilteredLogs(String searchTerm) throws Exception {
         UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
         UUID rootNodeUuid = getRootNodeUuid(studyUuid);
         UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        String reportPath = "/v1/reports/" + REPORT_ID + "/logs/search";
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(reportPath))
+            .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .withBody(mapper.writeValueAsString(List.of()))));
 
-        wireMockStubs.stubGetReportsLogs(mapper.writeValueAsString(REPORT_PAGE));
-
-        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search?reportId=" + REPORT_ID + "&searchTerm=testTerm&pageSize=10", studyUuid,
-                firstRootNetworkUuid, rootNodeUuid))
+        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search",
+                studyUuid, firstRootNetworkUuid, rootNodeUuid)
+                .param("reportId", REPORT_ID.toString())
+                .param("searchTerm", searchTerm)
+                .param("pageSize", "10")
+                .param("severityLevels", "WARN", "INFO"))
             .andExpect(status().isOk());
-        wireMockStubs.verifyGetReportLogsSearchWithReportId(REPORT_ID.toString(), "testTerm", 10);
 
-        //test with severityFilter and messageFilter param
-        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search?reportId=" + REPORT_ID
-                + "&searchTerm=testTerm&pageSize=10&severityLevels=WARN&message=testMsgFilter", studyUuid, firstRootNetworkUuid, rootNodeUuid))
+        ReportLogSearchWireMockVerifier.verifyGetRequest(wireMockServer, reportPath, Map.of(
+            "searchTerm", List.of(searchTerm),
+            "pageSize", List.of("10"),
+            "severityLevels", List.of("WARN", "INFO")
+        ));
+    }
+
+    /** Verifies that the individual-report route preserves the message-filter encoding contract. */
+    @Test
+    void testGetSearchTermMatchesInFilteredLogsWithMessageFilter() throws Exception {
+        UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
+        UUID rootNodeUuid = getRootNodeUuid(studyUuid);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        String reportPath = "/v1/reports/" + REPORT_ID + "/logs/search";
+        String messageFilter = "A&B + %41 {filter} répartition";
+
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(reportPath))
+            .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .withBody(mapper.writeValueAsString(List.of()))));
+
+        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search",
+                studyUuid, firstRootNetworkUuid, rootNodeUuid)
+                .param("reportId", REPORT_ID.toString())
+                .param("searchTerm", "French")
+                .param("pageSize", "10")
+                .param("severityLevels", "WARN", "INFO")
+                .param("message", messageFilter))
             .andExpect(status().isOk());
-        wireMockStubs.verifyGetReportLogsSearchWithReportId(REPORT_ID.toString(), "testTerm", 10, "WARN", "testMsgFilter");
+
+        ReportLogSearchWireMockVerifier.verifyGetRequest(wireMockServer, reportPath, Map.of(
+            "searchTerm", List.of("French"),
+            "pageSize", List.of("10"),
+            "severityLevels", List.of("WARN", "INFO"),
+            "message", List.of(URLEncoder.encode(messageFilter, StandardCharsets.UTF_8))
+        ));
+    }
+
+    /** Verifies that absent optional filters produce no extra report-server query parameters. */
+    @Test
+    void testGetSearchTermMatchesInFilteredLogsWithoutOptionalFilters() throws Exception {
+        UUID studyUuid = createStudyWithStubs("userId", CASE_UUID);
+        UUID rootNodeUuid = getRootNodeUuid(studyUuid);
+        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
+        String reportPath = "/v1/reports/" + REPORT_ID + "/logs/search";
+
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(reportPath))
+            .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .withBody(mapper.writeValueAsString(List.of()))));
+
+        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/report/logs/search",
+                studyUuid, firstRootNetworkUuid, rootNodeUuid)
+                .param("reportId", REPORT_ID.toString())
+                .param("searchTerm", "French")
+                .param("pageSize", "10"))
+            .andExpect(status().isOk());
+
+        ReportLogSearchWireMockVerifier.verifyGetRequest(wireMockServer, reportPath, Map.of(
+            "searchTerm", List.of("French"),
+            "pageSize", List.of("10")
+        ));
     }
 
     private UUID createStudyWithDuplicateCase(String userId, UUID caseUuid) throws Exception {
