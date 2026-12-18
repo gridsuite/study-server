@@ -153,25 +153,19 @@ public class SpreadsheetParametersEntity {
             }
         }
         final BusLoadingSpreadsheetParameters loadParams = dto.getLoad();
-        if (loadParams != null) {
-            if (loadParams.getBus() != null && this.spreadsheetLoadLoadBus != loadParams.getBus()) {
-                modified = true;
-                this.spreadsheetLoadLoadBus = loadParams.getBus();
-            }
+        if (loadParams != null && loadParams.getBus() != null && this.spreadsheetLoadLoadBus != loadParams.getBus()) {
+            modified = true;
+            this.spreadsheetLoadLoadBus = loadParams.getBus();
         }
         final BusLoadingSpreadsheetParameters svcParams = dto.getStaticVarCompensator();
-        if (svcParams != null) {
-            if (svcParams.getBus() != null && this.spreadsheetLoadSvcBus != svcParams.getBus()) {
-                modified = true;
-                this.spreadsheetLoadSvcBus = svcParams.getBus();
-            }
+        if (svcParams != null && svcParams.getBus() != null && this.spreadsheetLoadSvcBus != svcParams.getBus()) {
+            modified = true;
+            this.spreadsheetLoadSvcBus = svcParams.getBus();
         }
         final BusLoadingSpreadsheetParameters busbarSectionParams = dto.getBusbarSection();
-        if (busbarSectionParams != null) {
-            if (busbarSectionParams.getBus() != null && this.spreadsheetLoadBusbarSectionBus != busbarSectionParams.getBus()) {
-                modified = true;
-                this.spreadsheetLoadBusbarSectionBus = busbarSectionParams.getBus();
-            }
+        if (busbarSectionParams != null && busbarSectionParams.getBus() != null && this.spreadsheetLoadBusbarSectionBus != busbarSectionParams.getBus()) {
+            modified = true;
+            this.spreadsheetLoadBusbarSectionBus = busbarSectionParams.getBus();
         }
         final BusSpreadsheetParameters busParams = dto.getBus();
         if (busParams != null) {
