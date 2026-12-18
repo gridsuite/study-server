@@ -70,6 +70,10 @@ public class SpreadsheetParametersEntity {
     @Default
     private boolean spreadsheetLoadSvcBus = false;
 
+    @Column(name = "sp_load_shunt_bus", nullable = false, columnDefinition = "boolean default false")
+    @Default
+    private boolean spreadsheetLoadShuntBus = false;
+
     @Column(name = "sp_load_busbar_section_bus", nullable = false, columnDefinition = "boolean default false")
     @Default
     private boolean spreadsheetLoadBusbarSectionBus = false;
@@ -87,6 +91,7 @@ public class SpreadsheetParametersEntity {
             new RegulatingEquipmentSpreadsheetParameters(this.spreadsheetLoadBatteryRegulatingTerminal, this.spreadsheetLoadBatteryBus),
             new BusLoadingSpreadsheetParameters(this.spreadsheetLoadLoadBus),
             new BusLoadingSpreadsheetParameters(this.spreadsheetLoadSvcBus),
+            new BusLoadingSpreadsheetParameters(this.spreadsheetLoadShuntBus),
             new BusLoadingSpreadsheetParameters(this.spreadsheetLoadBusbarSectionBus),
             new BusSpreadsheetParameters(this.spreadsheetLoadBusNetworkComponents)
         );
@@ -161,6 +166,11 @@ public class SpreadsheetParametersEntity {
         if (svcParams != null && svcParams.getBus() != null && this.spreadsheetLoadSvcBus != svcParams.getBus()) {
             modified = true;
             this.spreadsheetLoadSvcBus = svcParams.getBus();
+        }
+        final BusLoadingSpreadsheetParameters shuntParams = dto.getShuntCompensator();
+        if (shuntParams != null && shuntParams.getBus() != null && this.spreadsheetLoadShuntBus != shuntParams.getBus()) {
+            modified = true;
+            this.spreadsheetLoadShuntBus = shuntParams.getBus();
         }
         final BusLoadingSpreadsheetParameters busbarSectionParams = dto.getBusbarSection();
         if (busbarSectionParams != null && busbarSectionParams.getBus() != null && this.spreadsheetLoadBusbarSectionBus != busbarSectionParams.getBus()) {

@@ -17,6 +17,9 @@
             <column defaultValueBoolean="false" name="sp_load_svc_bus" type="boolean">
                 <constraints nullable="false"/>
             </column>
+            <column defaultValueBoolean="false" name="sp_load_shunt_bus" type="boolean">
+                <constraints nullable="false"/>
+            </column>
             <column defaultValueBoolean="false" name="sp_load_busbar_section_bus" type="boolean">
                 <constraints nullable="false"/>
             </column>

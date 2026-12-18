@@ -424,6 +424,9 @@ public class StudyRootNetworkService {
             case "static_var_compensator" -> additionalParameters.put(
                     InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
                     String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadSvcBus()));
+            case "shunt_compensator" -> additionalParameters.put(
+                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadShuntBus()));
             case "busbar_section" -> additionalParameters.put(
                     InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
                     String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusbarSectionBus()));
@@ -726,6 +729,10 @@ public class StudyRootNetworkService {
                 Map.of(
                         InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
                         String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadSvcBus())));
+        optionalParameters.put(String.valueOf(ElementType.SHUNT_COMPENSATOR),
+                Map.of(
+                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
+                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadShuntBus())));
         optionalParameters.put(String.valueOf(ElementType.BUSBAR_SECTION),
                 Map.of(
                         InfoTypeParameters.QUERY_PARAM_LOAD_BUS,

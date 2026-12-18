@@ -28,6 +28,7 @@ class SpreadsheetParametersEntityTest {
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadBatteryBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadLoadBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadSvcBus());
+        assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadShuntBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadBusbarSectionBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadBusNetworkComponents());
     }
@@ -47,6 +48,7 @@ class SpreadsheetParametersEntityTest {
             .spreadsheetLoadBatteryBus(true)
             .spreadsheetLoadLoadBus(true)
             .spreadsheetLoadSvcBus(true)
+            .spreadsheetLoadShuntBus(true)
             .spreadsheetLoadBusbarSectionBus(true)
             .spreadsheetLoadBusNetworkComponents(true)
             .build();
@@ -62,6 +64,7 @@ class SpreadsheetParametersEntityTest {
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadBatteryBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadLoadBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadSvcBus());
+        assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadShuntBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadBusbarSectionBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadBusNetworkComponents());
     }
@@ -81,6 +84,7 @@ class SpreadsheetParametersEntityTest {
             .spreadsheetLoadBatteryBus(true)
             .spreadsheetLoadLoadBus(true)
             .spreadsheetLoadSvcBus(true)
+            .spreadsheetLoadShuntBus(true)
             .spreadsheetLoadBusbarSectionBus(true)
             .spreadsheetLoadBusNetworkComponents(true)
             .build();
@@ -98,6 +102,7 @@ class SpreadsheetParametersEntityTest {
         assertTrue(spreadsheetParameters.getBattery().getBus());
         assertTrue(spreadsheetParameters.getLoad().getBus());
         assertTrue(spreadsheetParameters.getStaticVarCompensator().getBus());
+        assertTrue(spreadsheetParameters.getShuntCompensator().getBus());
         assertTrue(spreadsheetParameters.getBusbarSection().getBus());
         assertTrue(spreadsheetParameters.getBus().getNetworkComponents());
     }
@@ -124,6 +129,7 @@ class SpreadsheetParametersEntityTest {
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadBatteryBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadLoadBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadSvcBus());
+        assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadShuntBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadBusbarSectionBus());
         assertFalse(spreadsheetParametersEntity.isSpreadsheetLoadBusNetworkComponents());
     }
@@ -139,6 +145,7 @@ class SpreadsheetParametersEntityTest {
             .battery(SpreadsheetParameters.RegulatingEquipmentSpreadsheetParameters.builder().regulatingTerminal(true).bus(true).build())
             .load(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
             .staticVarCompensator(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
+            .shuntCompensator(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
             .busbarSection(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
             .bus(SpreadsheetParameters.BusSpreadsheetParameters.builder().networkComponents(true).build())
             .build();
@@ -156,6 +163,7 @@ class SpreadsheetParametersEntityTest {
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadBatteryBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadLoadBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadSvcBus());
+        assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadShuntBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadBusbarSectionBus());
         assertTrue(spreadsheetParametersEntity.isSpreadsheetLoadBusNetworkComponents());
     }
@@ -230,6 +238,7 @@ class SpreadsheetParametersEntityTest {
             .battery(SpreadsheetParameters.RegulatingEquipmentSpreadsheetParameters.builder().bus(true).build())
             .load(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
             .staticVarCompensator(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
+            .shuntCompensator(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
             .busbarSection(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(true).build())
             .build();
         assertTrue(entity.update(enableBuses));
@@ -241,6 +250,7 @@ class SpreadsheetParametersEntityTest {
         assertTrue(entity.isSpreadsheetLoadBatteryRegulatingTerminal());
         assertTrue(entity.isSpreadsheetLoadLoadBus());
         assertTrue(entity.isSpreadsheetLoadSvcBus());
+        assertTrue(entity.isSpreadsheetLoadShuntBus());
         assertTrue(entity.isSpreadsheetLoadBusbarSectionBus());
         assertFalse(entity.update(enableBuses));
 
@@ -250,6 +260,7 @@ class SpreadsheetParametersEntityTest {
             .battery(SpreadsheetParameters.RegulatingEquipmentSpreadsheetParameters.builder().bus(false).build())
             .load(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(false).build())
             .staticVarCompensator(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(false).build())
+            .shuntCompensator(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(false).build())
             .busbarSection(SpreadsheetParameters.BusLoadingSpreadsheetParameters.builder().bus(false).build())
             .build();
         assertTrue(entity.update(disableBuses));
@@ -258,6 +269,7 @@ class SpreadsheetParametersEntityTest {
         assertFalse(entity.isSpreadsheetLoadBatteryBus());
         assertFalse(entity.isSpreadsheetLoadLoadBus());
         assertFalse(entity.isSpreadsheetLoadSvcBus());
+        assertFalse(entity.isSpreadsheetLoadShuntBus());
         assertFalse(entity.isSpreadsheetLoadBusbarSectionBus());
         assertTrue(entity.isSpreadsheetLoadBranchOperationalLimitGroup());
         assertTrue(entity.isSpreadsheetLoadTwtOperationalLimitGroup());

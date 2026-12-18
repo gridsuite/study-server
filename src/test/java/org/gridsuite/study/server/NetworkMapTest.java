@@ -905,6 +905,41 @@ class NetworkMapTest {
     }
 
     @Test
+    void testShuntCompensatorBusParameters() throws Exception {
+        networkMapService.setNetworkMapServerBaseUri(wireMockServer.baseUrl());
+        StudyEntity study = insertDummyStudy(server, UUID.fromString(NETWORK_UUID_STRING), CASE_UUID);
+        UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(study.getId());
+        UUID nodeUuid = getRootNode(study.getId()).getChildren().stream().findFirst().orElseThrow().getId();
+        String parametersUrl = "/v1/studies/{studyUuid}/spreadsheet/parameters";
+        mockMvc.perform(get(parametersUrl, study.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.SHUNT_COMPENSATOR.bus").value(false));
+
+        for (boolean enabled : new boolean[]{true, false}) {
+            mockMvc.perform(put(parametersUrl, study.getId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"SHUNT_COMPENSATOR\":{\"bus\":" + enabled + "}}"))
+                .andExpect(status().isNoContent());
+            mockMvc.perform(get(parametersUrl, study.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.SHUNT_COMPENSATOR.bus").value(enabled));
+
+            UUID stubId = wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo("/v1/networks/" + NETWORK_UUID_STRING + "/elements"))
+                .withQueryParam("optionalParameters[loadBus]", WireMock.equalTo(String.valueOf(enabled)))
+                .willReturn(WireMock.okJson("[]"))).getId();
+            mockMvc.perform(post("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/network/elements",
+                    study.getId(), rootNetworkUuid, nodeUuid)
+                    .queryParam("elementType", "SHUNT_COMPENSATOR")
+                    .queryParam("infoType", "TAB")
+                    .contentType(MediaType.APPLICATION_JSON).content("[]"))
+                .andExpect(status().isOk());
+            WireMockUtils.verifyPostRequest(wireMockServer, stubId, "/v1/networks/" + NETWORK_UUID_STRING + "/elements",
+                Map.of("optionalParameters[loadBus]", WireMock.equalTo(String.valueOf(enabled))));
+        }
+        TestUtils.getRequestsDone(2, server);
+    }
+
+    @Test
     void testBusbarSectionBusParameters() throws Exception {
         networkMapService.setNetworkMapServerBaseUri(wireMockServer.baseUrl());
         StudyEntity study = insertDummyStudy(server, UUID.fromString(NETWORK_UUID_STRING), CASE_UUID);
@@ -954,6 +989,7 @@ class NetworkMapTest {
         studyEntity.getSpreadsheetParameters().setSpreadsheetLoadBatteryBus(true);
         studyEntity.getSpreadsheetParameters().setSpreadsheetLoadLoadBus(true);
         studyEntity.getSpreadsheetParameters().setSpreadsheetLoadSvcBus(true);
+        studyEntity.getSpreadsheetParameters().setSpreadsheetLoadShuntBus(true);
         studyEntity.getSpreadsheetParameters().setSpreadsheetLoadBusbarSectionBus(true);
         studyRepository.save(studyEntity);
 
@@ -979,6 +1015,9 @@ class NetworkMapTest {
     "loadBus": "true"
   },
   "STATIC_VAR_COMPENSATOR": {
+    "loadBus": "true"
+  },
+  "SHUNT_COMPENSATOR": {
     "loadBus": "true"
   },
   "BUSBAR_SECTION": {

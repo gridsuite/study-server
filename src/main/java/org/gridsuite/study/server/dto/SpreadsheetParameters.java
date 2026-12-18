@@ -52,6 +52,10 @@ public class SpreadsheetParameters {
     @JsonInclude(Include.NON_EMPTY)
     private BusLoadingSpreadsheetParameters staticVarCompensator;
 
+    @JsonProperty("SHUNT_COMPENSATOR")
+    @JsonInclude(Include.NON_EMPTY)
+    private BusLoadingSpreadsheetParameters shuntCompensator;
+
     @JsonProperty("BUSBAR_SECTION")
     @JsonInclude(Include.NON_EMPTY)
     private BusLoadingSpreadsheetParameters busbarSection;
