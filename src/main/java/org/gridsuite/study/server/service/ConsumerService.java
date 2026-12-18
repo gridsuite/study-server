@@ -272,7 +272,8 @@ public class ConsumerService {
         try {
             switch (caseImportAction) {
                 case STUDY_CREATION ->
-                    insertStudy(studyUuid, userId, networkInfos, caseInfos, importParameters, importReportUuid);
+                    insertStudy(studyUuid, userId, networkInfos, caseInfos, importParameters, importReportUuid,
+                        receiver.getLoadflowParametersUuid(), receiver.getModificationInfos());
                 case ROOT_NETWORK_CREATION -> studyService.createRootNetwork(studyUuid, RootNetworkInfos.builder()
                     .id(rootNetworkUuid)
                     .caseInfos(caseInfos)
@@ -306,7 +307,8 @@ public class ConsumerService {
     }
 
     private void insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
-                             Map<String, Object> importParameters, UUID importReportUuid) {
+                             Map<String, Object> importParameters, UUID importReportUuid,
+                             UUID loadflowParametersUuid, List<org.gridsuite.study.server.dto.modification.ModificationInfo> modificationInfos) {
         UserProfileInfos userProfileInfos = studyService.getUserProfile(userId);
 
         ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos);
@@ -317,6 +319,13 @@ public class ConsumerService {
         studyService.insertStudy(studyUuid, userId, networkInfos, caseInfos, computationParameterUUIDs,
             networkVisualizationParametersUuid, spreadsheetConfigCollectionUuid, workspacesConfigUuid,
             importParameters, importReportUuid);
+        if (loadflowParametersUuid != null) {
+            UUID duplicatedLoadflowParametersUuid = loadFlowRestService.duplicateParameters(loadflowParametersUuid);
+            studyService.setLoadFlowParametersUuid(studyUuid, duplicatedLoadflowParametersUuid);
+        }
+        if (modificationInfos != null && !modificationInfos.isEmpty()) {
+            networkModificationService.initializeStudyModifications(studyUuid, modificationInfos, userId);
+        }
     }
 
     @Bean

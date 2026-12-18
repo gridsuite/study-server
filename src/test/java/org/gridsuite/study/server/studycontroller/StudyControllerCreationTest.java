@@ -16,15 +16,25 @@ import org.gridsuite.study.server.ContextConfigurationWithTestChannel;
 import org.gridsuite.study.server.dto.ElementAttributes;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.caseimport.CaseImportReceiver;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyCreationRequestEntity;
 import org.gridsuite.study.server.repository.StudyCreationRequestRepository;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
-import org.gridsuite.study.server.service.*;
+import org.gridsuite.study.server.service.CaseService;
+import org.gridsuite.study.server.service.ConsumerService;
+import org.gridsuite.study.server.service.DirectoryService;
+import org.gridsuite.study.server.service.NetworkConversionService;
+import org.gridsuite.study.server.service.NetworkModificationTreeService;
+import org.gridsuite.study.server.service.ReportService;
+import org.gridsuite.study.server.service.RootNetworkService;
+import org.gridsuite.study.server.service.StudyConfigService;
+import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.dynamicsecurityanalysis.DynamicSecurityAnalysisRestService;
 import org.gridsuite.study.server.service.loadflow.LoadFlowRestService;
+import org.gridsuite.study.server.service.networkmodification.NetworkModificationService;
 import org.gridsuite.study.server.service.securityanalysis.SecurityAnalysisRestService;
 import org.gridsuite.study.server.service.sensitivityanalysis.SensitivityAnalysisRestService;
 import org.gridsuite.study.server.service.shortcircuit.ShortCircuitRestService;
@@ -51,16 +61,32 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
-import java.util.*;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.gridsuite.study.server.StudyConstants.*;
+import static org.gridsuite.study.server.StudyConstants.CASE_FORMAT;
+import static org.gridsuite.study.server.StudyConstants.DELIMITER;
+import static org.gridsuite.study.server.StudyConstants.HEADER_EXPORT_INFOS;
+import static org.gridsuite.study.server.StudyConstants.HEADER_IMPORT_PARAMETERS;
+import static org.gridsuite.study.server.StudyConstants.HEADER_RECEIVER;
+import static org.gridsuite.study.server.StudyConstants.HEADER_USER_ID;
+import static org.gridsuite.study.server.StudyConstants.QUERY_PARAM_NETWORK_UUID;
 import static org.gridsuite.study.server.notification.NotificationService.HEADER_UPDATE_TYPE;
 import static org.gridsuite.study.server.service.NetworkModificationTreeService.FIRST_VARIANT_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +113,8 @@ class StudyControllerCreationTest {
     private DirectoryService directoryService;
     @MockitoSpyBean
     private StudyService studyService;
+    @MockitoSpyBean
+    private NetworkModificationService networkModificationService;
     @MockitoBean
     private ReportService reportService;
 
@@ -215,6 +243,40 @@ class StudyControllerCreationTest {
 
         assertStudyCreationFinishedMessageReceived(studyUuid, userId);
         assertTrue(studyRepository.findById(studyUuid).isPresent());
+    }
+
+    @Test
+    void testConsumeCaseImportSucceededWithLoadflowParametersAndModifications() throws JsonProcessingException {
+        UUID studyUuid = UUID.randomUUID();
+        UUID caseUuid = UUID.randomUUID();
+        UUID loadflowParametersUuid = UUID.randomUUID();
+        UUID duplicatedLoadflowParametersUuid = UUID.randomUUID();
+        UUID sourceModificationUuid = UUID.randomUUID();
+        String userId = "userId";
+        List<ModificationInfo> modificationInfos = List.of(new ModificationInfo(sourceModificationUuid, "Initial description", true));
+        CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, null, caseUuid, caseUuid, UUID.randomUUID(), userId,
+            System.nanoTime(), CaseImportAction.STUDY_CREATION, loadflowParametersUuid, modificationInfos);
+        MessageHeaders messageHeaders = new MessageHeaders(Map.of(
+            HEADER_USER_ID, userId,
+            QUERY_PARAM_NETWORK_UUID, UUID.randomUUID().toString(),
+            "networkId", "networkId",
+            CASE_FORMAT, "UCTE",
+            "caseName", "nameOfCase",
+            HEADER_IMPORT_PARAMETERS, Map.of(),
+            HEADER_RECEIVER, mapper.writeValueAsString(receiver)));
+        studyCreationRequestRepository.save(new StudyCreationRequestEntity(studyUuid, "firstRootNetworkName"));
+        doReturn(duplicatedLoadflowParametersUuid).when(loadFlowRestService).duplicateParameters(loadflowParametersUuid);
+        doNothing().when(networkModificationService).initializeStudyModifications(studyUuid, modificationInfos, userId);
+        UUID disableCaseExpirationStub = wireMockStubs.caseServer.stubDisableCaseExpiration(caseUuid.toString());
+
+        consumerService.consumeCaseImportSucceeded().accept(MessageBuilder.createMessage("", messageHeaders));
+        wireMockStubs.caseServer.verifyDisableCaseExpiration(disableCaseExpirationStub, caseUuid.toString());
+
+        assertStudyCreationFinishedMessageReceived(studyUuid, userId);
+
+        StudyEntity study = studyRepository.findById(studyUuid).orElseThrow();
+        assertEquals(duplicatedLoadflowParametersUuid, study.getLoadFlowParametersUuid());
+        verify(networkModificationService).initializeStudyModifications(studyUuid, modificationInfos, userId);
     }
 
     @Test

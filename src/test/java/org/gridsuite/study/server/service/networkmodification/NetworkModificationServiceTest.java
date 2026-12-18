@@ -117,6 +117,19 @@ class NetworkModificationServiceTest {
     }
 
     @Test
+    void testUpdateNetworkModificationDescription() {
+        UUID modificationUuid = UUID.randomUUID();
+        String expectedUrl = NETWORK_MODIFICATION_SERVER_URI + "/v1/network-modifications/" + modificationUuid + "/name-and-description";
+        var requestSpec = restClient.put().uri(expectedUrl);
+        makeFluent(requestSpec);
+
+        networkModificationService.updateNetworkModificationDescription(modificationUuid, "description", USER_ID);
+
+        verify(requestSpec).body("{\"activated\":null,\"description\":\"description\",\"type\":null}");
+        assertHeaders(requestSpec, Map.of(HEADER_USER_ID, USER_ID));
+    }
+
+    @Test
     void testUpdateNetworkModificationsActivation() {
         UUID firstUuid = UUID.randomUUID();
         UUID secondUuid = UUID.randomUUID();

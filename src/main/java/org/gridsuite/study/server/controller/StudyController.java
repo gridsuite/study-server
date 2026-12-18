@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.dto.*;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.dto.modification.ModificationType;
 import org.gridsuite.study.server.dto.networkexport.ExportNetworkStatus;
 import org.gridsuite.study.server.dto.studyexport.TreeExportInfos;
@@ -129,6 +130,22 @@ public class StudyController {
         caseService.assertCaseExists(caseUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, importParameters, duplicateCase, caseFormat, firstRootNetworkName);
+        return ResponseEntity.ok().body(createStudy);
+    }
+
+    @PostMapping(value = "/studies")
+    @Operation(summary = "Create a study from an existing case with loadflow parameters and modifications")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "The id of the network imported"),
+        @ApiResponse(responseCode = "409", description = "The study already exists or the case doesn't exist")})
+    @PreAuthorize("@authorizationService.canRead(#caseUuid)")
+    public ResponseEntity<BasicStudyInfos> createStudy(@RequestParam("studyUuid") UUID studyUuid,
+                                                       @RequestParam(value = "caseUuid") UUID caseUuid,
+                                                       @RequestParam(value = "loadflowParametersUuid") UUID loadflowParametersUuid,
+                                                       @RequestBody List<ModificationInfo> modificationInfos) {
+        caseService.assertCaseExists(caseUuid);
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, loadflowParametersUuid, modificationInfos);
         return ResponseEntity.ok().body(createStudy);
     }
 

@@ -236,6 +236,30 @@ public class StudyService {
         return basicStudyInfos;
     }
 
+    public BasicStudyInfos createStudy(UUID caseUuid, String userId, UUID studyUuid, UUID loadflowParametersUuid,
+                                       List<ModificationInfo> modificationInfos) {
+        BasicStudyInfos basicStudyInfos = StudyService.toBasicStudyInfos(insertStudyCreationRequest(userId, studyUuid, null));
+        UUID caseUuidToUse = caseUuid;
+        try {
+            caseUuidToUse = caseService.duplicateCase(caseUuid, true);
+
+            RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder()
+                .caseInfos(new CaseInfos(caseUuidToUse, caseUuid, null, caseService.getCaseFormat(caseUuid)))
+                .build();
+            networkConversionService.persistNetwork(rootNetworkInfos, basicStudyInfos.getId(), NetworkModificationTreeService.FIRST_VARIANT_ID,
+                userId, UUID.randomUUID(), Map.of(), CaseImportAction.STUDY_CREATION, loadflowParametersUuid, modificationInfos);
+        } catch (Exception e) {
+            self.deleteStudyIfNotCreationInProgress(basicStudyInfos.getId(), userId);
+            throw e;
+        }
+        return basicStudyInfos;
+    }
+
+    @Transactional
+    public void setLoadFlowParametersUuid(UUID studyUuid, UUID loadflowParametersUuid) {
+        getStudy(studyUuid).setLoadFlowParametersUuid(loadflowParametersUuid);
+    }
+
     @Transactional
     public void deleteRootNetworkRequest(UUID rootNetworkInCreationUuid) {
         Optional<RootNetworkRequestEntity> rootNetworkCreationRequestEntityOpt = rootNetworkService.getRootNetworkRequest(rootNetworkInCreationUuid);

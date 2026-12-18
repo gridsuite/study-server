@@ -286,6 +286,15 @@ public class NetworkModificationTreeService {
         return newNode;
     }
 
+    @Transactional
+    public NetworkModificationNode createNode(@NonNull UUID studyUuid, @NonNull UUID nodeId,
+                                              @NonNull NetworkModificationNode nodeInfo, @NonNull InsertMode insertMode,
+                                              String userId) {
+        StudyEntity study = studyRepository.findById(studyUuid)
+            .orElseThrow(() -> new StudyException(NOT_FOUND, "Study not found"));
+        return createNode(study, nodeId, nodeInfo, insertMode, userId);
+    }
+
     private NetworkModificationNode duplicateNode(@NonNull StudyEntity targetStudy, @NonNull UUID referenceNodeId, @NonNull NetworkModificationNode newNodeInfo,
             @NonNull InsertMode insertMode) {
         // create new node
