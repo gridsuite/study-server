@@ -6,10 +6,13 @@
  */
 package org.gridsuite.study.server;
 
+import org.gridsuite.study.server.dto.BasicStudyInfos;
 import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.QuotaState;
 import org.gridsuite.study.server.dto.QuotaType;
+import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.BuildStatus;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
@@ -53,6 +56,10 @@ class StudyServiceTest {
     private NodeRepository nodeRepository;
     @Autowired
     private StudyService studyService;
+    @MockitoSpyBean
+    private CaseService caseService;
+    @MockitoSpyBean
+    private NetworkConversionService networkConversionService;
     @Autowired
     private StudyRootNetworkService rootNetworkStudyService;
     @Autowired
@@ -120,6 +127,31 @@ class StudyServiceTest {
         // 1 to check how many children will be built, then 1 for each built children
         verify(userAdminService, times(1)).getUserQuotaState(userId);
         verify(networkModificationTreeService, times(1)).countBuiltNodes(studyUuid, rootNetworkUuid);
+    }
+
+    @Test
+    void testCreateStudyWithLoadflowParametersAndModifications() {
+        UUID caseUuid = UUID.randomUUID();
+        UUID duplicatedCaseUuid = UUID.randomUUID();
+        UUID studyUuid = UUID.randomUUID();
+        UUID loadflowParametersUuid = UUID.randomUUID();
+        UUID modificationUuid = UUID.randomUUID();
+        String userId = "userId";
+        List<ModificationInfo> modificationInfos = List.of(new ModificationInfo(modificationUuid, "description", true));
+
+        doReturn(duplicatedCaseUuid).when(caseService).duplicateCase(caseUuid, true);
+        doReturn("UCTE").when(caseService).getCaseFormat(caseUuid);
+        doNothing().when(networkConversionService).persistNetwork(any(), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
+            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION), eq(loadflowParametersUuid), eq(modificationInfos));
+
+        BasicStudyInfos result = studyService.createStudy(caseUuid, userId, studyUuid, loadflowParametersUuid, modificationInfos);
+
+        assertEquals(studyUuid, result.getId());
+        verify(caseService).duplicateCase(caseUuid, true);
+        verify(caseService).getCaseFormat(caseUuid);
+        verify(networkConversionService).persistNetwork(argThat(infos -> infos.getCaseInfos().getCaseUuid().equals(duplicatedCaseUuid)
+                && infos.getCaseInfos().getCaseFormat().equals("UCTE")), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
+            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION), eq(loadflowParametersUuid), eq(modificationInfos));
     }
 
     @Test
