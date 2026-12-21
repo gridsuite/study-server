@@ -13,7 +13,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.computation.ComputationParameterUUIDs;
-import org.gridsuite.study.server.dto.modification.*;
+import org.gridsuite.study.server.dto.modification.NetworkModificationResult;
 import org.gridsuite.study.server.dto.studyexport.NodeTreeExportInfos;
 import org.gridsuite.study.server.dto.studyexport.RootNetworkExportInfos;
 import org.gridsuite.study.server.dto.studyexport.TreeExportInfos;
@@ -26,14 +26,12 @@ import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModifi
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.*;
-import org.gridsuite.study.server.repository.networkmodificationtree.NetworkModificationNodeInfoRepository;
-import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkRequestEntity;
 import org.gridsuite.study.server.repository.voltageinit.StudyVoltageInitParametersEntity;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
-import org.gridsuite.study.server.service.voltageinit.VoltageInitRestService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +47,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-import static org.gridsuite.study.server.error.StudyBusinessErrorCode.*;
+import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
 
 /**
  * @author Abdelsalem Hedhili <abdelsalem.hedhili at rte-france.com>
@@ -58,12 +56,11 @@ import static org.gridsuite.study.server.error.StudyBusinessErrorCode.*;
  */
 @SuppressWarnings("checkstyle:RegexpSingleline")
 @Service
+@MainService
 public class StudyService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyService.class);
     public static final String STUDY_NOT_FOUND = "Study not found";
-    private final NodeRepository nodeRepository;
-    private final NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository;
 
     NotificationService notificationService;
 
@@ -83,8 +80,6 @@ public class StudyService {
     private final FilterService filterService;
     private final CaseService caseService;
     private final RootNetworkService rootNetworkService;
-    private final StudyRootNetworkService studyRootNetworkService;
-    private final StudyTreeService studyTreeService;
 
     private final ComputationParametersService computationParametersService;
     private final DynamicMappingService dynamicMappingService;
@@ -135,21 +130,14 @@ public class StudyService {
             NetworkConversionService networkConversionService,
             CaseService caseService,
             DynamicMappingService dynamicMappingService,
-            VoltageInitRestService voltageInitService,
             StudyConfigService studyConfigService,
             NadConfigService nadConfigService,
             FilterService filterService,
             @Lazy StudyService studyService,
             RootNetworkService rootNetworkService,
-            RootNetworkNodeInfoService rootNetworkNodeInfoService,
             ComputationParametersService computationParametersService,
-            WorkspaceService workspaceService,
-            NodeRepository nodeRepository,
-            NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository,
-            StudyRootNetworkService studyRootNetworkService,
-            StudyTreeService studyTreeService) {
+            WorkspaceService workspaceService) {
         this.studyRepository = studyRepository;
-        this.networkModificationNodeInfoRepository = networkModificationNodeInfoRepository;
         this.studyCreationRequestRepository = studyCreationRequestRepository;
         this.networkModificationRestService = networkModificationRestService;
         this.userAdminService = userAdminService;
@@ -167,9 +155,6 @@ public class StudyService {
         this.filterService = filterService;
         this.self = studyService;
         this.rootNetworkService = rootNetworkService;
-        this.nodeRepository = nodeRepository;
-        this.studyRootNetworkService = studyRootNetworkService;
-        this.studyTreeService = studyTreeService;
         this.computationParametersService = computationParametersService;
         this.workspaceService = workspaceService;
     }
@@ -266,79 +251,6 @@ public class StudyService {
         if (rootNetworkCreationRequestEntityOpt.isPresent()) {
             rootNetworkService.deleteRootNetworkRequest(rootNetworkCreationRequestEntityOpt.get());
         }
-    }
-
-    @Transactional
-    public void createRootNetwork(@NonNull UUID studyUuid, @NonNull RootNetworkInfos rootNetworkInfos) {
-        StudyEntity studyEntity = getStudy(studyUuid);
-        Optional<RootNetworkRequestEntity> rootNetworkCreationRequestEntityOpt = rootNetworkService.getRootNetworkRequest(rootNetworkInfos.getId());
-        if (rootNetworkCreationRequestEntityOpt.isPresent()) {
-            rootNetworkInfos.setName(rootNetworkCreationRequestEntityOpt.get().getName());
-            rootNetworkInfos.setTag(rootNetworkCreationRequestEntityOpt.get().getTag());
-            rootNetworkInfos.setDescription(rootNetworkCreationRequestEntityOpt.get().getDescription());
-            rootNetworkService.createRootNetwork(studyEntity, rootNetworkInfos);
-            rootNetworkService.deleteRootNetworkRequest(rootNetworkCreationRequestEntityOpt.get());
-            //update study entity to multi root
-            if (studyEntity.isMonoRoot()) {
-                studyEntity.setMonoRoot(false);
-                invalidatePreviousRootNetworkNodeTree(studyEntity);
-            }
-            networkModificationRestService.addRootNetworkTag(getStudyModificationGroupUuids(studyUuid), rootNetworkInfos.getTag());
-        } else {
-            rootNetworkService.deleteRootNetworks(studyEntity, List.of(rootNetworkInfos));
-        }
-        notificationService.emitRootNetworksUpdated(studyUuid);
-    }
-
-    /**
-     * The nodes built while the study was mono root network ignored the applicabilities, so they have to be built
-     * again now that these are taken into account.
-     */
-    private void invalidatePreviousRootNetworkNodeTree(StudyEntity studyEntity) {
-        UUID rootNodeUuid = networkModificationTreeService.getStudyRootNodeUuid(studyEntity.getId());
-        networkModificationTreeService.invalidateNodeTree(studyEntity.getId(), rootNodeUuid, studyEntity.getFirstRootNetwork().getId());
-    }
-
-    public void unloadStudy(UUID studyUuid, String userId) {
-        AtomicReference<Long> startTime = new AtomicReference<>();
-        startTime.set(System.nanoTime());
-        try {
-            deleteAllStashedElements(studyUuid, userId);
-        } catch (Exception e) {
-            LOGGER.error("Error while deleting stashed elements", e);
-        }
-        rootNetworkService.getStudyRootNetworkIds(studyUuid).forEach(rnId -> {
-            try {
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADING);
-                studyRootNetworkService.invalidateStudyRootNetwork(studyUuid, rnId, userId, false);
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.UNLOADED);
-            } catch (Exception e) {
-                rootNetworkService.updateNetworkLoadStatus(rnId, RootNetworkLoadStatus.LOADED);
-                LOGGER.error("Error while invalidating study root network", e);
-            }
-        });
-        LOGGER.trace("Study {} nodes builds deleted and root node invalidated in : {} milliseconds", studyUuid, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime.get()));
-    }
-
-    public void deleteAllStashedElements(UUID studyId, String userId) {
-        List<NodeEntity> nodes = nodeRepository.findAllByStudyId(studyId);
-        List<NodeEntity> stashedNodes = new ArrayList<>();
-        List<NodeEntity> notStashedNodes = new ArrayList<>();
-        for (NodeEntity nodeEntity : nodes) {
-            if (nodeEntity.isStashed()) {
-                stashedNodes.add(nodeEntity);
-            } else {
-                notStashedNodes.add(nodeEntity);
-            }
-        }
-
-        List<NetworkModificationNodeInfoEntity> networkModificationNodeInfos = networkModificationNodeInfoRepository
-                .findAllById(notStashedNodes.stream().map(NodeEntity::getIdNode).toList());
-        List<UUID> notStashedModificationGroupUuids = networkModificationNodeInfos.stream()
-                .map(NetworkModificationNodeInfoEntity::getModificationGroupUuid)
-                .toList();
-        networkModificationRestService.deleteStashedModificationsFromGroups(notStashedModificationGroupUuids, userId);
-        studyTreeService.deleteNodes(studyId, stashedNodes.stream().map(NodeEntity::getIdNode).toList(), true, userId, false);
     }
 
     public SharedModificationsWriteAccess getSharedModificationsWriteAccess(UUID studyUuid, String userId) {
@@ -1071,6 +983,10 @@ public class StudyService {
             studyEntity.setComputationResultFiltersUuid(computationResultFiltersId);
         }
         return computationResultFiltersId;
+    }
+
+    public String getSpreadsheetConfig(UUID configUuid) {
+        return studyConfigService.getSpreadsheetConfig(configUuid);
     }
 
     public void renameSpreadsheetConfig(UUID studyUuid, UUID configUuid, String newName) {

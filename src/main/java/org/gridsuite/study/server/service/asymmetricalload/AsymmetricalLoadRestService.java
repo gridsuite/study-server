@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.asymmetricalload;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.PccMinStatus;
 import org.gridsuite.study.server.dto.ReportInfos;
@@ -23,6 +22,7 @@ import org.gridsuite.study.server.service.common.ComputationParameters;
 import org.gridsuite.study.server.utils.ResultParameters;
 import org.gridsuite.study.server.utils.StudyUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.*;
@@ -60,10 +60,10 @@ public class AsymmetricalLoadRestService extends AbstractComputationRestService 
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public AsymmetricalLoadRestService(RemoteServicesProperties remoteServicesProperties,
+    public AsymmetricalLoadRestService(@Value("${gridsuite.services.pcc-min-server.base-uri:http://pcc-min-server/}") String pccMinServerBaseUri,
                                        RemoteServicesInspector remoteServicesInspector,
                                        ObjectMapper objectMapper, RestClient restClient) {
-        super(remoteServicesProperties.getServiceUri("pcc-min-server"), restClient, remoteServicesInspector, PCC_MIN_SERVER);
+        super(pccMinServerBaseUri, restClient, remoteServicesInspector, PCC_MIN_SERVER);
         this.objectMapper = objectMapper;
     }
 

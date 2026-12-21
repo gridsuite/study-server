@@ -8,7 +8,6 @@ package org.gridsuite.study.server.service.dynamicsimulation;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.dynamicsimulation.DynamicSimulationStatus;
 import org.gridsuite.study.server.dto.dynamicsimulation.event.EventInfos;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
@@ -19,7 +18,9 @@ import org.gridsuite.study.server.service.client.util.ParameterTestUtils;
 import org.gridsuite.study.server.utils.assertions.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -40,6 +41,7 @@ import static org.gridsuite.study.server.service.dynamicsimulation.DynamicSimula
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@ExtendWith(MockitoExtension.class)
 class DynamicSimulationRestServiceTest extends AbstractWireMockRestClientTest {
 
     private static final UUID ROOT_NETWORK_UUID = UUID.randomUUID();
@@ -68,9 +70,6 @@ class DynamicSimulationRestServiceTest extends AbstractWireMockRestClientTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
-
     @Mock
     private RemoteServicesInspector remoteServicesInspector;
 
@@ -80,8 +79,7 @@ class DynamicSimulationRestServiceTest extends AbstractWireMockRestClientTest {
     @BeforeEach
     void setup() {
         // config client
-        remoteServicesProperties.setServiceUri("dynamic-simulation-server", initMockWebServer());
-        dynamicSimulationRestService = new DynamicSimulationRestService(remoteServicesProperties, remoteServicesInspector, restClient, objectMapper, timeSeriesClient);
+        dynamicSimulationRestService = new DynamicSimulationRestService(initMockWebServer(), remoteServicesInspector, restClient, objectMapper, timeSeriesClient);
     }
 
     @Test

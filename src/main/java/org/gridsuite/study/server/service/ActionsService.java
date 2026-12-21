@@ -13,8 +13,8 @@ package org.gridsuite.study.server.service;
 
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.ContingencyCount;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -41,8 +41,8 @@ public class ActionsService {
     @Setter
     private String actionsServerBaseUri;
 
-    public ActionsService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.actionsServerBaseUri = remoteServicesProperties.getServiceUri("actions-server");
+    public ActionsService(@Value("${gridsuite.services.actions-server.base-uri:http://actions-server/}") String actionsServerBaseUri, RestClient restClient) {
+        this.actionsServerBaseUri = actionsServerBaseUri;
         this.restClient = restClient;
     }
 

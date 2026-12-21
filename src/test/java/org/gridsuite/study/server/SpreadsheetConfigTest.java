@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -36,8 +36,10 @@ import java.util.UUID;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -76,6 +78,24 @@ class SpreadsheetConfigTest {
         wireMockServer.start();
         String baseUrlWireMock = wireMockServer.baseUrl();
         studyConfigService.setStudyConfigServerBaseUri(baseUrlWireMock);
+    }
+
+    @Test
+    void testGetSpreadsheetConfig() throws Exception {
+        StudyEntity studyEntity = insertStudy();
+        String configServerUrl = "/v1/spreadsheet-configs/" + SPREADSHEET_CONFIG_UUID;
+        String responseBody = "{\"id\":\"" + SPREADSHEET_CONFIG_UUID + "\",\"name\":\"config\"}";
+
+        UUID stubId = wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(configServerUrl))
+                .willReturn(WireMock.okJson(responseBody))).getId();
+
+        MvcResult result = mockMvc.perform(get("/v1/studies/{studyUuid}/spreadsheet-config/{configUuid}", studyEntity.getId(), SPREADSHEET_CONFIG_UUID))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andReturn();
+
+        JSONAssert.assertEquals(responseBody, result.getResponse().getContentAsString(), JSONCompareMode.STRICT);
+        WireMockUtils.verifyGetRequest(wireMockServer, stubId, configServerUrl, Map.of());
     }
 
     @Test

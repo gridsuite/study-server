@@ -274,7 +274,7 @@ public class ConsumerService {
                 case STUDY_CREATION ->
                     insertStudy(studyUuid, userId, networkInfos, caseInfos, importParameters, importReportUuid,
                         receiver.getLoadflowParametersUuid(), receiver.getModificationInfos());
-                case ROOT_NETWORK_CREATION -> studyService.createRootNetwork(studyUuid, RootNetworkInfos.builder()
+                case ROOT_NETWORK_CREATION -> studyRootNetworkService.createRootNetwork(studyUuid, RootNetworkInfos.builder()
                     .id(rootNetworkUuid)
                     .caseInfos(caseInfos)
                     .reportUuid(importReportUuid)

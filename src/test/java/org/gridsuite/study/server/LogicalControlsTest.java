@@ -41,8 +41,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -475,12 +475,10 @@ class LogicalControlsTest {
     @MethodSource("logicalControlsFetchErrors")
     void testGetLogicalControlFetchError(IOException cause, HttpStatus expectedStatus, String expectedReason) {
         UUID resultUuid = UUID.randomUUID();
-        RemoteServicesProperties remoteServicesProperties = mock(RemoteServicesProperties.class);
-        when(remoteServicesProperties.getServiceUri("state-estimation-server")).thenReturn(wireMockServer.baseUrl());
         RestClient restClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         ResourceAccessException error = new ResourceAccessException("Fetch failed", cause);
         when(restClient.get().uri(any(URI.class)).retrieve().body(String.class)).thenThrow(error);
-        LogicalControlsRestService service = new LogicalControlsRestService(remoteServicesProperties, remoteServicesInspector, objectMapper, restClient);
+        LogicalControlsRestService service = new LogicalControlsRestService(wireMockServer.baseUrl(), remoteServicesInspector, objectMapper, restClient);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
             () -> service.getLogicalControlsResult(resultUuid, UUID.fromString(NETWORK_UUID_STRING), VARIANT_ID, null));
