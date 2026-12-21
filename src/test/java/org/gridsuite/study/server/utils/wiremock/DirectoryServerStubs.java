@@ -35,6 +35,15 @@ public class DirectoryServerStubs {
         this.wireMock = wireMock;
     }
 
+    public void stubGetUserCasesCount(String userId, int count) {
+        wireMock.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/users/" + userId + "/cases/count"))
+            .willReturn(WireMock.ok().withHeader("content-type", "application/json").withBody(String.valueOf(count))));
+    }
+
+    public void verifyGetUserCasesCount(String userId) {
+        WireMockUtilsCriteria.verifyGetRequest(wireMock, "/v1/users/" + userId + "/cases/count", Map.of());
+    }
+
     public void stubElementExists(UUID directoryUuid, String elementName, String type, int status) {
 
         UriComponentsBuilder pathBuilder = UriComponentsBuilder.fromPath(DIRECTORY_URI + "/{directoryUuid}/elements/{elementName}/types/{type}");

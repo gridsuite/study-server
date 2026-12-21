@@ -13,8 +13,8 @@ import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.filter.globalfilter.GlobalFilter;
 import org.gridsuite.filter.utils.EquipmentType;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -53,8 +53,8 @@ public class FilterService {
     private String baseUri;
 
     @Autowired
-    public FilterService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.baseUri = remoteServicesProperties.getServiceUri("filter-server");
+    public FilterService(@Value("${gridsuite.services.filter-server.base-uri:http://filter-server/}") String filterServerBaseUri, RestClient restClient) {
+        this.baseUri = filterServerBaseUri;
         this.restClient = restClient;
     }
 

@@ -43,7 +43,7 @@ public abstract class AbstractComputationRestService extends AbstractRestClientS
         if (service == null || !service.isOptional()) {
             return false;
         }
-        return !servicesInspector.isServiceUp(service);
+        return !servicesInspector.isServiceUp(serviceName.serviceName(), service);
     }
 
     protected void callWithOptionalServer(Runnable request) {

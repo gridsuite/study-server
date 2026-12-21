@@ -6,18 +6,19 @@
  */
 package org.gridsuite.study.server.controller;
 
+import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.apache.http.HttpHost;
-import org.elasticsearch.client.RestClient;
+import org.apache.hc.core5.http.HttpHost;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.supervision.SupervisionStudyInfos;
 import org.gridsuite.study.server.elasticsearch.EquipmentInfosService;
 import org.gridsuite.study.server.service.RootNetworkService;
+import org.gridsuite.study.server.service.StudyRootNetworkService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.SupervisionService;
 import org.springframework.http.MediaType;
@@ -43,15 +44,21 @@ public class SupervisionController {
 
     private final EquipmentInfosService equipmentInfosService;
 
-    private final RestClient restClient;
+    private final Rest5Client restClient;
+    private final StudyRootNetworkService rootNetworkStudyService;
 
-    public SupervisionController(SupervisionService supervisionService, StudyService studyService, RootNetworkService rootNetworkService, EquipmentInfosService equipmentInfosService, RestClient
-            restClient) {
+    public SupervisionController(SupervisionService supervisionService,
+                                 StudyService studyService,
+                                 RootNetworkService rootNetworkService,
+                                 EquipmentInfosService equipmentInfosService,
+                                 Rest5Client restClient,
+                                 StudyRootNetworkService rootNetworkStudyService) {
         this.supervisionService = supervisionService;
         this.studyService = studyService;
         this.rootNetworkService = rootNetworkService;
         this.equipmentInfosService = equipmentInfosService;
         this.restClient = restClient;
+        this.rootNetworkStudyService = rootNetworkStudyService;
     }
 
     @GetMapping(value = "/root-networks")
@@ -182,8 +189,8 @@ public class SupervisionController {
     @ApiResponse(responseCode = "200", description = "Study reindexed")
     @PreAuthorize("true")
     public ResponseEntity<Void> reindexStudy(@Parameter(description = "study uuid") @PathVariable("studyUuid") UUID studyUuid) {
-        studyService.getExistingBasicRootNetworkInfos(studyUuid).forEach(
-                rootNetwork -> studyService.reindexRootNetwork(studyUuid, rootNetwork.rootNetworkUuid())
+        rootNetworkStudyService.getExistingBasicRootNetworkInfos(studyUuid).forEach(
+                rootNetwork -> rootNetworkStudyService.reindexRootNetwork(studyUuid, rootNetwork.rootNetworkUuid())
         );
         return ResponseEntity.ok().build();
     }

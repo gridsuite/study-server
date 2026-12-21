@@ -7,12 +7,12 @@
 package org.gridsuite.study.server.service;
 
 import lombok.Setter;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.UserProfileInfos;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -62,8 +62,8 @@ public class StudyConfigService {
     private String studyConfigServerBaseUri;
 
     @Autowired
-    public StudyConfigService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.studyConfigServerBaseUri = remoteServicesProperties.getServiceUri("study-config-server");
+    public StudyConfigService(@Value("${gridsuite.services.study-config-server.base-uri:http://study-config-server/}") String studyConfigServerBaseUri, RestClient restClient) {
+        this.studyConfigServerBaseUri = studyConfigServerBaseUri;
         this.restClient = restClient;
     }
 
@@ -288,6 +288,14 @@ public class StudyConfigService {
             .retrieve().toBodilessEntity();
     }
 
+    public String getSpreadsheetConfig(UUID configUuid) {
+        Objects.requireNonNull(configUuid);
+        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + SPREADSHEET_CONFIG_WITH_ID_URI)
+            .buildAndExpand(configUuid).toUriString();
+        return restClient.get().uri(studyConfigServerBaseUri + path)
+            .retrieve().body(String.class);
+    }
+
     public void renameSpreadsheetConfig(UUID configUuid, String newName) {
         Objects.requireNonNull(newName);
         var uriBuilder = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + SPREADSHEET_CONFIG_WITH_ID_URI + NAME_URI);
@@ -391,6 +399,16 @@ public class StudyConfigService {
         restClient.put().uri(studyConfigServerBaseUri + path)
             .contentType(MediaType.APPLICATION_JSON)
             .body(name)
+            .retrieve().toBodilessEntity();
+    }
+
+    public void replaceWorkspace(UUID workspaceId, UUID sourceWorkspaceId) {
+        Objects.requireNonNull(workspaceId);
+        Objects.requireNonNull(sourceWorkspaceId);
+        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + WORKSPACES_URI + "/{workspaceId}/replace")
+                .queryParam("duplicateFrom", sourceWorkspaceId)
+                .buildAndExpand(workspaceId).toUriString();
+        restClient.put().uri(studyConfigServerBaseUri + path)
             .retrieve().toBodilessEntity();
     }
 

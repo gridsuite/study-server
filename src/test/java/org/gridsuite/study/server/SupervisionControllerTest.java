@@ -6,6 +6,7 @@
  */
 package org.gridsuite.study.server;
 
+import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.commons.datasource.ReadOnlyDataSource;
@@ -18,7 +19,6 @@ import com.powsybl.iidm.serde.XMLImporter;
 import com.powsybl.network.store.client.NetworkStoreService;
 import com.powsybl.network.store.iidm.impl.NetworkFactoryImpl;
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
-import org.elasticsearch.client.RestClient;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.elasticsearch.EquipmentInfos;
 import org.gridsuite.study.server.dto.elasticsearch.TombstonedEquipmentInfos;
@@ -36,8 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
@@ -109,8 +109,11 @@ class SupervisionControllerTest {
     @MockitoSpyBean
     private StudyService studyService;
 
+    @MockitoSpyBean
+    private StudyRootNetworkService rootNetworkStudyService;
+
     @Autowired
-    private RestClient restClient;
+    private Rest5Client restClient;
 
     @Autowired
     private TestUtils studyTestUtils;
@@ -308,16 +311,16 @@ class SupervisionControllerTest {
         BasicRootNetworkInfos network1 = new BasicRootNetworkInfos(UUID.randomUUID(), UUID.randomUUID(), "name1", "tag1", "description1", false);
         BasicRootNetworkInfos network2 = new BasicRootNetworkInfos(UUID.randomUUID(), UUID.randomUUID(), "name2", "tag2", "description1", false);
         doReturn(List.of(network1, network2))
-                .when(studyService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
-        doNothing().when(studyService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
-        doNothing().when(studyService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
+                .when(rootNetworkStudyService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
+        doNothing().when(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
+        doNothing().when(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
 
         mockMvc.perform(post("/v1/supervision/studies/{studyUuid}/reindex", studyToReindexUuid))
                 .andExpect(status().isOk());
 
-        verify(studyService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
-        verify(studyService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
-        verify(studyService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
+        verify(rootNetworkStudyService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
+        verify(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
+        verify(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
     }
 
     @Test

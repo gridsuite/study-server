@@ -12,7 +12,7 @@ package org.gridsuite.study.server.service;
  */
 
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -30,8 +30,8 @@ public class GeoDataService {
 
     private String geoDataServerBaseUri;
 
-    public GeoDataService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.geoDataServerBaseUri = remoteServicesProperties.getServiceUri("geo-data-server");
+    public GeoDataService(@Value("${gridsuite.services.geo-data-server.base-uri:http://geo-data-server/}") String geoDataServerBaseUri, RestClient restClient) {
+        this.geoDataServerBaseUri = geoDataServerBaseUri;
         this.restClient = restClient;
     }
 

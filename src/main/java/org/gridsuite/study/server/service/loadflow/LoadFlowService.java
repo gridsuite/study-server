@@ -7,7 +7,6 @@
 
 package org.gridsuite.study.server.service.loadflow;
 
-import com.powsybl.loadflow.LoadFlowParameters;
 import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.UserProfileInfos;
@@ -24,6 +23,7 @@ import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.UserAdminService;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +37,7 @@ import static org.gridsuite.study.server.dto.ComputationType.LOAD_FLOW;
  */
 
 @Service
+@MainService
 public class LoadFlowService extends AbstractComputationService {
     private final LoadFlowRestService loadflowRestService;
 
@@ -117,12 +118,6 @@ public class LoadFlowService extends AbstractComputationService {
         UUID referenceLoadflowParametersUuid = getReferenceLoadflowParametersUuid(userId);
 
         return loadflowRestService.getParameters(studyLoadFlowParamsUuid, true, referenceLoadflowParametersUuid);
-    }
-
-    @Transactional
-    public LoadFlowParameters getCommonParameters(StudyEntity studyEntity) {
-        UUID loadFlowParamsUuid = loadflowRestService.getLoadFlowParametersOrDefaultsUuid(studyEntity);
-        return loadflowRestService.getCommonParameters(loadFlowParamsUuid);
     }
 
     @Transactional

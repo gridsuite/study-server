@@ -68,9 +68,8 @@ import org.mockito.MockitoAnnotations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.util.Pair;
@@ -104,7 +103,6 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureWebTestClient
 @AutoConfigureMockMvc
 @SpringBootTest
 @DisableElasticsearch
@@ -230,6 +228,8 @@ class NetworkModificationTreeTest {
     private NodeActivityRunnerService nodeActivityRunnerService;
     @MockitoSpyBean
     private StudyService studyService;
+    @MockitoSpyBean
+    private StudyTreeService studyTreeService;
     @StartStop
     final MockWebServer server = new MockWebServer();
 
@@ -1361,8 +1361,8 @@ class NetworkModificationTreeTest {
         jsonObject.put("modificationGroupUuid", modificationGroupUuid);
         newNodeBodyJson = jsonObject.toString();
 
-        reset(studyService);
-        doReturn(List.of()).when(studyService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNode.getId()), any(NetworkModificationNode.class));
+        reset(studyTreeService);
+        doReturn(List.of()).when(studyTreeService).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNode.getId()), any(NetworkModificationNode.class));
 
         mockMvc.perform(post("/v1/studies/{studyUuid}/tree/nodes/{id}", studyUuid, parentNode.getId())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -1375,7 +1375,7 @@ class NetworkModificationTreeTest {
         newNode.setId(UUID.fromString(String.valueOf(mess.getHeaders().get(NotificationService.HEADER_NEW_NODE))));
         assertEquals(InsertMode.CHILD.name(), mess.getHeaders().get(NotificationService.HEADER_INSERT_MODE));
 
-        verify(studyService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNode.getId()), any(NetworkModificationNode.class));
+        verify(studyTreeService, times(1)).getRootNetworksToBuildNewNode(eq(studyUuid), eq(parentNode.getId()), any(NetworkModificationNode.class));
 
         rootNetworkNodeInfoService.updateRootNetworkNode(newNode.getId(), studyTestUtils.getOneRootNetworkUuid(studyUuid),
             RootNetworkNodeInfo.builder()

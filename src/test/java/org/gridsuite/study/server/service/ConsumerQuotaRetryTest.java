@@ -37,7 +37,7 @@ class ConsumerQuotaRetryTest {
     private final RootNetworkNodeInfoService nodeInfoService = mock(RootNetworkNodeInfoService.class);
     private final NodeActivityRunnerService activityService = mock(NodeActivityRunnerService.class);
     private final ConsumerService consumerService = new ConsumerService(objectMapper, notificationService, null, null, null,
-            treeService, null, nodeInfoService, null, null, null, userAdminService, null, activityService, null, null);
+            treeService, null, nodeInfoService, null, null, null, userAdminService, null, activityService, null, null, null);
 
     @BeforeEach
     void setUp() {
