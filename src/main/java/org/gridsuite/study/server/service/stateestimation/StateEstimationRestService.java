@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.stateestimation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.repository.StudyEntity;
@@ -18,6 +17,7 @@ import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.common.AbstractStateEstimationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -47,10 +47,10 @@ public class StateEstimationRestService extends AbstractStateEstimationRestServi
     private static final String PARAMETERS_URI = "/parameters/{parametersUuid}";
 
     @Autowired
-    public StateEstimationRestService(RemoteServicesProperties remoteServicesProperties,
+    public StateEstimationRestService(@Value("${gridsuite.services.state-estimation-server.base-uri:http://state-estimation-server/}") String stateEstimationServerBaseUri,
                                       RemoteServicesInspector remoteServicesInspector,
                                       ObjectMapper objectMapper, RestClient restClient) {
-        super(remoteServicesProperties, remoteServicesInspector, restClient);
+        super(stateEstimationServerBaseUri, remoteServicesInspector, restClient);
         this.objectMapper = objectMapper;
     }
 

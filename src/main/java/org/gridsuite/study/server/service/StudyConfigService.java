@@ -7,12 +7,12 @@
 package org.gridsuite.study.server.service;
 
 import lombok.Setter;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.UserProfileInfos;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -62,8 +62,8 @@ public class StudyConfigService {
     private String studyConfigServerBaseUri;
 
     @Autowired
-    public StudyConfigService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.studyConfigServerBaseUri = remoteServicesProperties.getServiceUri("study-config-server");
+    public StudyConfigService(@Value("${gridsuite.services.study-config-server.base-uri:http://study-config-server/}") String studyConfigServerBaseUri, RestClient restClient) {
+        this.studyConfigServerBaseUri = studyConfigServerBaseUri;
         this.restClient = restClient;
     }
 

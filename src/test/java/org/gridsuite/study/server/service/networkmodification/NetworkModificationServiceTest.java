@@ -7,7 +7,6 @@
 package org.gridsuite.study.server.service.networkmodification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.RestrictionsOnTags;
 import org.gridsuite.study.server.dto.RootNetworkTagsCheckInfos;
@@ -42,9 +41,6 @@ class NetworkModificationServiceTest {
     private static final String USER_ID = "userId";
     private static final String RESPONSE = "{\"id\":\"modification\"}";
 
-    @Mock
-    private RemoteServicesProperties remoteServicesProperties;
-
     @Mock(answer = RETURNS_DEEP_STUBS)
     private RestClient restClient;
 
@@ -55,8 +51,7 @@ class NetworkModificationServiceTest {
 
     @BeforeEach
     void setup() {
-        when(remoteServicesProperties.getServiceUri("network-modification-server")).thenReturn(NETWORK_MODIFICATION_SERVER_URI);
-        networkModificationService = new NetworkModificationRestService(remoteServicesProperties, restClient, new ObjectMapper(), rootNetworkService);
+        networkModificationService = new NetworkModificationRestService(NETWORK_MODIFICATION_SERVER_URI, restClient, new ObjectMapper(), rootNetworkService);
     }
 
     @Test

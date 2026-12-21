@@ -79,11 +79,11 @@ public class RemoteServicesInspector {
 
     public List<ServiceStatusInfos> getOptionalServices() {
         // parallel health status check for all services marked as "optional: true" in application.yaml
-        List<CompletableFuture<ServiceStatusInfos>> futures = remoteServicesProperties.getServices().stream()
-            .filter(RemoteServicesProperties.Service::isOptional)
-            .map(service -> studyServerExecutionService.supplyAsync(() -> ServiceStatusInfos.builder()
-                .name(service.getName())
-                .status(isServiceUp(service) ? ServiceStatus.UP : ServiceStatus.DOWN)
+        List<CompletableFuture<ServiceStatusInfos>> futures = remoteServicesProperties.getServices().entrySet().stream()
+            .filter(entry -> entry.getValue().isOptional())
+            .map(entry -> studyServerExecutionService.supplyAsync(() -> ServiceStatusInfos.builder()
+                .name(entry.getKey())
+                .status(isServiceUp(entry.getKey(), entry.getValue()) ? ServiceStatus.UP : ServiceStatus.DOWN)
                 .build()))
             .toList();
         return futures.stream().map(CompletableFuture::join).toList();
@@ -94,38 +94,38 @@ public class RemoteServicesInspector {
      * This method is specifically designed for optional services and uses debug-level logging
      * to avoid polluting stdout with expected failures.
      *
+     * @param serviceName service name used for the health check
      * @param service the optional service to check
      */
-    public boolean isServiceUp(@NonNull RemoteServicesProperties.Service service) {
+    public boolean isServiceUp(@NonNull String serviceName, @NonNull RemoteServicesProperties.Service service) {
+        String baseUri = service.getBaseUri() == null
+            ? remoteServicesProperties.getServiceUri(serviceName)
+            : service.getBaseUri();
         try {
             final String result = restClient
                 .get()
-                .uri(service.getBaseUri() + "/actuator/health")
+                .uri(baseUri + "/actuator/health")
                 .retrieve()
                 .body(String.class);
             final JsonNode node = objectMapper.readTree(result).path(ACTUATOR_HEALTH_STATUS_JSON_FIELD);
             if (node.isMissingNode()) {
-                LOGGER.debug("Cannot find {} json node while testing '{}'", ACTUATOR_HEALTH_STATUS_JSON_FIELD, service.getName());
+                LOGGER.debug("Cannot find {} json node while testing '{}'", ACTUATOR_HEALTH_STATUS_JSON_FIELD, serviceName);
             } else {
                 return "UP".equalsIgnoreCase(node.asText());
             }
         } catch (RestClientException e) {
-            LOGGER.debug("Network error while testing {}", service.getName(), e);
+            LOGGER.debug("Network error while testing {}", serviceName, e);
         } catch (JsonProcessingException e) {
-            LOGGER.debug("Json parsing error while testing {}", service.getName(), e);
+            LOGGER.debug("Json parsing error while testing {}", serviceName, e);
         }
         return false;
     }
 
+    @Nullable
     public RemoteServicesProperties.Service getService(RemoteServiceName name) {
-        final List<RemoteServicesProperties.Service> services = remoteServicesProperties.getServices();
-        if (services == null) {
-            return null;
-        }
-        return services.stream()
-                .filter(s -> s.getName().equalsIgnoreCase(name.serviceName()))
-                .findFirst()
-                .orElse(null);
+        return remoteServicesProperties.getServices() == null
+            ? null
+            : remoteServicesProperties.getServices().get(name.serviceName());
     }
 
     /**
@@ -137,9 +137,7 @@ public class RemoteServicesInspector {
      * @implNote retrieve data in parallel to optimize requests time
      */
     public Map<String, JsonNode> getServicesInfo(@Nullable FrontService view) throws PartialResultException {
-        final List<CompletableFuture<Entry<String, JsonNode>>> futures = Optional.ofNullable(view)
-                .map(viewFilter -> remoteServicesProperties.getRemoteServiceViewFilter().get(viewFilter))
-                .orElse(remoteServicesProperties.getRemoteServiceViewDefault())
+        final List<CompletableFuture<Entry<String, JsonNode>>> futures = remoteServicesProperties.getServicesForView(view)
                 .stream()
                 .map(serviceName -> studyServerExecutionService.supplyAsync(() -> Map.entry(serviceName.serviceName(), getServiceInfo(serviceName))))
                 .toList();

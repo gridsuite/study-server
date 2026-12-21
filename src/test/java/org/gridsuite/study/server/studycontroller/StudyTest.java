@@ -27,10 +27,7 @@ import org.gridsuite.study.server.notification.dto.AlertLevel;
 import org.gridsuite.study.server.notification.dto.StudyAlert;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
-import org.gridsuite.study.server.service.DirectoryService;
-import org.gridsuite.study.server.service.RootNetworkService;
-import org.gridsuite.study.server.service.StudyServerExecutionService;
-import org.gridsuite.study.server.service.StudyService;
+import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.utils.MatcherReport;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.wiremock.WireMockUtils;
@@ -80,6 +77,9 @@ class StudyTest extends StudyTestBase {
 
     @Autowired
     StudyService studyService;
+
+    @Autowired
+    StudyRootNetworkService studyRootNetworkService;
 
     @MockitoSpyBean
     RootNetworkService rootNetworkService;
@@ -566,7 +566,7 @@ class StudyTest extends StudyTestBase {
         wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo("/v1/network-modifications/root-network-tag"))
             .willReturn(WireMock.ok()));
         rootNetworkService.insertCreationRequest(studyUuid, secondRootNetworkInfos, "userId");
-        studyService.createRootNetwork(studyUuid, secondRootNetworkInfos);
+        studyRootNetworkService.createRootNetwork(studyUuid, secondRootNetworkInfos);
         wireMockServer.resetRequests();
 
         mockMvc.perform(post("/v1/studies/{studyUuid}/unload", studyUuid)

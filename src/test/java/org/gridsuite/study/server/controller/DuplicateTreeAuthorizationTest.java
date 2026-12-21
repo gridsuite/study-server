@@ -163,7 +163,7 @@ class DuplicateTreeAuthorizationTest {
 
         @Bean
         StudyController studyController(StudyService studyService, NodeActivityRunnerService nodeActivityRunnerService) {
-            return new StudyController(studyService, null, null, null, null, null, null, nodeActivityRunnerService, null, null, null);
+            return new StudyController(studyService, null, null, null, null, null, null, nodeActivityRunnerService, null, null, null, null, null);
         }
     }
 }

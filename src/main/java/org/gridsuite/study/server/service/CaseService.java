@@ -13,8 +13,6 @@ package org.gridsuite.study.server.service;
 
 import lombok.Setter;
 import org.gridsuite.study.server.error.StudyException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -34,8 +32,6 @@ public class CaseService {
     private String caseServerBaseUri;
 
     private RestClient restClient;
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(CaseService.class);
 
     public CaseService(@Value("${powsybl.services.case-server.base-uri:http://case-server/}") String caseServerBaseUri, RestClient restClient) {
         this.caseServerBaseUri = caseServerBaseUri;

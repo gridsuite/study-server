@@ -21,6 +21,7 @@ import org.gridsuite.study.server.service.DirectoryService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.RootNetworkService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,7 @@ import static org.gridsuite.study.server.nodeactivity.NodeActivityType.UNSHARE_M
  * @author Slimane amar <slimane.amar at rte-france.com>
  */
 @Service
+@MainService
 public class NetworkModificationService {
     private final NetworkModificationTreeService networkModificationTreeService;
     private final RootNetworkService rootNetworkService;

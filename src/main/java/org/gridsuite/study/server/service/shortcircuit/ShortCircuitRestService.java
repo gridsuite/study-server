@@ -10,7 +10,6 @@ package org.gridsuite.study.server.service.shortcircuit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.dto.NodeReceiver;
 import org.gridsuite.study.server.dto.ReportInfos;
 import org.gridsuite.study.server.dto.VariantInfos;
@@ -21,6 +20,7 @@ import org.gridsuite.study.server.service.common.AbstractComputationRestService;
 import org.gridsuite.study.server.service.common.ComputationParameters;
 import org.gridsuite.study.server.utils.ResultParameters;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Pageable;
@@ -57,11 +57,11 @@ public class ShortCircuitRestService extends AbstractComputationRestService impl
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public ShortCircuitRestService(RemoteServicesProperties remoteServicesProperties,
+    public ShortCircuitRestService(@Value("${gridsuite.services.shortcircuit-server.base-uri:http://shortcircuit-server/}") String shortCircuitServerBaseUri,
                                    RemoteServicesInspector remoteServicesInspector,
                                    RestClient restClient,
                                    ObjectMapper objectMapper) {
-        super(remoteServicesProperties.getServiceUri("shortcircuit-server"), restClient, remoteServicesInspector, SHORTCIRCUIT_SERVER);
+        super(shortCircuitServerBaseUri, restClient, remoteServicesInspector, SHORTCIRCUIT_SERVER);
         this.objectMapper = objectMapper;
     }
 

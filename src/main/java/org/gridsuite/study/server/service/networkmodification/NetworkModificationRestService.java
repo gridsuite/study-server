@@ -10,7 +10,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.NonNull;
 import org.apache.commons.collections4.CollectionUtils;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.StudyConstants.CompositeModificationsActionType;
 import org.gridsuite.study.server.dto.BuildInfos;
 import org.gridsuite.study.server.dto.ModificationReference;
@@ -24,6 +23,7 @@ import org.gridsuite.study.server.dto.workflow.AbstractWorkflowInfos;
 import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.utils.annotations.PostCompletion;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.util.Pair;
 import org.springframework.http.HttpMethod;
@@ -73,10 +73,10 @@ public class NetworkModificationRestService {
     private String networkModificationServerBaseUri;
 
     @Autowired
-    NetworkModificationRestService(RemoteServicesProperties remoteServicesProperties,
+    NetworkModificationRestService(@Value("${gridsuite.services.network-modification-server.base-uri:http://network-modification-server/}") String networkModificationServerBaseUri,
                                    RestClient restClient,
                                    ObjectMapper objectMapper, RootNetworkService rootNetworkService) {
-        this.networkModificationServerBaseUri = remoteServicesProperties.getServiceUri("network-modification-server");
+        this.networkModificationServerBaseUri = networkModificationServerBaseUri;
         this.restClient = restClient;
         this.objectMapper = objectMapper;
         this.rootNetworkService = rootNetworkService;

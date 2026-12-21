@@ -7,7 +7,6 @@
 package org.gridsuite.study.server.service.securityanalysis;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.service.RemoteServicesInspector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +30,6 @@ class SecurityAnalysisRestServiceTest {
 
     private static final String BASE_URI = "http://security-analysis-server";
 
-    @Mock
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock(answer = RETURNS_DEEP_STUBS)
     private RestClient restClient;
     @Mock
@@ -42,8 +39,7 @@ class SecurityAnalysisRestServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(remoteServicesProperties.getServiceUri("security-analysis-server")).thenReturn(BASE_URI);
-        securityAnalysisRestService = new SecurityAnalysisRestService(remoteServicesProperties, remoteServicesInspector, new ObjectMapper(), restClient);
+        securityAnalysisRestService = new SecurityAnalysisRestService(BASE_URI, remoteServicesInspector, new ObjectMapper(), restClient);
     }
 
     @Test
