@@ -65,21 +65,6 @@ public class WorkspaceController {
         return ResponseEntity.noContent().build();
     }
 
-    @PutMapping("/{workspaceId}/replace")
-    @Operation(summary = "Replace a workspace",
-            description = "Replaces a workspace with a copy of another workspace (e.g. a GridExplore workspace)")
-    @ApiResponse(responseCode = "204", description = "Workspace replaced")
-    @ApiResponse(responseCode = "404", description = "Study or workspace not found")
-    @PreAuthorize("@authorizationService.canWrite(#studyUuid) and @authorizationService.canRead(#sourceWorkspaceId)")
-    public ResponseEntity<Void> replaceWorkspace(
-            @PathVariable UUID studyUuid,
-            @PathVariable UUID workspaceId,
-            @RequestParam("duplicateFrom") UUID sourceWorkspaceId,
-            @RequestHeader(value = "clientId", required = false) String clientId) {
-        workspaceService.replaceWorkspace(studyUuid, workspaceId, sourceWorkspaceId, clientId);
-        return ResponseEntity.noContent().build();
-    }
-
     @GetMapping("/{workspaceId}/panels")
     @Operation(summary = "Get panels from a workspace")
     @ApiResponse(responseCode = "200", description = "Panels retrieved")
