@@ -154,6 +154,7 @@ public class StudyController {
                                                        @RequestParam(value = "loadflowParametersUuid") UUID loadflowParametersUuid,
                                                        @RequestBody List<ModificationInfo> modificationInfos) {
         caseService.assertCaseExists(caseUuid);
+        studyService.assertStudyDoesNotExist(studyUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, loadflowParametersUuid, modificationInfos);
         return ResponseEntity.ok().body(createStudy);

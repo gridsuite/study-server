@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
+import static org.gridsuite.study.server.error.StudyBusinessErrorCode.STUDY_ALREADY_EXISTS;
 
 /**
  * @author Abdelsalem Hedhili <abdelsalem.hedhili at rte-france.com>
@@ -62,6 +63,7 @@ public class StudyService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyService.class);
     public static final String STUDY_NOT_FOUND = "Study not found";
+    public static final String STUDY_ALREADY_EXIST = "Study already exists";
 
     NotificationService notificationService;
 
@@ -555,6 +557,12 @@ public class StudyService {
     public void assertIsStudyExist(UUID studyUuid) {
         if (!studyRepository.existsById(studyUuid)) {
             throw new StudyException(NOT_FOUND, STUDY_NOT_FOUND);
+        }
+    }
+
+    public void assertStudyDoesNotExist(UUID studyUuid) {
+        if (studyRepository.existsById(studyUuid)) {
+            throw new StudyException(STUDY_ALREADY_EXISTS, STUDY_ALREADY_EXIST);
         }
     }
 
