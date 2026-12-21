@@ -48,7 +48,7 @@ class NetworkConversionServiceTest {
     }
 
     @Test
-    void persistNetworkIncludesLoadFlowParametersAndModificationInfosInReceiver() throws Exception {
+    void persistNetworkIncludesLoadFlowParametersAndModificationInfosInReceiver() {
         UUID studyUuid = UUID.randomUUID();
         UUID rootNetworkUuid = UUID.randomUUID();
         UUID caseUuid = UUID.randomUUID();
@@ -71,7 +71,7 @@ class NetworkConversionServiceTest {
                     && receiverObject.get("loadflowParametersUuid").asText().equals(loadFlowParametersUuid.toString())
                     && receiverObject.get("modificationInfos").size() == 1
                     && receiverObject.get("modificationInfos").get(0).get("modificationUuid").asText().equals(modificationInfo.modificationUuid().toString());
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return false;
             }
         }));

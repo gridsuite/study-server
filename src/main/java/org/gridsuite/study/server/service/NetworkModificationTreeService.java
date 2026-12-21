@@ -292,7 +292,7 @@ public class NetworkModificationTreeService {
                                               String userId) {
         StudyEntity study = studyRepository.findById(studyUuid)
             .orElseThrow(() -> new StudyException(NOT_FOUND, "Study not found"));
-        return createNode(study, nodeId, nodeInfo, insertMode, userId);
+        return self.createNode(study, nodeId, nodeInfo, insertMode, userId);
     }
 
     private NetworkModificationNode duplicateNode(@NonNull StudyEntity targetStudy, @NonNull UUID referenceNodeId, @NonNull NetworkModificationNode newNodeInfo,
