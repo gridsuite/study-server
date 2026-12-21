@@ -388,6 +388,12 @@ public class StudyService {
     }
 
     @Transactional
+    public void deleteStudyAfterCreationFailure(UUID studyUuid, String userId) {
+        studyCreationRequestRepository.deleteById(studyUuid);
+        self.deleteStudyIfNotCreationInProgress(studyUuid, userId);
+    }
+
+    @Transactional
     public CreatedStudyBasicInfos insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
                                               ComputationParameterUUIDs computationParameterUUIDs, UUID networkVisualizationParametersUuid,
                                               UUID spreadsheetConfigCollectionUuid, UUID workspacesConfigUuid,

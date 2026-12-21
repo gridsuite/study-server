@@ -269,6 +269,7 @@ public class ConsumerService {
 
         CaseInfos caseInfos = new CaseInfos(caseUuid, receiver.getOriginalCaseUuid(), caseName, caseFormat);
         NetworkInfos networkInfos = new NetworkInfos(networkUuid, networkId);
+        boolean importSucceeded = false;
         try {
             switch (caseImportAction) {
                 case STUDY_CREATION ->
@@ -290,9 +291,18 @@ public class ConsumerService {
                     .reportUuid(importReportUuid)
                     .build(), userId);
             }
+            importSucceeded = true;
             caseService.disableCaseExpiration(caseUuid);
         } catch (Exception e) {
             LOGGER.error("Error while importing case", e);
+            if (caseImportAction == CaseImportAction.STUDY_CREATION && !importSucceeded) {
+                try {
+                    studyService.deleteStudyAfterCreationFailure(studyUuid, userId);
+                } catch (Exception cleanupException) {
+                    LOGGER.error("Error while compensating failed study creation", cleanupException);
+                }
+                notificationService.emitStudyCreationError(studyUuid, userId, e.getMessage());
+            }
         } finally {
             // if studyEntity is already existing, we don't delete anything in the end of the process
             if (caseImportAction == CaseImportAction.STUDY_CREATION) {
@@ -323,6 +333,7 @@ public class ConsumerService {
             importParameters, importReportUuid, emitStudyFinishedNotificationOnInsert);
         if (loadflowParametersUuid != null) {
             UUID duplicatedLoadflowParametersUuid = loadFlowRestService.duplicateParameters(loadflowParametersUuid);
+            Objects.requireNonNull(duplicatedLoadflowParametersUuid, "Duplicated load flow parameters UUID must not be null");
             studyService.setLoadFlowParametersUuid(studyUuid, duplicatedLoadflowParametersUuid);
         }
         if (modificationInfos != null && !modificationInfos.isEmpty()) {
