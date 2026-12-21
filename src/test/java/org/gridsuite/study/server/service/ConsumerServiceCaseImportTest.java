@@ -32,6 +32,69 @@ import static org.mockito.Mockito.*;
 
 class ConsumerServiceCaseImportTest {
     @Test
+    void failedStudyCreationDeletesStudyAndEmitsError() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        StudyService studyService = mock(StudyService.class);
+        NotificationService notificationService = mock(NotificationService.class);
+        CaseService caseService = mock(CaseService.class);
+        String userId = "user";
+        UUID studyUuid = UUID.randomUUID();
+        UUID caseUuid = UUID.randomUUID();
+        CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, UUID.randomUUID(), caseUuid, null, null,
+            userId, System.nanoTime(), CaseImportAction.STUDY_CREATION);
+        when(studyService.getUserProfile(userId)).thenThrow(new IllegalStateException("study setup failed"));
+        ConsumerService consumerService = createConsumerService(objectMapper, notificationService, studyService, caseService);
+
+        consumeImportSucceeded(consumerService, objectMapper, receiver);
+
+        verify(studyService).deleteStudyAfterCreationFailure(studyUuid, userId);
+        verify(notificationService).emitStudyCreationError(studyUuid, userId, "study setup failed");
+        verify(studyService).deleteStudyIfNotCreationInProgress(studyUuid, userId);
+    }
+
+    @Test
+    void failureAfterImportSucceededDoesNotDeleteStudyAsCreationFailure() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        StudyService studyService = mock(StudyService.class);
+        CaseService caseService = mock(CaseService.class);
+        String userId = "user";
+        UUID studyUuid = UUID.randomUUID();
+        UUID caseUuid = UUID.randomUUID();
+        CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, UUID.randomUUID(), caseUuid, null, null,
+            userId, System.nanoTime(), CaseImportAction.STUDY_CREATION);
+        when(studyService.getUserProfile(userId)).thenReturn(UserProfileInfos.builder().build());
+        doThrow(new IllegalStateException("expiration update failed")).when(caseService).disableCaseExpiration(caseUuid);
+        ConsumerService consumerService = createConsumerService(objectMapper, mock(NotificationService.class), studyService, caseService);
+
+        consumeImportSucceeded(consumerService, objectMapper, receiver);
+
+        verify(studyService, never()).deleteStudyAfterCreationFailure(any(), any());
+        verify(studyService).deleteStudyIfNotCreationInProgress(studyUuid, userId);
+    }
+
+    private ConsumerService createConsumerService(ObjectMapper objectMapper, NotificationService notificationService,
+                                                  StudyService studyService, CaseService caseService) {
+        return new ConsumerService(objectMapper, notificationService, studyService, caseService,
+            mock(LoadFlowRestService.class), mock(NetworkModificationTreeService.class), mock(StudyConfigService.class),
+            mock(RootNetworkNodeInfoService.class), mock(RootNetworkService.class), mock(DirectoryService.class),
+            mock(ComputationParametersService.class), mock(UserAdminService.class), mock(LoadFlowService.class),
+            mock(NodeActivityRunnerService.class), mock(WorkspaceService.class), mock(NetworkModificationService.class),
+            mock(StudyRootNetworkService.class));
+    }
+
+    private void consumeImportSucceeded(ConsumerService consumerService, ObjectMapper objectMapper,
+                                        CaseImportReceiver receiver) throws Exception {
+        String encodedReceiver = URLEncoder.encode(objectMapper.writeValueAsString(receiver), StandardCharsets.UTF_8);
+        consumerService.consumeCaseImportSucceeded().accept(MessageBuilder.withPayload("")
+            .setHeader(HEADER_RECEIVER, encodedReceiver)
+            .setHeader("networkUuid", UUID.randomUUID().toString())
+            .setHeader("networkId", "network")
+            .setHeader("caseFormat", "UCTE")
+            .setHeader("caseName", "case")
+            .build());
+    }
+
+    @Test
     void caseImportSuccessSetsLoadFlowParametersAndInitializesModifications() throws Exception {
         ObjectMapper objectMapper = new ObjectMapper();
         StudyService studyService = mock(StudyService.class);
