@@ -75,13 +75,6 @@ public class WorkspaceService {
         notificationService.emitWorkspaceUpdated(studyUuid, workspaceId, clientId);
     }
 
-    @Transactional
-    public void replaceWorkspace(UUID studyUuid, UUID workspaceId, UUID sourceWorkspaceId, String clientId) {
-        getWorkspace(studyUuid, workspaceId);
-        studyConfigService.replaceWorkspace(workspaceId, sourceWorkspaceId);
-        notificationService.emitWorkspaceUpdated(studyUuid, workspaceId, clientId);
-    }
-
     public String getWorkspacePanels(UUID studyUuid, UUID workspaceId, List<String> panelIds) {
         StudyEntity studyEntity = getStudy(studyUuid);
         return studyConfigService.getWorkspacePanels(studyEntity.getWorkspacesConfigUuid(), workspaceId, panelIds);

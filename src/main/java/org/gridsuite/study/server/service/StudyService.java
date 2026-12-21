@@ -988,10 +988,6 @@ public class StudyService {
         return computationResultFiltersId;
     }
 
-    public String getSpreadsheetConfig(UUID configUuid) {
-        return studyConfigService.getSpreadsheetConfig(configUuid);
-    }
-
     public void renameSpreadsheetConfig(UUID studyUuid, UUID configUuid, String newName) {
         studyConfigService.renameSpreadsheetConfig(configUuid, newName);
         notificationService.emitSpreadsheetConfigChanged(studyUuid, configUuid);
