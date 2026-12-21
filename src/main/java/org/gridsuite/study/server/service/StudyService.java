@@ -13,6 +13,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.computation.ComputationParameterUUIDs;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.dto.modification.NetworkModificationResult;
 import org.gridsuite.study.server.dto.studyexport.NodeTreeExportInfos;
 import org.gridsuite.study.server.dto.studyexport.RootNetworkExportInfos;
@@ -224,9 +225,8 @@ public class StudyService {
     public BasicStudyInfos createStudy(UUID caseUuid, String userId, UUID studyUuid, UUID loadflowParametersUuid,
                                        List<ModificationInfo> modificationInfos) {
         BasicStudyInfos basicStudyInfos = StudyService.toBasicStudyInfos(insertStudyCreationRequest(userId, studyUuid, null));
-        UUID caseUuidToUse = caseUuid;
         try {
-            caseUuidToUse = caseService.duplicateCase(caseUuid, true);
+            UUID caseUuidToUse = caseService.duplicateCase(caseUuid, true);
 
             RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder()
                 .caseInfos(new CaseInfos(caseUuidToUse, caseUuid, null, caseService.getCaseFormat(caseUuid)))
