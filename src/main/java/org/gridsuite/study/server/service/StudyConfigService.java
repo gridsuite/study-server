@@ -288,14 +288,6 @@ public class StudyConfigService {
             .retrieve().toBodilessEntity();
     }
 
-    public String getSpreadsheetConfig(UUID configUuid) {
-        Objects.requireNonNull(configUuid);
-        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + SPREADSHEET_CONFIG_WITH_ID_URI)
-            .buildAndExpand(configUuid).toUriString();
-        return restClient.get().uri(studyConfigServerBaseUri + path)
-            .retrieve().body(String.class);
-    }
-
     public void renameSpreadsheetConfig(UUID configUuid, String newName) {
         Objects.requireNonNull(newName);
         var uriBuilder = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + SPREADSHEET_CONFIG_WITH_ID_URI + NAME_URI);
@@ -399,16 +391,6 @@ public class StudyConfigService {
         restClient.put().uri(studyConfigServerBaseUri + path)
             .contentType(MediaType.APPLICATION_JSON)
             .body(name)
-            .retrieve().toBodilessEntity();
-    }
-
-    public void replaceWorkspace(UUID workspaceId, UUID sourceWorkspaceId) {
-        Objects.requireNonNull(workspaceId);
-        Objects.requireNonNull(sourceWorkspaceId);
-        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + WORKSPACES_URI + "/{workspaceId}/replace")
-                .queryParam("duplicateFrom", sourceWorkspaceId)
-                .buildAndExpand(workspaceId).toUriString();
-        restClient.put().uri(studyConfigServerBaseUri + path)
             .retrieve().toBodilessEntity();
     }
 
