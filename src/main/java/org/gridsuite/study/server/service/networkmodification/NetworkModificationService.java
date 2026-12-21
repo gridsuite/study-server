@@ -99,7 +99,10 @@ public class NetworkModificationService {
         if (result == null || result.modificationUuids() == null) {
             return;
         }
-        for (int i = 0; i < Math.min(modificationInfos.size(), result.modificationUuids().size()); i++) {
+        if (result.modificationUuids().size() != modificationInfos.size()) {
+            throw new StudyException(NOT_FOUND, "Some source modifications were not copied");
+        }
+        for (int i = 0; i < modificationInfos.size(); i++) {
             ModificationInfo info = modificationInfos.get(i);
             UUID copiedModificationUuid = result.modificationUuids().get(i);
             networkModificationRestService.updateNetworkModificationDescription(copiedModificationUuid, info.description(), userId);

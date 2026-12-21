@@ -7,6 +7,7 @@
 package org.gridsuite.study.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rabbitmq.client.impl.LongStringHelper;
 import org.gridsuite.study.server.dto.UserProfileInfos;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.caseimport.CaseImportReceiver;
@@ -46,11 +47,11 @@ class ConsumerServiceCaseImportTest {
         UUID caseUuid = UUID.randomUUID();
         UUID loadFlowParametersUuid = UUID.randomUUID();
         UUID duplicatedLoadFlowParametersUuid = UUID.randomUUID();
-        List<ModificationInfo> modifications = List.of(new ModificationInfo(UUID.randomUUID(), "initial", true));
+        List<ModificationInfo> modifications = List.of(new ModificationInfo(UUID.randomUUID(), "a".repeat(1100), true));
         CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, rootNetworkUuid, caseUuid, null, null,
             userId, System.nanoTime(), CaseImportAction.STUDY_CREATION, loadFlowParametersUuid, modifications);
         when(studyService.getUserProfile(userId)).thenReturn(UserProfileInfos.builder().build());
-        when(computationParametersService.createDefaultComputationParameters(eq(userId), any()))
+        when(computationParametersService.createDefaultComputationParameters(eq(userId), any(), any()))
             .thenReturn(ComputationParameterUUIDs.builder().build());
         when(loadFlowRestService.duplicateParameters(loadFlowParametersUuid)).thenReturn(duplicatedLoadFlowParametersUuid);
         ConsumerService consumerService = new ConsumerService(objectMapper, mock(NotificationService.class), studyService,
@@ -60,8 +61,9 @@ class ConsumerServiceCaseImportTest {
             mock(NodeActivityRunnerService.class), workspaceService, networkModificationService,
             mock(StudyRootNetworkService.class));
 
+        String encodedReceiver = URLEncoder.encode(objectMapper.writeValueAsString(receiver), StandardCharsets.UTF_8);
         consumerService.consumeCaseImportSucceeded().accept(MessageBuilder.withPayload("")
-            .setHeader(HEADER_RECEIVER, URLEncoder.encode(objectMapper.writeValueAsString(receiver), StandardCharsets.UTF_8))
+            .setHeader(HEADER_RECEIVER, LongStringHelper.asLongString(encodedReceiver.getBytes(StandardCharsets.UTF_8)))
             .setHeader("networkUuid", UUID.randomUUID().toString())
             .setHeader("networkId", "network")
             .setHeader("caseFormat", "UCTE")

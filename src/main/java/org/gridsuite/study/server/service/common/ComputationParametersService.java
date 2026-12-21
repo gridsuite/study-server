@@ -169,19 +169,22 @@ public class ComputationParametersService {
         );
     }
 
-    public ComputationParameterUUIDs createDefaultComputationParameters(String userId, UserProfileInfos userProfileInfos) {
+    public ComputationParameterUUIDs createDefaultComputationParameters(String userId, UserProfileInfos userProfileInfos,
+                                                                        List<ComputationType> parametersToExcludeInDefaultInitialization) {
         ComputationParameterUUIDs.ComputationParameterUUIDsBuilder parametersBuilder = ComputationParameterUUIDs.builder();
-        computationParametersDefinitions.forEach(definition ->
+        computationParametersDefinitions.forEach(definition -> {
+            if (!parametersToExcludeInDefaultInitialization.contains(definition.type)) {
                 definition.parametersSetter().accept(parametersBuilder,
-                        definition.service.doCreateDefaultParameters(
-                                userId,
-                                userProfileInfos,
-                                definition.profileParameterGetter,
-                                definition.type().getLabel(),
-                                LOGGER
-                        )
-                )
-        );
+                    definition.service.doCreateDefaultParameters(
+                        userId,
+                        userProfileInfos,
+                        definition.profileParameterGetter,
+                        definition.type().getLabel(),
+                        LOGGER
+                    )
+                );
+            }
+        });
         return parametersBuilder.build();
     }
 

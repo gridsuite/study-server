@@ -391,7 +391,8 @@ public class StudyService {
     public CreatedStudyBasicInfos insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
                                               ComputationParameterUUIDs computationParameterUUIDs, UUID networkVisualizationParametersUuid,
                                               UUID spreadsheetConfigCollectionUuid, UUID workspacesConfigUuid,
-                                              Map<String, Object> importParameters, UUID importReportUuid) {
+                                              Map<String, Object> importParameters, UUID importReportUuid,
+                                              boolean emitStudyFinishedNotificationOnInsert) {
         Objects.requireNonNull(studyUuid);
         Objects.requireNonNull(userId);
         Objects.requireNonNull(networkInfos.getNetworkUuid());
@@ -407,7 +408,9 @@ public class StudyService {
         CreatedStudyBasicInfos createdStudyBasicInfos = toCreatedStudyBasicInfos(studyEntity);
         studyInfosService.add(createdStudyBasicInfos);
 
-        notificationService.emitStudyCreationFinished(studyUuid, userId);
+        if (emitStudyFinishedNotificationOnInsert) {
+            notificationService.emitStudyCreationFinished(studyUuid, userId);
+        }
 
         return createdStudyBasicInfos;
     }
@@ -1123,7 +1126,7 @@ public class StudyService {
     @Transactional
     public StudyEntity createStudyEntityWithTree(UUID studyUuid, String userId, NodeTreeExportInfos nodeTree) {
         UserProfileInfos userProfileInfos = getUserProfile(userId);
-        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos);
+        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos, List.of());
         UUID networkVisualizationParametersUuid = studyConfigService.createDefaultNetworkVisualizationParameters(userId, userProfileInfos);
         UUID spreadsheetConfigCollectionUuid = studyConfigService.createDefaultSpreadsheetConfigCollection(userId, userProfileInfos);
         UUID workspacesConfigUuid = workspaceService.createWorkspacesConfig(userProfileInfos);

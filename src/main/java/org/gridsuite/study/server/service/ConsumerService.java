@@ -237,17 +237,17 @@ public class ConsumerService {
     @SuppressWarnings("checkstyle:LambdaBodyLength")
     public Consumer<Message<String>> consumeCaseImportSucceeded() {
         return message -> {
-            String receiverString = message.getHeaders().get(HEADER_RECEIVER, String.class);
+            Object receiverHeader = message.getHeaders().get(HEADER_RECEIVER);
             UUID networkUuid = UUID.fromString(message.getHeaders().get(NETWORK_UUID, String.class));
             String networkId = message.getHeaders().get(NETWORK_ID, String.class);
             String caseFormat = message.getHeaders().get(HEADER_CASE_FORMAT, String.class);
             String caseName = message.getHeaders().get(HEADER_CASE_NAME, String.class);
             Map<String, Object> rawParameters = message.getHeaders().get(HEADER_IMPORT_PARAMETERS, Map.class);
 
-            if (receiverString != null) {
+            if (receiverHeader != null) {
                 CaseImportReceiver receiver;
                 try {
-                    receiver = objectMapper.readValue(URLDecoder.decode(receiverString, StandardCharsets.UTF_8), CaseImportReceiver.class);
+                    receiver = objectMapper.readValue(URLDecoder.decode(receiverHeader.toString(), StandardCharsets.UTF_8), CaseImportReceiver.class);
                 } catch (JsonProcessingException e) {
                     LOGGER.error("Error while parsing CaseImportReceiver data", e);
                     return;
@@ -311,14 +311,16 @@ public class ConsumerService {
                              UUID loadflowParametersUuid, List<org.gridsuite.study.server.dto.modification.ModificationInfo> modificationInfos) {
         UserProfileInfos userProfileInfos = studyService.getUserProfile(userId);
 
-        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos);
+        List<ComputationType> parametersToExcludeInDefaultInitialization = loadflowParametersUuid != null ? List.of(LOAD_FLOW) : List.of();
+        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos, parametersToExcludeInDefaultInitialization);
         UUID networkVisualizationParametersUuid = studyConfigService.createDefaultNetworkVisualizationParameters(userId, userProfileInfos);
         UUID spreadsheetConfigCollectionUuid = studyConfigService.createDefaultSpreadsheetConfigCollection(userId, userProfileInfos);
         UUID workspacesConfigUuid = workspaceService.createWorkspacesConfig(userProfileInfos);
 
+        boolean emitStudyFinishedNotificationOnInsert = loadflowParametersUuid == null && modificationInfos == null;
         studyService.insertStudy(studyUuid, userId, networkInfos, caseInfos, computationParameterUUIDs,
             networkVisualizationParametersUuid, spreadsheetConfigCollectionUuid, workspacesConfigUuid,
-            importParameters, importReportUuid);
+            importParameters, importReportUuid, emitStudyFinishedNotificationOnInsert);
         if (loadflowParametersUuid != null) {
             UUID duplicatedLoadflowParametersUuid = loadFlowRestService.duplicateParameters(loadflowParametersUuid);
             studyService.setLoadFlowParametersUuid(studyUuid, duplicatedLoadflowParametersUuid);
@@ -326,21 +328,24 @@ public class ConsumerService {
         if (modificationInfos != null && !modificationInfos.isEmpty()) {
             networkModificationService.initializeStudyModifications(studyUuid, modificationInfos, userId);
         }
+        if (!emitStudyFinishedNotificationOnInsert) {
+            notificationService.emitStudyCreationFinished(studyUuid, userId);
+        }
     }
 
     @Bean
     @SuppressWarnings("checkstyle:LambdaBodyLength")
     public Consumer<Message<String>> consumeCaseImportFailed() {
         return message -> {
-            String receiverString = message.getHeaders().get(HEADER_RECEIVER, String.class);
+            Object receiverHeader = message.getHeaders().get(HEADER_RECEIVER);
             Object errorMessage = message.getHeaders().get(StudyConstants.HEADER_ERROR_MESSAGE);
             // String longer than 1024 bytes are converted to com.rabbitmq.client.LongString (https://docs.spring.io/spring-amqp/docs/3.0.0/reference/html/#message-properties-converters)
             String errorMessageStr = errorMessage != null ? errorMessage.toString() : null;
 
-            if (receiverString != null) {
+            if (receiverHeader != null) {
                 CaseImportReceiver receiver;
                 try {
-                    receiver = objectMapper.readValue(URLDecoder.decode(receiverString, StandardCharsets.UTF_8),
+                    receiver = objectMapper.readValue(URLDecoder.decode(receiverHeader.toString(), StandardCharsets.UTF_8),
                         CaseImportReceiver.class);
                     UUID studyUuid = receiver.getStudyUuid();
                     String userId = receiver.getUserId();
