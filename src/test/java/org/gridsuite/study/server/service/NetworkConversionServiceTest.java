@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.study.server.dto.CaseInfos;
 import org.gridsuite.study.server.dto.RootNetworkInfos;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
-import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -20,7 +19,6 @@ import org.springframework.web.client.RestClient;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,18 +46,15 @@ class NetworkConversionServiceTest {
     }
 
     @Test
-    void persistNetworkIncludesLoadFlowParametersAndModificationInfosInReceiver() {
+    void persistNetworkReceiverContainsOnlyImportRoutingInformation() {
         UUID studyUuid = UUID.randomUUID();
         UUID rootNetworkUuid = UUID.randomUUID();
         UUID caseUuid = UUID.randomUUID();
-        UUID loadFlowParametersUuid = UUID.randomUUID();
-        ModificationInfo modificationInfo = new ModificationInfo(UUID.randomUUID(), "description", true);
         RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().id(rootNetworkUuid)
             .caseInfos(new CaseInfos(caseUuid, null, "case", "UCTE")).build();
         NetworkConversionService service = new NetworkConversionService(NETWORK_CONVERSION_SERVER_URI, new ObjectMapper(), restClient);
 
-        service.persistNetwork(rootNetworkInfos, studyUuid, null, "user", null, null,
-            CaseImportAction.STUDY_CREATION, loadFlowParametersUuid, List.of(modificationInfo));
+        service.persistNetwork(rootNetworkInfos, studyUuid, null, "user", null, null, CaseImportAction.STUDY_CREATION);
 
         verify(restClient.post()).uri(org.mockito.ArgumentMatchers.<String>argThat(url -> {
             URI uri = URI.create(url);
@@ -68,9 +63,9 @@ class NetworkConversionServiceTest {
             try {
                 var receiverObject = new ObjectMapper().readTree(URLDecoder.decode(receiver, StandardCharsets.UTF_8));
                 return receiverObject.get("studyUuid").asText().equals(studyUuid.toString())
-                    && receiverObject.get("loadflowParametersUuid").asText().equals(loadFlowParametersUuid.toString())
-                    && receiverObject.get("modificationInfos").size() == 1
-                    && receiverObject.get("modificationInfos").get(0).get("modificationUuid").asText().equals(modificationInfo.modificationUuid().toString());
+                    && receiverObject.get("caseImportAction").asText().equals(CaseImportAction.STUDY_CREATION.name())
+                    && receiverObject.get("loadflowParametersUuid") == null
+                    && receiverObject.get("modificationInfos") == null;
             } catch (Exception _) {
                 return false;
             }

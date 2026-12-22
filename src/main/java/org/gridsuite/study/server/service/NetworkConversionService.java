@@ -20,7 +20,6 @@ import org.gridsuite.study.server.dto.CompressionType;
 import org.gridsuite.study.server.dto.RootNetworkInfos;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.caseimport.CaseImportReceiver;
-import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.dto.networkexport.NetworkExportReceiver;
 import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.error.StudyException;
@@ -37,7 +36,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.UncheckedIOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,17 +77,11 @@ public class NetworkConversionService {
      */
     public void persistNetwork(RootNetworkInfos rootNetworkInfos, UUID studyUuid, String variantId, String userId, UUID importReportUuid, Map<String, Object> importParameters,
             CaseImportAction caseImportAction) {
-        persistNetwork(rootNetworkInfos, studyUuid, variantId, userId, importReportUuid, importParameters, caseImportAction, null, null);
-    }
-
-    public void persistNetwork(RootNetworkInfos rootNetworkInfos, UUID studyUuid, String variantId, String userId, UUID importReportUuid,
-                               Map<String, Object> importParameters, CaseImportAction caseImportAction,
-                               UUID loadflowParametersUuid, List<ModificationInfo> modificationInfos) {
         String receiver;
         try {
             receiver = URLEncoder.encode(objectMapper.writeValueAsString(
                         new CaseImportReceiver(studyUuid, rootNetworkInfos.getId(), rootNetworkInfos.getCaseInfos().getCaseUuid(), rootNetworkInfos.getCaseInfos().getOriginalCaseUuid(),
-                                importReportUuid, userId, System.nanoTime(), caseImportAction, loadflowParametersUuid, modificationInfos
+                                importReportUuid, userId, System.nanoTime(), caseImportAction
                     )), StandardCharsets.UTF_8);
         } catch (JsonProcessingException e) {
             throw new UncheckedIOException(e);

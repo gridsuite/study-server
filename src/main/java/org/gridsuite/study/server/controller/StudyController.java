@@ -139,7 +139,7 @@ public class StudyController {
                                                        @RequestBody(required = false) Map<String, Object> importParameters) {
         caseService.assertCaseExists(caseUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, importParameters, duplicateCase, caseFormat, firstRootNetworkName);
+        BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, importParameters, duplicateCase, caseFormat, firstRootNetworkName, null);
         return ResponseEntity.ok().body(createStudy);
     }
 
@@ -157,7 +157,9 @@ public class StudyController {
         caseService.assertCaseExists(caseUuid);
         studyService.assertStudyDoesNotExist(studyUuid);
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, loadflowParametersUuid, modificationInfos);
+        StudyInitialization studyInitialization = new StudyInitialization(loadflowParametersUuid, modificationInfos);
+        BasicStudyInfos createStudy = studyService.createStudy(caseUuid, userId, studyUuid, null, true,
+            caseService.getCaseFormat(caseUuid), "", studyInitialization);
         return ResponseEntity.ok().body(createStudy);
     }
 

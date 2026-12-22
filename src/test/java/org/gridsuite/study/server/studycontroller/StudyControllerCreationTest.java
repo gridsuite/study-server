@@ -19,6 +19,7 @@ import org.gridsuite.study.server.dto.caseimport.CaseImportReceiver;
 import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.notification.NotificationService;
+import org.gridsuite.study.server.repository.ModificationEmbeddable;
 import org.gridsuite.study.server.repository.StudyCreationRequestEntity;
 import org.gridsuite.study.server.repository.StudyCreationRequestRepository;
 import org.gridsuite.study.server.repository.StudyEntity;
@@ -255,7 +256,7 @@ class StudyControllerCreationTest {
         String userId = "userId";
         List<ModificationInfo> modificationInfos = List.of(new ModificationInfo(sourceModificationUuid, "Initial description", true));
         CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, null, caseUuid, caseUuid, UUID.randomUUID(), userId,
-            System.nanoTime(), CaseImportAction.STUDY_CREATION, loadflowParametersUuid, modificationInfos);
+            System.nanoTime(), CaseImportAction.STUDY_CREATION);
         MessageHeaders messageHeaders = new MessageHeaders(Map.of(
             HEADER_USER_ID, userId,
             QUERY_PARAM_NETWORK_UUID, UUID.randomUUID().toString(),
@@ -264,7 +265,9 @@ class StudyControllerCreationTest {
             "caseName", "nameOfCase",
             HEADER_IMPORT_PARAMETERS, Map.of(),
             HEADER_RECEIVER, mapper.writeValueAsString(receiver)));
-        studyCreationRequestRepository.save(new StudyCreationRequestEntity(studyUuid, "firstRootNetworkName"));
+        studyCreationRequestRepository.save(new StudyCreationRequestEntity(studyUuid, "firstRootNetworkName",
+            loadflowParametersUuid, modificationInfos.stream()
+                .map(info -> new ModificationEmbeddable(info.modificationUuid(), info.description(), info.active())).toList()));
         doReturn(duplicatedLoadflowParametersUuid).when(loadFlowRestService).duplicateParameters(loadflowParametersUuid);
         doNothing().when(networkModificationService).initializeStudyModifications(studyUuid, modificationInfos, userId);
         UUID disableCaseExpirationStub = wireMockStubs.caseServer.stubDisableCaseExpiration(caseUuid.toString());

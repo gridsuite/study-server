@@ -8,6 +8,7 @@ package org.gridsuite.study.server.repository;
 
 import jakarta.persistence.*;
 import lombok.*;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -22,10 +23,23 @@ import java.util.UUID;
 @Table(name = "StudyCreationRequest")
 public class StudyCreationRequestEntity implements BasicStudyEntity {
 
+    public StudyCreationRequestEntity(UUID id, String firstRootNetworkName) {
+        this(id, firstRootNetworkName, null, null);
+    }
+
     @Id
     @Column(name = "id")
     private UUID id;
 
     @Column(name = "firstRootNetworkName")
     private String firstRootNetworkName;
+
+    @Column(name = "loadflow_parameters_uuid")
+    private UUID loadflowParametersUuid;
+
+    @ElementCollection
+    @CollectionTable(name = "study_creation_request_modification_infos", joinColumns =
+        @JoinColumn(name = "study_creation_request_id", foreignKey = @ForeignKey(name = "study_creation_request_modification_infos_fk")))
+    @OrderColumn(name = "modification_order")
+    private List<ModificationEmbeddable> modificationInfos;
 }

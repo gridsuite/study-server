@@ -274,7 +274,7 @@ public class ConsumerService {
             switch (caseImportAction) {
                 case STUDY_CREATION ->
                     insertStudy(studyUuid, userId, networkInfos, caseInfos, importParameters, importReportUuid,
-                        receiver.getLoadflowParametersUuid(), receiver.getModificationInfos());
+                        studyService.getStudyInitialization(studyUuid));
                 case ROOT_NETWORK_CREATION -> studyRootNetworkService.createRootNetwork(studyUuid, RootNetworkInfos.builder()
                     .id(rootNetworkUuid)
                     .caseInfos(caseInfos)
@@ -317,9 +317,10 @@ public class ConsumerService {
     }
 
     private void insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
-                             Map<String, Object> importParameters, UUID importReportUuid,
-                             UUID loadflowParametersUuid, List<org.gridsuite.study.server.dto.modification.ModificationInfo> modificationInfos) {
+                             Map<String, Object> importParameters, UUID importReportUuid, StudyInitialization studyInitialization) {
         UserProfileInfos userProfileInfos = studyService.getUserProfile(userId);
+        UUID loadflowParametersUuid = studyInitialization.loadflowParametersUuid();
+        List<org.gridsuite.study.server.dto.modification.ModificationInfo> modificationInfos = studyInitialization.modificationInfos();
 
         List<ComputationType> parametersToExcludeInDefaultInitialization = loadflowParametersUuid != null ? List.of(LOAD_FLOW) : List.of();
         ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos, parametersToExcludeInDefaultInitialization);

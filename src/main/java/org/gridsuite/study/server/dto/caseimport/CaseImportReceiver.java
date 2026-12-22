@@ -14,8 +14,6 @@ package org.gridsuite.study.server.dto.caseimport;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.gridsuite.study.server.dto.modification.ModificationInfo;
-import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -30,12 +28,4 @@ public class CaseImportReceiver {
     private String userId;
     private Long startTime;
     private CaseImportAction caseImportAction;
-    private UUID loadflowParametersUuid;
-    private List<ModificationInfo> modificationInfos;
-
-    public CaseImportReceiver(UUID studyUuid, UUID rootNetworkUuid, UUID caseUuid, UUID originalCaseUuid,
-                              UUID reportUuid, String userId, Long startTime, CaseImportAction caseImportAction) {
-        this(studyUuid, rootNetworkUuid, caseUuid, originalCaseUuid, reportUuid, userId, startTime,
-            caseImportAction, null, null);
-    }
 }

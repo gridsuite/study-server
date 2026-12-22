@@ -11,6 +11,7 @@ import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.QuotaState;
 import org.gridsuite.study.server.dto.QuotaType;
+import org.gridsuite.study.server.dto.StudyInitialization;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.error.StudyException;
@@ -177,19 +178,21 @@ class StudyServiceTest {
         String userId = "userId";
         List<ModificationInfo> modificationInfos = List.of(new ModificationInfo(modificationUuid, "description", true));
 
-        doReturn(duplicatedCaseUuid).when(caseService).duplicateCase(caseUuid, false);
-        doReturn("UCTE").when(caseService).getCaseFormat(caseUuid);
+        doReturn(duplicatedCaseUuid).when(caseService).duplicateCase(caseUuid, true);
         doNothing().when(networkConversionService).persistNetwork(any(), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
-            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION), eq(loadflowParametersUuid), eq(modificationInfos));
+            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION));
 
-        BasicStudyInfos result = studyService.createStudy(caseUuid, userId, studyUuid, loadflowParametersUuid, modificationInfos);
+        BasicStudyInfos result = studyService.createStudy(caseUuid, userId, studyUuid, Map.of(), true, "UCTE", "",
+            new StudyInitialization(loadflowParametersUuid, modificationInfos));
 
         assertEquals(studyUuid, result.getId());
-        verify(caseService).duplicateCase(caseUuid, false);
-        verify(caseService).getCaseFormat(caseUuid);
+        verify(caseService).duplicateCase(caseUuid, true);
         verify(networkConversionService).persistNetwork(argThat(infos -> infos.getCaseInfos().getCaseUuid().equals(duplicatedCaseUuid)
                 && infos.getCaseInfos().getCaseFormat().equals("UCTE")), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
-            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION), eq(loadflowParametersUuid), eq(modificationInfos));
+            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION));
+        StudyInitialization persistedInitialization = studyService.getStudyInitialization(studyUuid);
+        assertEquals(loadflowParametersUuid, persistedInitialization.loadflowParametersUuid());
+        assertEquals(modificationInfos, persistedInitialization.modificationInfos());
     }
 
     @Test

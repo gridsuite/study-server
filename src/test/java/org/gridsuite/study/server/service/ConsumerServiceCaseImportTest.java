@@ -8,6 +8,7 @@ package org.gridsuite.study.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rabbitmq.client.impl.LongStringHelper;
+import org.gridsuite.study.server.dto.StudyInitialization;
 import org.gridsuite.study.server.dto.UserProfileInfos;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.caseimport.CaseImportReceiver;
@@ -40,6 +41,7 @@ class ConsumerServiceCaseImportTest {
         String userId = "user";
         UUID studyUuid = UUID.randomUUID();
         UUID caseUuid = UUID.randomUUID();
+        when(studyService.getStudyInitialization(studyUuid)).thenReturn(new StudyInitialization(null, null));
         CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, UUID.randomUUID(), caseUuid, null, null,
             userId, System.nanoTime(), CaseImportAction.STUDY_CREATION);
         when(studyService.getUserProfile(userId)).thenThrow(new IllegalStateException("study setup failed"));
@@ -60,6 +62,7 @@ class ConsumerServiceCaseImportTest {
         String userId = "user";
         UUID studyUuid = UUID.randomUUID();
         UUID caseUuid = UUID.randomUUID();
+        when(studyService.getStudyInitialization(studyUuid)).thenReturn(new StudyInitialization(null, null));
         CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, UUID.randomUUID(), caseUuid, null, null,
             userId, System.nanoTime(), CaseImportAction.STUDY_CREATION);
         when(studyService.getUserProfile(userId)).thenReturn(UserProfileInfos.builder().build());
@@ -112,7 +115,8 @@ class ConsumerServiceCaseImportTest {
         UUID duplicatedLoadFlowParametersUuid = UUID.randomUUID();
         List<ModificationInfo> modifications = List.of(new ModificationInfo(UUID.randomUUID(), "a".repeat(1100), true));
         CaseImportReceiver receiver = new CaseImportReceiver(studyUuid, rootNetworkUuid, caseUuid, null, null,
-            userId, System.nanoTime(), CaseImportAction.STUDY_CREATION, loadFlowParametersUuid, modifications);
+            userId, System.nanoTime(), CaseImportAction.STUDY_CREATION);
+        when(studyService.getStudyInitialization(studyUuid)).thenReturn(new StudyInitialization(loadFlowParametersUuid, modifications));
         when(studyService.getUserProfile(userId)).thenReturn(UserProfileInfos.builder().build());
         when(computationParametersService.createDefaultComputationParameters(eq(userId), any(), any()))
             .thenReturn(ComputationParameterUUIDs.builder().build());
