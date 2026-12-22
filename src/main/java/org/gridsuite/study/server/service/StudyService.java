@@ -375,9 +375,8 @@ public class StudyService {
     }
 
     @Transactional
-    public void deleteStudyAfterCreationFailure(UUID studyUuid, String userId) {
+    public void finishStudyCreationRequest(UUID studyUuid) {
         studyCreationRequestRepository.deleteById(studyUuid);
-        self.deleteStudyIfNotCreationInProgress(studyUuid, userId);
     }
 
     @Transactional

@@ -297,7 +297,7 @@ public class ConsumerService {
             LOGGER.error("Error while importing case", e);
             if (caseImportAction == CaseImportAction.STUDY_CREATION && !importSucceeded) {
                 try {
-                    studyService.deleteStudyAfterCreationFailure(studyUuid, userId);
+                    studyService.finishStudyCreationRequest(studyUuid);
                 } catch (Exception cleanupException) {
                     LOGGER.error("Error while compensating failed study creation", cleanupException);
                 }

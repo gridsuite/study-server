@@ -113,12 +113,11 @@ class StudyServiceTest {
     }
 
     @Test
-    void testDeleteStudyAfterCreationFailure() {
+    void testFinishStudyCreationRequest() {
         UUID studyUuid = UUID.randomUUID();
-        String userId = "userId";
         studyCreationRequestRepository.save(new StudyCreationRequestEntity(studyUuid, "study"));
 
-        studyService.deleteStudyAfterCreationFailure(studyUuid, userId);
+        studyService.finishStudyCreationRequest(studyUuid);
 
         assertFalse(studyCreationRequestRepository.existsById(studyUuid));
         assertFalse(studyRepository.existsById(studyUuid));

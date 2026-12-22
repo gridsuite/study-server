@@ -49,7 +49,7 @@ class ConsumerServiceCaseImportTest {
 
         consumeImportSucceeded(consumerService, objectMapper, receiver);
 
-        verify(studyService).deleteStudyAfterCreationFailure(studyUuid, userId);
+        verify(studyService).finishStudyCreationRequest(studyUuid);
         verify(notificationService).emitStudyCreationError(studyUuid, userId, "study setup failed");
         verify(studyService).deleteStudyIfNotCreationInProgress(studyUuid, userId);
     }
@@ -71,7 +71,7 @@ class ConsumerServiceCaseImportTest {
 
         consumeImportSucceeded(consumerService, objectMapper, receiver);
 
-        verify(studyService, never()).deleteStudyAfterCreationFailure(any(), any());
+        verify(studyService, never()).finishStudyCreationRequest(any());
         verify(studyService).deleteStudyIfNotCreationInProgress(studyUuid, userId);
     }
 
