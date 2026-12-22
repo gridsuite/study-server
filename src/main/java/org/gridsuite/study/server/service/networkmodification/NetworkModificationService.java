@@ -102,12 +102,15 @@ public class NetworkModificationService {
         if (result.modificationUuids().size() != modificationInfos.size()) {
             throw new StudyException(NOT_FOUND, "Some source modifications were not copied");
         }
+        directoryService.createSharingLinks(networkModificationRestService.getChildrenModificationsReferences(result.modificationUuids()), studyUuid, nodeUuid, userId);
+
         for (int i = 0; i < modificationInfos.size(); i++) {
             ModificationInfo info = modificationInfos.get(i);
             UUID copiedModificationUuid = result.modificationUuids().get(i);
             networkModificationRestService.updateNetworkModificationDescription(copiedModificationUuid, info.description(), userId);
             networkModificationRestService.updateModificationsActivation(List.of(copiedModificationUuid), info.active(), userId);
         }
+        networkModificationTreeService.invalidateNodeTree(studyUuid, nodeUuid);
     }
 
     @Transactional

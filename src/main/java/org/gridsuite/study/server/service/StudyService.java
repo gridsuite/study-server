@@ -20,6 +20,7 @@ import org.gridsuite.study.server.dto.studyexport.RootNetworkExportInfos;
 import org.gridsuite.study.server.dto.studyexport.TreeExportInfos;
 import org.gridsuite.study.server.elasticsearch.EquipmentInfosService;
 import org.gridsuite.study.server.elasticsearch.StudyInfosService;
+import org.gridsuite.study.server.error.StudyBusinessErrorCode;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeInfoEntity;
@@ -49,7 +50,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
-import static org.gridsuite.study.server.error.StudyBusinessErrorCode.STUDY_ALREADY_EXISTS;
 
 /**
  * @author Abdelsalem Hedhili <abdelsalem.hedhili at rte-france.com>
@@ -63,7 +63,7 @@ public class StudyService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyService.class);
     public static final String STUDY_NOT_FOUND = "Study not found";
-    public static final String STUDY_ALREADY_EXIST = "Study already exists";
+    public static final String STUDY_ALREADY_EXISTS = "Study already exists";
 
     NotificationService notificationService;
 
@@ -228,7 +228,7 @@ public class StudyService {
                                        List<ModificationInfo> modificationInfos) {
         BasicStudyInfos basicStudyInfos = StudyService.toBasicStudyInfos(insertStudyCreationRequest(userId, studyUuid, null));
         try {
-            UUID caseUuidToUse = caseService.duplicateCase(caseUuid, true);
+            UUID caseUuidToUse = caseService.duplicateCase(caseUuid, false);
 
             RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder()
                 .caseInfos(new CaseInfos(caseUuidToUse, caseUuid, null, caseService.getCaseFormat(caseUuid)))
@@ -562,7 +562,7 @@ public class StudyService {
 
     public void assertStudyDoesNotExist(UUID studyUuid) {
         if (studyRepository.existsById(studyUuid) || studyCreationRequestRepository.existsById(studyUuid)) {
-            throw new StudyException(STUDY_ALREADY_EXISTS, STUDY_ALREADY_EXIST);
+            throw new StudyException(StudyBusinessErrorCode.STUDY_ALREADY_EXISTS, STUDY_ALREADY_EXISTS);
         }
     }
 

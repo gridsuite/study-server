@@ -139,7 +139,7 @@ class StudyServiceTest {
         String userId = "userId";
         List<ModificationInfo> modificationInfos = List.of(new ModificationInfo(modificationUuid, "description", true));
 
-        doReturn(duplicatedCaseUuid).when(caseService).duplicateCase(caseUuid, true);
+        doReturn(duplicatedCaseUuid).when(caseService).duplicateCase(caseUuid, false);
         doReturn("UCTE").when(caseService).getCaseFormat(caseUuid);
         doNothing().when(networkConversionService).persistNetwork(any(), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
             eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION), eq(loadflowParametersUuid), eq(modificationInfos));
@@ -147,7 +147,7 @@ class StudyServiceTest {
         BasicStudyInfos result = studyService.createStudy(caseUuid, userId, studyUuid, loadflowParametersUuid, modificationInfos);
 
         assertEquals(studyUuid, result.getId());
-        verify(caseService).duplicateCase(caseUuid, true);
+        verify(caseService).duplicateCase(caseUuid, false);
         verify(caseService).getCaseFormat(caseUuid);
         verify(networkConversionService).persistNetwork(argThat(infos -> infos.getCaseInfos().getCaseUuid().equals(duplicatedCaseUuid)
                 && infos.getCaseInfos().getCaseFormat().equals("UCTE")), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),

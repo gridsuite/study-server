@@ -49,9 +49,9 @@ public class StudyExceptionHandler extends AbstractBusinessExceptionHandler<Stud
                  CANT_DELETE_ROOT_NODE,
                  MAX_NODE_BUILDS_EXCEEDED,
                  MAX_ELEMENTS_EXCEEDED,
-                 NODE_ACTIVITY_CONFLICT,
-                 STUDY_ALREADY_EXISTS
+                 NODE_ACTIVITY_CONFLICT
                 -> HttpStatus.FORBIDDEN;
+            case STUDY_ALREADY_EXISTS -> HttpStatus.CONFLICT;
             case TIME_SERIES_BAD_TYPE -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
