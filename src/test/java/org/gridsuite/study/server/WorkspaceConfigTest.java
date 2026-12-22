@@ -14,6 +14,7 @@ import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
+import org.gridsuite.study.server.service.SingleLineDiagramService;
 import org.gridsuite.study.server.service.StudyConfigService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
@@ -28,6 +29,7 @@ import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.context.annotation.Import;
 import org.springframework.messaging.Message;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.Map;
 import java.util.UUID;
@@ -57,6 +59,8 @@ class WorkspaceConfigTest {
     @Autowired
     private StudyConfigService studyConfigService;
     @Autowired
+    private SingleLineDiagramService singleLineDiagramService;
+    @Autowired
     private NetworkModificationTreeService networkModificationTreeService;
 
     private WireMockServer wireMockServer;
@@ -66,7 +70,8 @@ class WorkspaceConfigTest {
     private static final UUID CASE_UUID = UUID.fromString("619c0d0b-acdb-4578-a612-1bc17cc62411");
     private static final UUID WORKSPACES_CONFIG_UUID = UUID.fromString("bd239d4c-b9dc-4d25-9093-4f1362e4b731");
     private static final UUID WORKSPACE_ID = UUID.fromString("3d75aab3-158d-4f94-922e-d96facd9871b");
-    private static final UUID PANEL_ID = UUID.fromString("f8b6c4d2-9a1e-4c5d-8f3b-2a7e1d9c5b4a");
+    private static final UUID NAD_CONFIG_UUID = UUID.fromString("f8b6c4d2-9a1e-4c5d-8f3b-2a7e1d9c5b4a");
+    private static final String CLIENT_ID = "aClient";
 
     @BeforeEach
     void setUp() {
@@ -74,6 +79,7 @@ class WorkspaceConfigTest {
         wireMockServer.start();
         String baseUrlWireMock = wireMockServer.baseUrl();
         studyConfigService.setStudyConfigServerBaseUri(baseUrlWireMock);
+        singleLineDiagramService.setSingleLineDiagramServerBaseUri(baseUrlWireMock);
     }
 
     @Test
@@ -217,26 +223,40 @@ class WorkspaceConfigTest {
     @Test
     void testSaveNadConfig() throws Exception {
         StudyEntity studyEntity = insertStudy();
-        String configServerUrl = "/v1/workspaces-configs/" + WORKSPACES_CONFIG_UUID + "/workspaces/" + WORKSPACE_ID + "/panels/" + PANEL_ID + "/current-nad-config";
+        String diagramServerUrl = "/v1/network-area-diagram/config/" + NAD_CONFIG_UUID;
+        wireMockServer.stubFor(WireMock.put(WireMock.urlPathEqualTo(diagramServerUrl))
+                .willReturn(WireMock.ok()));
 
-        UUID savedConfigUuid = UUID.randomUUID();
-        wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo(configServerUrl))
-                .willReturn(WireMock.status(201)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("\"" + savedConfigUuid + "\"")));
-
-        Map<String, Object> nadConfigData = Map.of("key", "value");
-        String body = objectMapper.writeValueAsString(nadConfigData);
-
-        mockMvc.perform(post("/v1/studies/{studyUuid}/workspaces/{workspaceId}/panels/{panelId}/current-nad-config",
-                        studyEntity.getId(), WORKSPACE_ID, PANEL_ID)
+        String nadConfig = "{\"voltageLevelIds\":[\"vl1\"],\"positions\":[]}";
+        mockMvc.perform(put("/v1/studies/{studyUuid}/workspaces/nad-configs/{nadConfigUuid}", studyEntity.getId(), NAD_CONFIG_UUID)
                         .header("content-type", "application/json")
-                        .content(body))
-                .andExpect(status().isCreated())
+                        .header(NotificationService.HEADER_CLIENT_ID, CLIENT_ID)
+                        .content(nadConfig))
+                .andExpect(status().isNoContent());
+
+        WireMockUtilsCriteria.verifyPutRequest(wireMockServer, diagramServerUrl, Map.of(), nadConfig);
+        Message<byte[]> message = TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION, 1000);
+        assertEquals(studyEntity.getId(), message.getHeaders().get(NotificationService.HEADER_STUDY_UUID));
+        assertEquals(NotificationService.UPDATE_WORKSPACE_NAD_CONFIG, message.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
+        assertEquals(CLIENT_ID, message.getHeaders().get(NotificationService.HEADER_CLIENT_ID));
+        assertEquals(NAD_CONFIG_UUID.toString(), new String(message.getPayload()));
+    }
+
+    @Test
+    void testGetNadConfig() throws Exception {
+        StudyEntity studyEntity = insertStudy();
+        String diagramServerUrl = "/v1/network-area-diagram/config/" + NAD_CONFIG_UUID;
+
+        String nadConfig = "{\"voltageLevelIds\":[\"vl1\"]}";
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(diagramServerUrl))
+                .willReturn(WireMock.okJson(nadConfig)));
+
+        MvcResult result = mockMvc.perform(get("/v1/studies/{studyUuid}/workspaces/nad-configs/{nadConfigUuid}", studyEntity.getId(), NAD_CONFIG_UUID))
+                .andExpect(status().isOk())
                 .andReturn();
 
-        checkWorkspaceNadConfigUpdateMessageReceived(studyEntity.getId());
-        WireMockUtilsCriteria.verifyPostRequest(wireMockServer, configServerUrl, Map.of(), 1);
+        assertEquals(nadConfig, result.getResponse().getContentAsString());
+        WireMockUtilsCriteria.verifyGetRequest(wireMockServer, diagramServerUrl, Map.of());
     }
 
     private StudyEntity insertStudy() {
@@ -249,12 +269,6 @@ class WorkspaceConfigTest {
         Message<byte[]> message = TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION, 1000);
         assertEquals(studyUuid, message.getHeaders().get(NotificationService.HEADER_STUDY_UUID));
         assertEquals(NotificationService.UPDATE_WORKSPACE_RENAMED, message.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
-    }
-
-    private void checkWorkspaceNadConfigUpdateMessageReceived(UUID studyUuid) {
-        Message<byte[]> message = TestUtils.receiveStudyUpdate(output, STUDY_UPDATE_DESTINATION, 1000);
-        assertEquals(studyUuid, message.getHeaders().get(NotificationService.HEADER_STUDY_UUID));
-        assertEquals(NotificationService.UPDATE_WORKSPACE_NAD_CONFIG, message.getHeaders().get(NotificationService.HEADER_UPDATE_TYPE));
     }
 
     private void checkWorkspacePanelsUpdateMessageReceived(UUID studyUuid) {

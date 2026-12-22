@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
@@ -34,13 +33,16 @@ public class WorkspaceService {
 
     private final StudyRepository studyRepository;
     private final StudyConfigService studyConfigService;
+    private final SingleLineDiagramService singleLineDiagramService;
     private final NotificationService notificationService;
 
     public WorkspaceService(StudyRepository studyRepository,
                            StudyConfigService studyConfigService,
+                           SingleLineDiagramService singleLineDiagramService,
                            NotificationService notificationService) {
         this.studyRepository = studyRepository;
         this.studyConfigService = studyConfigService;
+        this.singleLineDiagramService = singleLineDiagramService;
         this.notificationService = notificationService;
     }
 
@@ -99,17 +101,13 @@ public class WorkspaceService {
         notificationService.emitWorkspacePanelsDeleted(studyUuid, workspaceId, notificationPayload, clientId);
     }
 
-    @Transactional
-    public UUID saveNadConfig(UUID studyUuid, UUID workspaceId, UUID panelId, Map<String, Object> nadConfigData, String clientId) {
-        StudyEntity studyEntity = getStudy(studyUuid);
-        UUID configUuid = studyConfigService.saveWorkspacePanelNadConfig(
-            studyEntity.getWorkspacesConfigUuid(),
-            workspaceId,
-            panelId,
-            nadConfigData
-        );
-        notificationService.emitWorkspaceNadConfigUpdated(studyUuid, workspaceId, panelId, clientId);
-        return configUuid;
+    public String getNadConfig(UUID nadConfigUuid) {
+        return singleLineDiagramService.getNadConfig(nadConfigUuid);
+    }
+
+    public void saveNadConfig(UUID studyUuid, UUID nadConfigUuid, String nadConfig, String clientId) {
+        singleLineDiagramService.updateNadConfig(nadConfigUuid, nadConfig);
+        notificationService.emitWorkspaceNadConfigUpdated(studyUuid, nadConfigUuid, clientId);
     }
 
     @SuppressWarnings("checkstyle:LambdaBodyLength")

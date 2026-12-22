@@ -11,13 +11,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.service.WorkspaceService;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -105,19 +103,29 @@ public class WorkspaceController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/{workspaceId}/panels/{panelId}/current-nad-config")
-    @Operation(summary = "Save NAD config")
-    @ApiResponse(responseCode = "201", description = "NAD config saved")
-    @ApiResponse(responseCode = "404", description = "Study not found")
-    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
-    public ResponseEntity<UUID> saveNadConfig(
+    @GetMapping("/nad-configs/{nadConfigUuid}")
+    @Operation(summary = "Get the NAD config of a NAD panel")
+    @ApiResponse(responseCode = "200", description = "NAD config retrieved")
+    @ApiResponse(responseCode = "404", description = "NAD config not found")
+    @PreAuthorize("@authorizationService.canRead(#studyUuid) and @authorizationService.canRead(#nadConfigUuid)")
+    public ResponseEntity<String> getNadConfig(
             @PathVariable UUID studyUuid,
-            @PathVariable UUID workspaceId,
-            @PathVariable UUID panelId,
-            @RequestBody Map<String, Object> nadConfigData,
+            @PathVariable UUID nadConfigUuid) {
+        return ResponseEntity.ok(workspaceService.getNadConfig(nadConfigUuid));
+    }
+
+    @PutMapping("/nad-configs/{nadConfigUuid}")
+    @Operation(summary = "Save the NAD config of a NAD panel")
+    @ApiResponse(responseCode = "204", description = "NAD config saved")
+    @ApiResponse(responseCode = "404", description = "NAD config not found")
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid) and @authorizationService.canWrite(#nadConfigUuid)")
+    public ResponseEntity<Void> saveNadConfig(
+            @PathVariable UUID studyUuid,
+            @PathVariable UUID nadConfigUuid,
+            @RequestBody String nadConfig,
             @RequestHeader(value = "clientId", required = false) String clientId) {
-        UUID configUuid = workspaceService.saveNadConfig(studyUuid, workspaceId, panelId, nadConfigData, clientId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(configUuid);
+        workspaceService.saveNadConfig(studyUuid, nadConfigUuid, nadConfig, clientId);
+        return ResponseEntity.noContent().build();
     }
 
 }
