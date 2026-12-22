@@ -10,6 +10,7 @@ package org.gridsuite.study.server.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.apache.logging.log4j.util.Strings;
 import org.gridsuite.study.server.StudyConstants;
 import org.gridsuite.study.server.dto.*;
@@ -1007,28 +1008,25 @@ public class ConsumerService {
     }
 
     private void handleSharedElementUpdate(Map<ReferenceAttributes.ReferenceType, List<ReferenceAttributes>> referencesByType, boolean onlyMetadata) {
-        Map<UUID, List<UUID>> modificationUuidsByNodes = new HashMap<>();
-        referencesByType.forEach((_, references) -> references.forEach(ref -> {
-            UUID nodeId = ref.getReferenceNodeId();
-            if (nodeId != null) {
-                modificationUuidsByNodes.computeIfAbsent(nodeId, k -> new ArrayList<>()).add(ref.getReferenceId());
-            }
-        }));
-        modificationUuidsByNodes.entrySet().forEach(entry -> {
+        Map<Pair<UUID, UUID>, List<UUID>> modificationUuidsByNodes = new HashMap<>();
+        // only the STUDY_NODE references are made in a study node, the DIRECTORY_NETWORK_MODIFICATION ones being made in a composite of a directory
+        referencesByType.getOrDefault(ReferenceAttributes.ReferenceType.STUDY_NODE, List.of()).forEach(ref ->
+            modificationUuidsByNodes.computeIfAbsent(Pair.of(ref.getReferenceStudyId(), ref.getReferenceNodeId()), k -> new ArrayList<>()).add(ref.getReferenceId())
+        );
+        modificationUuidsByNodes.forEach((studyNode, modificationUuids) -> {
                 try {
-                    handleSharedModificationsUpdate(entry.getKey(), entry.getValue(), onlyMetadata);
+                    handleSharedModificationsUpdate(studyNode.getLeft(), studyNode.getRight(), modificationUuids, onlyMetadata);
                 } catch (Exception e) {
-                    LOGGER.error(String.format("Could not handle shared modifications update for node %s", entry.getKey()), e);
+                    LOGGER.error(String.format("Could not handle shared modifications update for node %s", studyNode.getRight()), e);
                 }
             }
         );
     }
 
-    private void handleSharedModificationsUpdate(UUID nodeUuid, List<UUID> networkModificationUuids, boolean onlyMetada) {
+    private void handleSharedModificationsUpdate(UUID studyUuid, UUID nodeUuid, List<UUID> networkModificationUuids, boolean onlyMetada) {
         if (networkModificationUuids.isEmpty()) {
             return;
         }
-        UUID studyUuid = networkModificationTreeService.getStudyUuidForNodeId(nodeUuid);
         if (!onlyMetada) {
             nodeActivityRunnerService.runBatchAction(BatchActionType.INVALIDATE_NODE_TREE, studyUuid, nodeUuid);
         }

@@ -16,7 +16,9 @@ import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -140,23 +142,10 @@ public class DirectoryService {
     private static Map<UUID, List<ReferenceAttributes>> groupReferenceAttributesByReferencedId(List<ModificationReference> references, UUID studyUuid, UUID nodeUuid) {
         Map<UUID, List<ReferenceAttributes>> referenceAttributesByReferencedId = new LinkedHashMap<>();
         for (ModificationReference ref : references) {
-            referenceAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>()).add(toReferenceAttributes(ref, studyUuid, nodeUuid));
+            referenceAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>())
+                    .add(ReferenceAttributes.createStudyNodeAttributes(ref.modificationUuid(), studyUuid, nodeUuid));
         }
         return referenceAttributesByReferencedId;
-    }
-
-    /**
-     * a modification-reference at the root of the node group is registered as used by the node of the study,
-     * one nested in a composite as used by this composite of the node
-     */
-    private static ReferenceAttributes toReferenceAttributes(ModificationReference ref, UUID studyUuid, UUID nodeUuid) {
-        boolean insideComposite = ref.containerId() != null;
-        return ReferenceAttributes.createReferenceAttributes(
-                ref.modificationUuid(),
-                insideComposite ? nodeUuid : studyUuid,
-                insideComposite ? ref.containerId() : nodeUuid,
-                insideComposite ? ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION
-                        : ReferenceAttributes.ReferenceType.STUDY_NODE);
     }
 
     public void createSharingLinks(@NonNull UUID elementUuid, @NonNull List<ReferenceAttributes> referencesAttributes, boolean recreate, String userId) {

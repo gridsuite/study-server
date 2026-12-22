@@ -98,8 +98,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.gridsuite.study.server.StudyConstants.HEADER_ERROR_MESSAGE;
 import static org.gridsuite.study.server.StudyConstants.QUERY_PARAM_RECEIVER;
-import static org.gridsuite.study.server.dto.ReferenceAttributes.ReferenceType.STUDY_NODE;
-import static org.gridsuite.study.server.dto.ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_NODE_BUILDS_EXCEEDED;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
 import static org.gridsuite.study.server.utils.ImpactUtils.createModificationResultWithElementImpact;
@@ -1976,8 +1974,9 @@ class NetworkModificationTest {
         expectedBodyStr = mapper.writeValueAsString(Pair.of(List.of(moveBeforeMod2), contexts));
         WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(nodeGroupUuid), false, moveParams(nodeGroupUuid, false),
                 expectedBodyStr);
+        // reorders inside the same node: the sharing links (studyId, nodeId) are unchanged, no reference is fetched
         WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")), 2);
+                Map.of("uuids", WireMock.matching(".*")), 0);
     }
 
     @Test
@@ -2071,7 +2070,7 @@ class NetworkModificationTest {
                 wireMockServer,
                 "/v1/elements/" + sharedNetModId + "/references?recreate=false",
                 Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(insertedReferenceUuid, studyUuid, nodeUuid1, STUDY_NODE))));
+                mapper.writeValueAsString(List.of(ReferenceAttributes.createStudyNodeAttributes(insertedReferenceUuid, studyUuid, nodeUuid1))));
         // the shared composite is checked itself, the other one only through its content
         List<String> studyTags = List.of(studyEntity.getFirstRootNetwork().getTag());
         WireMockUtilsCriteria.verifyPostRequest(wireMockServer, WireMockStubs.ROOT_NETWORK_TAGS_AUTHORIZED_URL, false, Map.of(),
@@ -2111,7 +2110,7 @@ class NetworkModificationTest {
         // the composite modification is replaced in the node group : the reference left behind belongs to the node
         testShareCompositeModificationFromContainer(studyUuid, node1, userId,
                 new ModificationReference(newReferenceUuid, compositeUuid, null),
-                ReferenceAttributes.createReferenceAttributes(newReferenceUuid, studyUuid, node1.getId(), STUDY_NODE));
+                ReferenceAttributes.createStudyNodeAttributes(newReferenceUuid, studyUuid, node1.getId()));
     }
 
     @Test
@@ -2126,10 +2125,10 @@ class NetworkModificationTest {
         UUID compositeUuid = UUID.randomUUID();
         UUID parentCompositeUuid = UUID.randomUUID();
 
-        // the composite modification is replaced in a parent composite : the reference left behind belongs to it
+        // the composite modification is replaced in a parent composite : the reference left behind still belongs to the node
         testShareCompositeModificationFromContainer(studyUuid, node1, userId,
                 new ModificationReference(newReferenceUuid, compositeUuid, parentCompositeUuid),
-                ReferenceAttributes.createReferenceAttributes(newReferenceUuid, node1.getId(), parentCompositeUuid, STUDY_NODE_NETWORK_MODIFICATION));
+                ReferenceAttributes.createStudyNodeAttributes(newReferenceUuid, studyUuid, node1.getId()));
     }
 
     private void testShareCompositeModificationFromContainer(UUID studyUuid, NetworkModificationNode node, String userId,
@@ -2334,7 +2333,7 @@ class NetworkModificationTest {
     void testDuplicateModificationCreatesReferencesToSharedComposites() throws Exception {
         // Verifies createReferencesToSharedComposites handles the two kinds of duplicated reference-modification:
         // - a copy that IS itself a reference at node root level -> new reference located by (studyId, nodeId), STUDY_NODE
-        // - a reference nested inside a copied composite -> new reference located by (nodeId, composite copy), STUDY_NODE_NETWORK_MODIFICATION
+        // - a reference nested inside a copied composite -> new reference also located by (studyId, nodeId), STUDY_NODE
         String userId = "userId";
         StudyEntity studyEntity = insertDummyStudy(UUID.fromString(NETWORK_UUID_STRING), CASE_UUID, "UCTE");
         UUID studyUuid = studyEntity.getId();
@@ -2410,20 +2409,20 @@ class NetworkModificationTest {
                 wireMockServer,
                 "/v1/elements/" + sharedComposite1 + "/references?recreate=false",
                 Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(copy1, studyUuid, nodeUuid1, STUDY_NODE))));
+                mapper.writeValueAsString(List.of(ReferenceAttributes.createStudyNodeAttributes(copy1, studyUuid, nodeUuid1))));
 
-        // copyChild's reference is nested inside copy2 -> new reference located by (nodeId, copy2)
+        // copyChild's reference is nested inside copy2 -> new reference also located by (studyId, nodeId)
         WireMockUtilsCriteria.verifyPostRequest(
                 wireMockServer,
                 "/v1/elements/" + sharedComposite2 + "/references?recreate=false",
                 Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(copyChild, nodeUuid1, copy2, STUDY_NODE_NETWORK_MODIFICATION))));
+                mapper.writeValueAsString(List.of(ReferenceAttributes.createStudyNodeAttributes(copyChild, studyUuid, nodeUuid1))));
     }
 
     @Test
     void testDuplicateCompositeModificationWithTwoNestedReferences() throws Exception {
         // copy-pasting a composite modification that itself contains TWO nested modification-reference children:
-        // both new references must be anchored on the same new composite copy, type STUDY_NODE_NETWORK_MODIFICATION
+        // both new references must be anchored on the node of the study, type STUDY_NODE
         String userId = "userId";
         StudyEntity studyEntity = insertDummyStudy(UUID.fromString(NETWORK_UUID_STRING), CASE_UUID, "UCTE");
         UUID studyUuid = studyEntity.getId();
@@ -2486,11 +2485,11 @@ class NetworkModificationTest {
         WireMockUtilsCriteria.verifyGetRequest(wireMockServer, "/v1/network-composite-modifications/children-uuids", Map.of("uuids", WireMock.matching(".*")), 1);
         WireMockUtilsCriteria.verifyGetRequest(wireMockServer, "/v1/references", Map.of("uuids", WireMock.matching(".*")), 1);
 
-        // both new references must point to the same new composite copy, type STUDY_NODE_NETWORK_MODIFICATION
+        // both new references must point to the node of the study, type STUDY_NODE
         WireMockUtilsCriteria.verifyPostRequest(wireMockServer, "/v1/elements/" + sharedElementUuid1 + "/references?recreate=false", Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(copiedChild1, nodeUuid1, copiedComposite, STUDY_NODE_NETWORK_MODIFICATION))));
+                mapper.writeValueAsString(List.of(ReferenceAttributes.createStudyNodeAttributes(copiedChild1, studyUuid, nodeUuid1))));
         WireMockUtilsCriteria.verifyPostRequest(wireMockServer, "/v1/elements/" + sharedElementUuid2 + "/references?recreate=false", Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(copiedChild2, nodeUuid1, copiedComposite, STUDY_NODE_NETWORK_MODIFICATION))));
+                mapper.writeValueAsString(List.of(ReferenceAttributes.createStudyNodeAttributes(copiedChild2, studyUuid, nodeUuid1))));
     }
 
     @Test
@@ -2644,8 +2643,9 @@ class NetworkModificationTest {
         WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(node2GroupUuid), false, moveParams(node1GroupUuid, true),
                 expectedBodyStr);
 
+        // only the move to another node fetches the references to update their sharing links
         WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")), 2);
+                Map.of("uuids", WireMock.matching(".*")), 1);
     }
 
     @Test
@@ -3404,8 +3404,9 @@ class NetworkModificationTest {
         expectedMoveBodyJson = mapper.writeValueAsString(Pair.of(List.of(requestCase3), contexts));
         WireMockUtilsCriteria.verifyPutRequest(wireMockServer, networkModifMoveUri(nodeGroupUuid), false,
                 moveParams(nodeGroupUuid, false), expectedMoveBodyJson);
+        // moves inside the same node: the sharing links (studyId, nodeId) are unchanged, no reference is fetched
         WireMockUtilsCriteria.verifyGetRequest(wireMockServer, "/v1/references", Map.of(
-                "uuids", WireMock.matching(".*")), 3);
+                "uuids", WireMock.matching(".*")), 0);
     }
 
     @Test
@@ -3472,7 +3473,7 @@ class NetworkModificationTest {
                 Map.of("uuids", WireMock.matching(".*")));
         WireMockUtils.verifyPutRequest(wireMockServer, updateReferencesStubId, "/v1/elements/" + modification1 + "/references", false,
                 Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(modification1, studyUuid, nodeUuid2, STUDY_NODE))));
+                mapper.writeValueAsString(List.of(ReferenceAttributes.createStudyNodeAttributes(modification1, studyUuid, nodeUuid2))));
     }
 
     @Test

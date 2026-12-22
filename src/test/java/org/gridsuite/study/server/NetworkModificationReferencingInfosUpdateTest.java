@@ -8,7 +8,6 @@ package org.gridsuite.study.server;
 
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.ReferenceAttributes;
-import org.gridsuite.study.server.dto.ReferenceAttributes.ReferenceType;
 import org.gridsuite.study.server.dto.modification.ModificationApplicationContext;
 import org.gridsuite.study.server.dto.modification.ModificationMoveInfos;
 import org.gridsuite.study.server.notification.NotificationService;
@@ -105,23 +104,20 @@ class NetworkModificationReferencingInfosUpdateTest {
 
     @Test
     void testMoveNetworkModification() {
+        // Inside the same node the sharing link (studyId, nodeId) does not change
         // Composite1 -> composite2
-        ReferenceAttributes referenceAttributesExpected =
-            ReferenceAttributes.createReferenceAttributes(modificationReferenceToMoveUuid, node1Uuid, composite2Uuid, ReferenceType.STUDY_NODE_NETWORK_MODIFICATION);
-        testMoveNetworkModification(node1Uuid, node1Uuid, composite1Uuid, composite2Uuid, referenceAttributesExpected);
-
+        testMoveNetworkModification(node1Uuid, node1Uuid, composite1Uuid, composite2Uuid, null);
         // Group (node1) -> composite2
-        referenceAttributesExpected =
-            ReferenceAttributes.createReferenceAttributes(modificationReferenceToMoveUuid, node1Uuid, composite2Uuid, ReferenceType.STUDY_NODE_NETWORK_MODIFICATION);
-        testMoveNetworkModification(node1Uuid, node1Uuid, null, composite2Uuid, referenceAttributesExpected);
-
+        testMoveNetworkModification(node1Uuid, node1Uuid, null, composite2Uuid, null);
         // Composite1 -> Group (node1)
-        referenceAttributesExpected = ReferenceAttributes.createReferenceAttributes(modificationReferenceToMoveUuid, studyUuid, node1Uuid, ReferenceType.STUDY_NODE);
-        testMoveNetworkModification(node1Uuid, node1Uuid, composite1Uuid, null, referenceAttributesExpected);
+        testMoveNetworkModification(node1Uuid, node1Uuid, composite1Uuid, null, null);
 
+        // To another node the sharing link now points at the target node, whatever the container
+        ReferenceAttributes referenceAttributesExpected = ReferenceAttributes.createStudyNodeAttributes(modificationReferenceToMoveUuid, studyUuid, node2Uuid);
         // Group (node1) -> Group (node2)
-        referenceAttributesExpected = ReferenceAttributes.createReferenceAttributes(modificationReferenceToMoveUuid, studyUuid, node2Uuid, ReferenceType.STUDY_NODE);
         testMoveNetworkModification(node1Uuid, node2Uuid, null, null, referenceAttributesExpected);
+        // Composite1 (node1) -> Composite2 (node2)
+        testMoveNetworkModification(node1Uuid, node2Uuid, composite1Uuid, composite2Uuid, referenceAttributesExpected);
     }
 
     @Test
@@ -140,6 +136,11 @@ class NetworkModificationReferencingInfosUpdateTest {
 
         ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationReferenceToMoveUuid, sourceCompositeUuid, targetCompositeUuid, null);
         networkModificationService.moveNetworkModifications(studyUuid, originNodeUuid, targetNodeUuid, List.of(modificationMoveInfos), isTargetInDifferentNodeTree, userId);
+
+        if (referenceAttributesExpected == null) {
+            verify(directoryService, never()).updateSharingLinks(any(Map.class), anyString());
+            return;
+        }
 
         ArgumentCaptor<Map<UUID, List<ReferenceAttributes>>> referencesAttributesCaptor = ArgumentCaptor.forClass(Map.class);
         verify(directoryService, times(1)).updateSharingLinks(referencesAttributesCaptor.capture(), anyString());
