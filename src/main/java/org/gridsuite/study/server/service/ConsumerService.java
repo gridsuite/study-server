@@ -322,8 +322,8 @@ public class ConsumerService {
         UUID loadflowParametersUuid = studyInitialization.loadflowParametersUuid();
         List<org.gridsuite.study.server.dto.modification.ModificationInfo> modificationInfos = studyInitialization.modificationInfos();
 
-        List<ComputationType> parametersToExcludeInDefaultInitialization = loadflowParametersUuid != null ? List.of(LOAD_FLOW) : List.of();
-        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos, parametersToExcludeInDefaultInitialization);
+        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(
+            userId, userProfileInfos, loadflowParametersUuid);
         UUID networkVisualizationParametersUuid = studyConfigService.createDefaultNetworkVisualizationParameters(userId, userProfileInfos);
         UUID spreadsheetConfigCollectionUuid = studyConfigService.createDefaultSpreadsheetConfigCollection(userId, userProfileInfos);
         UUID workspacesConfigUuid = workspaceService.createWorkspacesConfig(userProfileInfos);
@@ -332,11 +332,6 @@ public class ConsumerService {
         studyService.insertStudy(studyUuid, userId, networkInfos, caseInfos, computationParameterUUIDs,
             networkVisualizationParametersUuid, spreadsheetConfigCollectionUuid, workspacesConfigUuid,
             importParameters, importReportUuid, emitStudyFinishedNotificationOnInsert);
-        if (loadflowParametersUuid != null) {
-            UUID duplicatedLoadflowParametersUuid = loadFlowRestService.duplicateParameters(loadflowParametersUuid);
-            Objects.requireNonNull(duplicatedLoadflowParametersUuid, "Duplicated load flow parameters UUID must not be null");
-            studyService.setLoadFlowParametersUuid(studyUuid, duplicatedLoadflowParametersUuid);
-        }
         if (modificationInfos != null && !modificationInfos.isEmpty()) {
             networkModificationService.initializeStudyModifications(studyUuid, modificationInfos, userId);
         }

@@ -118,9 +118,8 @@ class ConsumerServiceCaseImportTest {
             userId, System.nanoTime(), CaseImportAction.STUDY_CREATION);
         when(studyService.getStudyInitialization(studyUuid)).thenReturn(new StudyInitialization(loadFlowParametersUuid, modifications));
         when(studyService.getUserProfile(userId)).thenReturn(UserProfileInfos.builder().build());
-        when(computationParametersService.createDefaultComputationParameters(eq(userId), any(), any()))
-            .thenReturn(ComputationParameterUUIDs.builder().build());
-        when(loadFlowRestService.duplicateParameters(loadFlowParametersUuid)).thenReturn(duplicatedLoadFlowParametersUuid);
+        when(computationParametersService.createDefaultComputationParameters(eq(userId), any(), eq(loadFlowParametersUuid)))
+            .thenReturn(ComputationParameterUUIDs.builder().loadFlowParametersUuid(duplicatedLoadFlowParametersUuid).build());
         ConsumerService consumerService = new ConsumerService(objectMapper, mock(NotificationService.class), studyService,
             caseService, loadFlowRestService, mock(NetworkModificationTreeService.class), studyConfigService,
             mock(RootNetworkNodeInfoService.class), mock(RootNetworkService.class), mock(DirectoryService.class),
@@ -137,8 +136,8 @@ class ConsumerServiceCaseImportTest {
             .setHeader("caseName", "case")
             .build());
 
-        verify(loadFlowRestService).duplicateParameters(loadFlowParametersUuid);
-        verify(studyService).setLoadFlowParametersUuid(studyUuid, duplicatedLoadFlowParametersUuid);
+        verify(computationParametersService).createDefaultComputationParameters(eq(userId), any(), eq(loadFlowParametersUuid));
+        verify(studyService, never()).setLoadFlowParametersUuid(any(), any());
         verify(networkModificationService).initializeStudyModifications(studyUuid, modifications, userId);
         verify(caseService).disableCaseExpiration(caseUuid);
     }
