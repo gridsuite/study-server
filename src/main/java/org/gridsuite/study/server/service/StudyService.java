@@ -561,7 +561,7 @@ public class StudyService {
     }
 
     public void assertStudyDoesNotExist(UUID studyUuid) {
-        if (studyRepository.existsById(studyUuid)) {
+        if (studyRepository.existsById(studyUuid) || studyCreationRequestRepository.existsById(studyUuid)) {
             throw new StudyException(STUDY_ALREADY_EXISTS, STUDY_ALREADY_EXIST);
         }
     }

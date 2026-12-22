@@ -147,7 +147,7 @@ public class StudyController {
     @Operation(summary = "Create a study from an existing case with loadflow parameters and modifications")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The id of the network imported"),
-        @ApiResponse(responseCode = "409", description = "The study already exists or the case doesn't exist")})
+        @ApiResponse(responseCode = "403", description = "The study already exists or the case doesn't exist")})
     @PreAuthorize("@authorizationService.canRead(#caseUuid)")
     public ResponseEntity<BasicStudyInfos> createStudy(@RequestParam("studyUuid") UUID studyUuid,
                                                        @RequestParam(value = "caseUuid") UUID caseUuid,
