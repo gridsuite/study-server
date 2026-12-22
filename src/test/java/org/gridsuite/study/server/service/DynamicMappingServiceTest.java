@@ -7,7 +7,6 @@
 package org.gridsuite.study.server.service;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.gridsuite.study.server.service.client.AbstractWireMockRestClientTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,14 +41,10 @@ class DynamicMappingServiceTest extends AbstractWireMockRestClientTest {
     @Autowired
     private RestClient restClient;
 
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
-
     @BeforeEach
     void setUp() {
         // config client
-        remoteServicesProperties.setServiceUri("dynamic-mapping-server", initMockWebServer());
-        dynamicMappingService = new DynamicMappingService(remoteServicesProperties, restClient);
+        dynamicMappingService = new DynamicMappingService(initMockWebServer(), restClient);
     }
 
     @Test

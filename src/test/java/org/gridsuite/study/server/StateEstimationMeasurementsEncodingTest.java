@@ -33,9 +33,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -102,8 +102,6 @@ class StateEstimationMeasurementsEncodingTest {
     private StateEstimationRestService stateEstimationRestService;
     @Autowired
     private TestUtils studyTestUtils;
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
     @Mock
     private RemoteServicesInspector remoteServicesInspector;
     @StartStop
@@ -265,7 +263,7 @@ class StateEstimationMeasurementsEncodingTest {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory();
         requestFactory.setReadTimeout(Duration.ofMillis(300));
         StateEstimationRestService withTimeout = new StateEstimationRestService(
-            remoteServicesProperties, remoteServicesInspector, objectMapper, RestClient.builder().requestFactory(requestFactory).build());
+            "http://state-estimation-server/", remoteServicesInspector, objectMapper, RestClient.builder().requestFactory(requestFactory).build());
         withTimeout.setBaseUri(server.url("").toString().replaceAll("/$", ""));
         server.enqueue(new MockResponse.Builder().code(200).body("[]").headersDelay(3, TimeUnit.SECONDS).build());
 

@@ -30,8 +30,8 @@ import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -58,9 +58,6 @@ class RemoteServicesInspectorEndpointTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
-
     @MockitoBean
     private RemoteServicesInspector remoteServicesInspector;
 
@@ -86,7 +83,6 @@ class RemoteServicesInspectorEndpointTest {
                 RemoteServiceName.LOADFLOW_SERVER.serviceName(),
                 RemoteServiceName.SECURITY_ANALYSIS_SERVER.serviceName(),
                 RemoteServiceName.VOLTAGE_INIT_SERVER.serviceName());
-        remoteServicesProperties.getServices().forEach(s -> s.setOptional(optionalServices.contains(s.getName())));
 
         // any optional service will be mocked as UP
         Mockito.when(remoteServicesInspector.getOptionalServices()).thenReturn(List.of(
@@ -111,7 +107,6 @@ class RemoteServicesInspectorEndpointTest {
         final List<String> optionalServices = List.of(
                 RemoteServiceName.SENSITIVITY_ANALYSIS_SERVER.serviceName(),
                 RemoteServiceName.SHORTCIRCUIT_SERVER.serviceName());
-        remoteServicesProperties.getServices().forEach(s -> s.setOptional(optionalServices.contains(s.getName())));
 
         Mockito.when(remoteServicesInspector.getOptionalServices()).thenReturn(List.of(
                 new ServiceStatusInfos(RemoteServiceName.SENSITIVITY_ANALYSIS_SERVER, ServiceStatus.DOWN),

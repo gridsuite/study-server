@@ -19,6 +19,7 @@ import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkEntity;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,7 @@ import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_ALLOWE
  */
 
 @Service
+@MainService
 public class StudyNodeService {
 
     private final NetworkModificationTreeService networkModificationTreeService;

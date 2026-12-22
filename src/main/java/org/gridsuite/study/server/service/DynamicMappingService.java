@@ -6,7 +6,7 @@
  */
 package org.gridsuite.study.server.service;
 
-import org.gridsuite.study.server.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -30,8 +30,8 @@ public class DynamicMappingService {
     private final RestClient restClient;
     private String dynamicMappingServerBaseUri;
 
-    public DynamicMappingService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.dynamicMappingServerBaseUri = remoteServicesProperties.getServiceUri("dynamic-mapping-server");
+    public DynamicMappingService(@Value("${gridsuite.services.dynamic-mapping-server.base-uri:http://dynamic-mapping-server/}") String dynamicMappingServerBaseUri, RestClient restClient) {
+        this.dynamicMappingServerBaseUri = dynamicMappingServerBaseUri;
         this.restClient = restClient;
     }
 

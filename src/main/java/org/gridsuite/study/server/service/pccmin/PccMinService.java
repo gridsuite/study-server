@@ -19,6 +19,7 @@ import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.UserAdminService;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ import static org.gridsuite.study.server.dto.ComputationType.PCC_MIN;
  */
 
 @Service
+@MainService
 public class PccMinService extends AbstractComputationService {
     private static final Logger LOGGER = LoggerFactory.getLogger(PccMinService.class);
 

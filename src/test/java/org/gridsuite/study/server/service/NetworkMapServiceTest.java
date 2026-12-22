@@ -6,7 +6,6 @@
  */
 package org.gridsuite.study.server.service;
 
-import org.gridsuite.study.server.RemoteServicesProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,9 +22,6 @@ class NetworkMapServiceTest {
 
     private static final String NETWORK_MAP_SERVER_URI = "http://network-map-server";
 
-    @Mock
-    private RemoteServicesProperties remoteServicesProperties;
-
     @Mock(answer = RETURNS_DEEP_STUBS)
     private RestClient restClient;
 
@@ -33,8 +29,7 @@ class NetworkMapServiceTest {
 
     @BeforeEach
     void setup() {
-        when(remoteServicesProperties.getServiceUri("network-map-server")).thenReturn(NETWORK_MAP_SERVER_URI);
-        networkMapService = new NetworkMapService(remoteServicesProperties, restClient);
+        networkMapService = new NetworkMapService(NETWORK_MAP_SERVER_URI, restClient);
     }
 
     @Test

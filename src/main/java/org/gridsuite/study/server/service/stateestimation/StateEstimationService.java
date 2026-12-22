@@ -17,6 +17,7 @@ import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
 import org.gridsuite.study.server.service.logicalcontrols.LogicalControlsRestService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ import static org.gridsuite.study.server.dto.ComputationType.STATE_ESTIMATION;
  */
 
 @Service
+@MainService
 public class StateEstimationService extends AbstractComputationService {
     private final StateEstimationRestService stateEstimationRestService;
     private final LogicalControlsRestService logicalControlsRestService;

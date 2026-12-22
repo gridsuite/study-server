@@ -22,6 +22,7 @@ import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.UserAdminService;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ import static org.gridsuite.study.server.dto.ComputationType.ASYMMETRICAL_LOAD;
  * @author Etienne Lesot <etienne.lesot at rte-france.com>
  */
 @Service
+@MainService
 public class AsymmetricalLoadService extends AbstractComputationService {
 
     private final AsymmetricalLoadRestService asymmetricalLoadRestService;
@@ -105,7 +107,7 @@ public class AsymmetricalLoadService extends AbstractComputationService {
         StudyEntity studyEntity = getStudy(studyUuid);
         createOrUpdateAsymmetricalLoadParameters(studyEntity, parameters);
 
-        invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
+        rootNetworkNodeInfoService.invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
         notificationService.emitStudyChanged(studyUuid, null, null, NotificationService.UPDATE_TYPE_ASYMMETRICAL_LOAD_STATUS);
         notificationService.emitElementUpdated(studyUuid, userId);
         notificationService.emitComputationParamsChanged(studyUuid, ASYMMETRICAL_LOAD);
@@ -116,7 +118,7 @@ public class AsymmetricalLoadService extends AbstractComputationService {
         StudyEntity studyEntity = getStudy(studyUuid);
         boolean userProfileIssue = resetAsymmetricalLoadParameters(studyEntity, userId);
 
-        invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
+        rootNetworkNodeInfoService.invalidateAsymmetricalLoadStatusOnAllNodes(studyEntity.getId());
         notificationService.emitStudyChanged(studyUuid, null, null, NotificationService.UPDATE_TYPE_ASYMMETRICAL_LOAD_STATUS);
         notificationService.emitElementUpdated(studyUuid, userId);
         notificationService.emitComputationParamsChanged(studyUuid, ASYMMETRICAL_LOAD);
@@ -162,9 +164,5 @@ public class AsymmetricalLoadService extends AbstractComputationService {
             asymmetricalLoadRestService.resetAsymmetricalLoadParameters(existingAsymmetricalLoadParametersUuid);
         }
         return userProfileIssue;
-    }
-
-    public void invalidateAsymmetricalLoadStatusOnAllNodes(UUID studyUuid) {
-        asymmetricalLoadRestService.invalidateAsymmetricalLoadStatus(rootNetworkNodeInfoService.getComputationResultUuids(studyUuid, ASYMMETRICAL_LOAD));
     }
 }

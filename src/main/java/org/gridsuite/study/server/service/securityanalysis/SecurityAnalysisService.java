@@ -17,6 +17,7 @@ import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ import static org.gridsuite.study.server.dto.ComputationType.SECURITY_ANALYSIS;
  */
 
 @Service
+@MainService
 public class SecurityAnalysisService extends AbstractComputationService {
 
     private final ObjectMapper objectMapper;

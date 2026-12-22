@@ -23,6 +23,7 @@ import org.gridsuite.study.server.service.RootNetworkService;
 import org.gridsuite.study.server.service.UserAdminService;
 import org.gridsuite.study.server.service.common.AbstractComputationService;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.utils.annotations.MainService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,7 @@ import static org.gridsuite.study.server.dto.ComputationType.LOAD_FLOW;
  */
 
 @Service
+@MainService
 public class LoadFlowService extends AbstractComputationService {
     private final LoadFlowRestService loadflowRestService;
 
