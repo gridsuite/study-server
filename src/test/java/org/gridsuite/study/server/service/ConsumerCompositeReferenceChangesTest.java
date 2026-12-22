@@ -34,7 +34,6 @@ import static org.gridsuite.study.server.StudyConstants.HEADER_ACTION;
 import static org.gridsuite.study.server.StudyConstants.HEADER_GROUP_UUID;
 import static org.gridsuite.study.server.StudyConstants.HEADER_USER_ID;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -164,8 +163,8 @@ class ConsumerCompositeReferenceChangesTest {
         when(networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid))
                 .thenThrow(new StudyException(NOT_FOUND, "Node infos not found"));
 
-        // a recreation for a group which is not the group of a node anymore is ignored, not retried
-        assertDoesNotThrow(() -> consumeCompositeLinksChanges.accept(compositeReferenceMessage(SharingLinkAction.RECREATE)));
+        Message<List<ModificationReference>> message = compositeReferenceMessage(SharingLinkAction.RECREATE);
+        assertThrows(StudyException.class, () -> consumeCompositeLinksChanges.accept(message));
         verifyNoInteractions(directoryService);
     }
 
