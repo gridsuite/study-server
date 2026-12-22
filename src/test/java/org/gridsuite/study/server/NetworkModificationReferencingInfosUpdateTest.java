@@ -116,6 +116,19 @@ class NetworkModificationReferencingInfosUpdateTest {
     }
 
     @Test
+    void testMoveCompositeToAnotherNodeUpdatesNestedReferences() {
+        when(networkModificationRestService.getChildrenModificationsReferences(List.of(composite1Uuid))).thenReturn(List.of(modificationReference));
+        List<ModificationMoveInfos> moveInfos = List.of(new ModificationMoveInfos(composite1Uuid, null, null, null));
+
+        // the links of the nested reference don't change within a node
+        networkModificationService.moveNetworkModifications(studyUuid, node1Uuid, node1Uuid, moveInfos, false, "userId");
+        verifyNoInteractions(directoryService);
+
+        networkModificationService.moveNetworkModifications(studyUuid, node1Uuid, node2Uuid, moveInfos, false, "userId");
+        verify(directoryService).updateSharingLinks(List.of(modificationReference), studyUuid, node2Uuid, "userId");
+    }
+
+    @Test
     void testReorderNetworkModificationDoesNotUpdateReferences() {
         ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationReferenceToMoveUuid, composite1Uuid, composite1Uuid, null);
         networkModificationService.moveNetworkModifications(studyUuid, node1Uuid, node1Uuid, List.of(modificationMoveInfos), false, "userId");
