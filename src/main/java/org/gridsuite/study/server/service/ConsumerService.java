@@ -10,6 +10,7 @@ package org.gridsuite.study.server.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.apache.logging.log4j.util.Strings;
 import org.gridsuite.study.server.StudyConstants;
 import org.gridsuite.study.server.dto.*;
@@ -23,7 +24,6 @@ import org.gridsuite.study.server.dto.networkexport.NetworkExportReceiver;
 import org.gridsuite.study.server.dto.networkexport.NodeExportInfos;
 import org.gridsuite.study.server.dto.workflow.RerunLoadFlowInfos;
 import org.gridsuite.study.server.dto.workflow.WorkflowType;
-import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.BuildStatus;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
 import org.gridsuite.study.server.nodeactivity.BatchActionType;
@@ -995,17 +995,7 @@ public class ConsumerService {
             return;
         }
 
-        NodeInfos nodeInfos;
-        try {
-            nodeInfos = networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid);
-        } catch (StudyException e) {
-            if (action != SharingLinkAction.RECREATE) {
-                throw e;
-            }
-            LOGGER.warn("Sharing links of group {} not recreated: it is not the group of a node", groupUuid);
-            return;
-        }
-
+        NodeInfos nodeInfos = networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid);
         switch (action) {
             case CREATE ->
                 directoryService.createSharingLinks(references, nodeInfos.studyUuid(), nodeInfos.nodeUuid(), false, userId);
@@ -1017,19 +1007,17 @@ public class ConsumerService {
         }
     }
 
-    private record StudyNode(UUID studyUuid, UUID nodeUuid) { }
-
     private void handleSharedElementUpdate(Map<ReferenceAttributes.ReferenceType, List<ReferenceAttributes>> referencesByType, boolean onlyMetadata) {
-        Map<StudyNode, List<UUID>> modificationUuidsByNodes = new HashMap<>();
+        Map<Pair<UUID, UUID>, List<UUID>> modificationUuidsByNodes = new HashMap<>();
         // only the STUDY_NODE references are made in a study node, the DIRECTORY_NETWORK_MODIFICATION ones being made in a composite of a directory
         referencesByType.getOrDefault(ReferenceAttributes.ReferenceType.STUDY_NODE, List.of()).forEach(ref ->
-            modificationUuidsByNodes.computeIfAbsent(new StudyNode(ref.getReferenceStudyId(), ref.getReferenceNodeId()), k -> new ArrayList<>()).add(ref.getReferenceId())
+            modificationUuidsByNodes.computeIfAbsent(Pair.of(ref.getReferenceStudyId(), ref.getReferenceNodeId()), k -> new ArrayList<>()).add(ref.getReferenceId())
         );
         modificationUuidsByNodes.forEach((studyNode, modificationUuids) -> {
                 try {
-                    handleSharedModificationsUpdate(studyNode.studyUuid(), studyNode.nodeUuid(), modificationUuids, onlyMetadata);
+                    handleSharedModificationsUpdate(studyNode.getLeft(), studyNode.getRight(), modificationUuids, onlyMetadata);
                 } catch (Exception e) {
-                    LOGGER.error(String.format("Could not handle shared modifications update for node %s", studyNode.nodeUuid()), e);
+                    LOGGER.error(String.format("Could not handle shared modifications update for node %s", studyNode.getRight()), e);
                 }
             }
         );
