@@ -22,6 +22,10 @@ import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.notification.dto.AlertLevel;
 import org.gridsuite.study.server.notification.dto.StudyAlert;
+import org.gridsuite.study.server.repository.StudyCreationRequestEntity;
+import org.gridsuite.study.server.repository.StudyCreationRequestRepository;
+import org.gridsuite.study.server.repository.StudyEntity;
+import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
@@ -43,6 +47,7 @@ import java.util.UUID;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_ELEMENTS_EXCEEDED;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
+import static org.gridsuite.study.server.error.StudyBusinessErrorCode.STUDY_ALREADY_EXISTS;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.UNSHARE_MODIFICATIONS;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -56,6 +61,10 @@ class StudyServiceTest {
     private NodeRepository nodeRepository;
     @Autowired
     private StudyService studyService;
+    @Autowired
+    private StudyRepository studyRepository;
+    @Autowired
+    private StudyCreationRequestRepository studyCreationRequestRepository;
     @MockitoSpyBean
     private CaseService caseService;
     @MockitoSpyBean
@@ -83,6 +92,35 @@ class StudyServiceTest {
     void resetOperationQuotasFlag() {
         // restore the test-profile default (study.enable-operation-quotas=false) so no state leaks between tests
         ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", false);
+    }
+
+    @Test
+    void testAssertStudyDoesNotExist() {
+        UUID studyUuid = UUID.randomUUID();
+
+        assertDoesNotThrow(() -> studyService.assertStudyDoesNotExist(studyUuid));
+
+        studyRepository.save(StudyEntity.builder().id(studyUuid).build());
+        StudyException studyException = assertThrows(StudyException.class, () -> studyService.assertStudyDoesNotExist(studyUuid));
+        assertEquals(STUDY_ALREADY_EXISTS, studyException.getBusinessErrorCode());
+
+        UUID creationRequestUuid = UUID.randomUUID();
+        studyCreationRequestRepository.save(new StudyCreationRequestEntity(creationRequestUuid, "study"));
+        StudyException creationRequestException = assertThrows(StudyException.class,
+                () -> studyService.assertStudyDoesNotExist(creationRequestUuid));
+        assertEquals(STUDY_ALREADY_EXISTS, creationRequestException.getBusinessErrorCode());
+    }
+
+    @Test
+    void testDeleteStudyAfterCreationFailure() {
+        UUID studyUuid = UUID.randomUUID();
+        String userId = "userId";
+        studyCreationRequestRepository.save(new StudyCreationRequestEntity(studyUuid, "study"));
+
+        studyService.deleteStudyAfterCreationFailure(studyUuid, userId);
+
+        assertFalse(studyCreationRequestRepository.existsById(studyUuid));
+        assertFalse(studyRepository.existsById(studyUuid));
     }
 
     @Test
