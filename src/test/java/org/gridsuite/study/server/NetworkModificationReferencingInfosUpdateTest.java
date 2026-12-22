@@ -8,7 +8,6 @@ package org.gridsuite.study.server;
 
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.ReferenceAttributes;
-import org.gridsuite.study.server.dto.ReferenceAttributes.ReferenceType;
 import org.gridsuite.study.server.dto.modification.ModificationApplicationContext;
 import org.gridsuite.study.server.dto.modification.ModificationMoveInfos;
 import org.gridsuite.study.server.notification.NotificationService;
@@ -114,7 +113,7 @@ class NetworkModificationReferencingInfosUpdateTest {
         testMoveNetworkModification(node1Uuid, node1Uuid, composite1Uuid, null, null);
 
         // To another node the sharing link now points at the target node, whatever the container
-        ReferenceAttributes referenceAttributesExpected = ReferenceAttributes.createReferenceAttributes(modificationReferenceToMoveUuid, studyUuid, node2Uuid, ReferenceType.STUDY_NODE);
+        ReferenceAttributes referenceAttributesExpected = ReferenceAttributes.createStudyNodeAttributes(modificationReferenceToMoveUuid, studyUuid, node2Uuid);
         // Group (node1) -> Group (node2)
         testMoveNetworkModification(node1Uuid, node2Uuid, null, null, referenceAttributesExpected);
         // Composite1 (node1) -> Composite2 (node2)

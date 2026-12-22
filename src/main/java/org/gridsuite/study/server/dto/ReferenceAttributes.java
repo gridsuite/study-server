@@ -43,4 +43,8 @@ public class ReferenceAttributes {
     public static ReferenceAttributes createReferenceAttributes(UUID referenceId, UUID rootContainerId, UUID containerId, ReferenceType referenceType) {
         return new ReferenceAttributes(referenceId, ReferenceContainer.builder().rootContainerId(rootContainerId).containerId(containerId).build(), referenceType);
     }
+
+    public static ReferenceAttributes createStudyNodeAttributes(UUID referenceId, UUID rootContainerId, UUID containerId) {
+        return createReferenceAttributes(referenceId, rootContainerId, containerId, ReferenceType.STUDY_NODE);
+    }
 }

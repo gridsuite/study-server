@@ -253,7 +253,7 @@ public class NetworkModificationService {
         Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId = new LinkedHashMap<>();
         for (ModificationReference ref : modificationReferences) {
             referencesAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>())
-                .add(ReferenceAttributes.createReferenceAttributes(ref.modificationUuid(), studyUuid, targetNodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE));
+                .add(ReferenceAttributes.createStudyNodeAttributes(ref.modificationUuid(), studyUuid, targetNodeUuid));
         }
         directoryService.updateSharingLinks(referencesAttributesByReferencedId, userId);
     }

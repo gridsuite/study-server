@@ -217,12 +217,12 @@ class ConsumerServiceSharedElementUpdateTest {
 
     private ReferenceAttributes createStudyNodeReference(UUID modificationUuid, UUID nodeUuid) {
         // reference at the root of the node -> STUDY_NODE: rootContainerId = studyId, containerId = nodeId
-        return ReferenceAttributes.createReferenceAttributes(modificationUuid, studyUuid, nodeUuid, STUDY_NODE);
+        return ReferenceAttributes.createStudyNodeAttributes(modificationUuid, studyUuid, nodeUuid);
     }
 
     private ReferenceAttributes createCompositeReference(UUID modificationUuid, UUID nodeUuid) {
         // reference nested in a composite of the node -> also STUDY_NODE: rootContainerId = studyId, containerId = nodeId
-        return ReferenceAttributes.createReferenceAttributes(modificationUuid, studyUuid, nodeUuid, STUDY_NODE);
+        return ReferenceAttributes.createStudyNodeAttributes(modificationUuid, studyUuid, nodeUuid);
     }
 
     private static Message<Map<ReferenceAttributes.ReferenceType, List<ReferenceAttributes>>> sharedElementUpdateMessage(
