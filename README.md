@@ -105,6 +105,52 @@ Dead-letter queues (`*.run.dlx`) and quorum queues ensure reliability in case of
 
 ---
 
+## Root Network Load / Unload Lifecycle
+
+To save memory and storage resources, a study's **root network** (the PowSyBl network data loaded in
+`network-store-server`) can be unloaded independently of the study itself. The study's metadata, modification tree,
+and computation results are always kept — only the heavy "live" network data is reclaimed.
+
+**Status** (`RootNetworkLoadStatus`): `LOADED`, `LOADING`, `UNLOADING`, `UNLOADED`.
+
+### What "UNLOADED" means
+
+When a root network is unloaded, study-server deletes:
+- the network data in **network-store-server** (`networkStoreService.deleteNetwork`),
+- the equipment indexes in **Elasticsearch**,
+- the associated **reports**.
+
+The original **case stays in `case-server`**: the `caseUuid` and the import parameters used at creation time remain
+stored in the `rootNetwork` entity. Nothing about the case is deleted during an unload. This is what makes the
+network fully reconstructible later, without any user data loss (modifications and previous computation results
+attached to nodes are untouched — only the "live" network is gone).
+
+### Unload: triggered externally, not by study-server itself
+
+study-server does not decide on its own when to unload a study. It only exposes the mechanism through
+`SupervisionController`:
+
+- `DELETE /v1/supervision/studies/{studyUuid}/unload` — invalidates the whole node tree, deletes stashed elements,
+  and unloads every root network of the study.
+- `GET /v1/supervision/studies/loaded` — lets a caller check which studies currently have a loaded network.
+
+These endpoints are meant to be called by an **external supervision process** that monitors study inactivity and
+decides when to reclaim resources. study-server is the executor of the operation, not the policy owner.
+
+### Reload: triggered by the frontend
+
+Recreating the network is driven by **gridstudy-app**, on user action (reopening a study), via:
+
+`POST /studies/{studyUuid}/root-networks/{rootNetworkUuid}/network`
+
+This endpoint:
+1. checks that the case still exists in `case-server` (`caseService.assertCaseExists`) — if not, it fails with
+   `424 Failed Dependency`,
+2. re-imports the case using the import parameters saved at creation time,
+3. rebuilds the network in `network-store-server` and sets the status back to `LOADED`.
+
+---
+
 ## Notification Events
 
 #### Published (OUT):
