@@ -169,19 +169,26 @@ public class ComputationParametersService {
         );
     }
 
-    public ComputationParameterUUIDs createDefaultComputationParameters(String userId, UserProfileInfos userProfileInfos) {
+    public ComputationParameterUUIDs createDefaultComputationParameters(String userId, UserProfileInfos userProfileInfos,
+                                                                        UUID loadFlowParametersUuid) {
         ComputationParameterUUIDs.ComputationParameterUUIDsBuilder parametersBuilder = ComputationParameterUUIDs.builder();
-        computationParametersDefinitions.forEach(definition ->
-                definition.parametersSetter().accept(parametersBuilder,
-                        definition.service.doCreateDefaultParameters(
-                                userId,
-                                userProfileInfos,
-                                definition.profileParameterGetter,
-                                definition.type().getLabel(),
-                                LOGGER
-                        )
-                )
-        );
+        computationParametersDefinitions.forEach(definition -> {
+            if (definition.type() == ComputationType.LOAD_FLOW && loadFlowParametersUuid != null) {
+                UUID duplicatedParametersUuid = definition.service().duplicateParameters(loadFlowParametersUuid);
+                if (duplicatedParametersUuid == null) {
+                    throw new IllegalStateException("Duplicated load flow parameters UUID must not be null");
+                }
+                definition.parametersSetter().accept(parametersBuilder, duplicatedParametersUuid);
+            } else {
+                definition.parametersSetter().accept(parametersBuilder, definition.service.doCreateDefaultParameters(
+                        userId,
+                        userProfileInfos,
+                        definition.profileParameterGetter,
+                        definition.type().getLabel(),
+                        LOGGER
+                    ));
+            }
+        });
         return parametersBuilder.build();
     }
 

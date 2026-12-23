@@ -13,12 +13,14 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.computation.ComputationParameterUUIDs;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.dto.modification.NetworkModificationResult;
 import org.gridsuite.study.server.dto.studyexport.NodeTreeExportInfos;
 import org.gridsuite.study.server.dto.studyexport.RootNetworkExportInfos;
 import org.gridsuite.study.server.dto.studyexport.TreeExportInfos;
 import org.gridsuite.study.server.elasticsearch.EquipmentInfosService;
 import org.gridsuite.study.server.elasticsearch.StudyInfosService;
+import org.gridsuite.study.server.error.StudyBusinessErrorCode;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.*;
 import org.gridsuite.study.server.networkmodificationtree.entities.NetworkModificationNodeInfoEntity;
@@ -61,6 +63,7 @@ public class StudyService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyService.class);
     public static final String STUDY_NOT_FOUND = "Study not found";
+    public static final String STUDY_ALREADY_EXISTS = "Study already exists";
 
     NotificationService notificationService;
 
@@ -202,8 +205,11 @@ public class StudyService {
                 .collect(Collectors.toList());
     }
 
-    public BasicStudyInfos createStudy(UUID caseUuid, String userId, UUID studyUuid, Map<String, Object> importParameters, boolean duplicateCase, String caseFormat, String firstRootNetworkName) {
-        BasicStudyInfos basicStudyInfos = StudyService.toBasicStudyInfos(insertStudyCreationRequest(userId, studyUuid, firstRootNetworkName));
+    public BasicStudyInfos createStudy(UUID caseUuid, String userId, UUID studyUuid, Map<String, Object> importParameters,
+                                       boolean duplicateCase, String caseFormat, String firstRootNetworkName, StudyInitialization studyInitialization) {
+        UUID reportUuid = UUID.randomUUID();
+        BasicStudyInfos basicStudyInfos = StudyService.toBasicStudyInfos(insertStudyCreationRequest(userId, studyUuid, firstRootNetworkName,
+            studyInitialization));
         UUID caseUuidToUse = caseUuid;
         try {
             if (duplicateCase) {
@@ -212,13 +218,18 @@ public class StudyService {
             RootNetworkInfos rootNetworkInfos = RootNetworkInfos.builder().caseInfos(new CaseInfos(caseUuidToUse,
                     caseUuid, null, caseFormat)).build();
 
-            persistNetwork(rootNetworkInfos, basicStudyInfos.getId(), NetworkModificationTreeService.FIRST_VARIANT_ID, userId, importParameters, CaseImportAction.STUDY_CREATION, UUID.randomUUID());
+            persistNetwork(rootNetworkInfos, basicStudyInfos.getId(), NetworkModificationTreeService.FIRST_VARIANT_ID, userId, importParameters, CaseImportAction.STUDY_CREATION, reportUuid);
         } catch (Exception e) {
             self.deleteStudyIfNotCreationInProgress(basicStudyInfos.getId(), userId);
             throw e;
         }
 
         return basicStudyInfos;
+    }
+
+    @Transactional
+    public void setLoadFlowParametersUuid(UUID studyUuid, UUID loadflowParametersUuid) {
+        getStudy(studyUuid).setLoadFlowParametersUuid(loadflowParametersUuid);
     }
 
     @Transactional
@@ -364,6 +375,11 @@ public class StudyService {
     }
 
     @Transactional
+    public void finishStudyCreationRequest(UUID studyUuid) {
+        studyCreationRequestRepository.deleteById(studyUuid);
+    }
+
+    @Transactional
     public CreatedStudyBasicInfos insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
                                               ComputationParameterUUIDs computationParameterUUIDs, UUID networkVisualizationParametersUuid,
                                               UUID spreadsheetConfigCollectionUuid, UUID workspacesConfigUuid,
@@ -382,8 +398,6 @@ public class StudyService {
         // Need to deal with the study creation (with a default root network ?)
         CreatedStudyBasicInfos createdStudyBasicInfos = toCreatedStudyBasicInfos(studyEntity);
         studyInfosService.add(createdStudyBasicInfos);
-
-        notificationService.emitStudyCreationFinished(studyUuid, userId);
 
         return createdStudyBasicInfos;
     }
@@ -490,10 +504,15 @@ public class StudyService {
             .build());
     }
 
-    private StudyCreationRequestEntity insertStudyCreationRequest(String userId, UUID studyUuid, String firstRootNetworkName) {
-        StudyCreationRequestEntity newStudy = insertStudyCreationRequestEntity(studyUuid, firstRootNetworkName);
+    private StudyCreationRequestEntity insertStudyCreationRequest(String userId, UUID studyUuid, String firstRootNetworkName,
+                                                                  StudyInitialization studyInitialization) {
+        StudyCreationRequestEntity newStudy = insertStudyCreationRequestEntity(studyUuid, firstRootNetworkName, studyInitialization);
         notificationService.emitStudyCreationStarted(newStudy.getId(), userId);
         return newStudy;
+    }
+
+    private StudyCreationRequestEntity insertStudyCreationRequest(String userId, UUID studyUuid, String firstRootNetworkName) {
+        return insertStudyCreationRequest(userId, studyUuid, firstRootNetworkName, null);
     }
 
     private void persistNetwork(RootNetworkInfos rootNetworkInfos, UUID studyUuid, String variantId, String userId,
@@ -522,6 +541,12 @@ public class StudyService {
     public void assertIsStudyExist(UUID studyUuid) {
         if (!studyRepository.existsById(studyUuid)) {
             throw new StudyException(NOT_FOUND, STUDY_NOT_FOUND);
+        }
+    }
+
+    public void assertStudyDoesNotExist(UUID studyUuid) {
+        if (studyRepository.existsById(studyUuid) || studyCreationRequestRepository.existsById(studyUuid)) {
+            throw new StudyException(StudyBusinessErrorCode.STUDY_ALREADY_EXISTS, STUDY_ALREADY_EXISTS);
         }
     }
 
@@ -601,10 +626,27 @@ public class StudyService {
         return study;
     }
 
-    private StudyCreationRequestEntity insertStudyCreationRequestEntity(UUID studyUuid, String firstRootNetworkName) {
+    private StudyCreationRequestEntity insertStudyCreationRequestEntity(UUID studyUuid, String firstRootNetworkName,
+                                                                        StudyInitialization studyInitialization) {
         StudyCreationRequestEntity studyCreationRequestEntity = new StudyCreationRequestEntity(
-                studyUuid == null ? UUID.randomUUID() : studyUuid, firstRootNetworkName);
+                studyUuid == null ? UUID.randomUUID() : studyUuid, firstRootNetworkName,
+                studyInitialization == null ? null : studyInitialization.loadflowParametersUuid(),
+                studyInitialization == null || studyInitialization.modificationInfos() == null ? null :
+                    studyInitialization.modificationInfos().stream()
+                        .map(info -> new ModificationEmbeddable(info.modificationUuid(), info.description(), info.active()))
+                        .toList());
         return studyCreationRequestRepository.save(studyCreationRequestEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public StudyInitialization getStudyInitialization(UUID studyUuid) {
+        StudyCreationRequestEntity request = studyCreationRequestRepository.findById(studyUuid)
+            .orElseThrow(() -> new IllegalStateException("Study creation request not found: " + studyUuid));
+        List<ModificationInfo> modificationInfos = request.getModificationInfos() == null ? null :
+            request.getModificationInfos().stream()
+                .map(info -> new ModificationInfo(info.getModificationUuid(), info.getDescription(), info.isActive()))
+                .toList();
+        return new StudyInitialization(request.getLoadflowParametersUuid(), modificationInfos);
     }
 
     @Transactional(readOnly = true)
@@ -1095,7 +1137,7 @@ public class StudyService {
     @Transactional
     public StudyEntity createStudyEntityWithTree(UUID studyUuid, String userId, NodeTreeExportInfos nodeTree) {
         UserProfileInfos userProfileInfos = getUserProfile(userId);
-        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos);
+        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos, null);
         UUID networkVisualizationParametersUuid = studyConfigService.createDefaultNetworkVisualizationParameters(userId, userProfileInfos);
         UUID spreadsheetConfigCollectionUuid = studyConfigService.createDefaultSpreadsheetConfigCollection(userId, userProfileInfos);
         UUID workspacesConfigUuid = workspaceService.createWorkspacesConfig(userProfileInfos);

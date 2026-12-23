@@ -105,4 +105,13 @@ public class CaseService {
         return restClient.get().uri(caseServerBaseUri + path)
             .retrieve().toEntity(byte[].class);
     }
+
+    public String getCaseFormat(UUID caseUuid) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases/{caseUuid}/format")
+                .buildAndExpand(caseUuid)
+                .toUriString();
+
+        return restClient.get().uri(caseServerBaseUri + path)
+            .retrieve().body(String.class);
+    }
 }

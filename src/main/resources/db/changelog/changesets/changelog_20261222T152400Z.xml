@@ -1,0 +1,22 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet author="gridsuite" id="20261222-study-creation-initialization">
+        <addColumn tableName="study_creation_request">
+            <column name="loadflow_parameters_uuid" type="uuid"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="gridsuite" id="20261222-study-creation-modification-infos">
+        <createTable tableName="study_creation_request_modification_infos">
+            <column name="study_creation_request_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="study_creation_request_modification_infos_fk"
+                    references="study_creation_request(id)"/>
+            </column>
+            <column name="modification_order" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modification_uuid" type="uuid"/>
+            <column name="description" type="text"/>
+            <column name="active" type="boolean"/>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

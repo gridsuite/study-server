@@ -10,7 +10,11 @@ import lombok.NonNull;
 import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.ReferenceAttributes;
-import org.gridsuite.study.server.dto.modification.*;
+import org.gridsuite.study.server.dto.modification.ModificationApplicationContext;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
+import org.gridsuite.study.server.dto.modification.ModificationMoveInfos;
+import org.gridsuite.study.server.dto.modification.NetworkModificationResult;
+import org.gridsuite.study.server.dto.modification.NetworkModificationsResult;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
@@ -27,7 +31,14 @@ import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -68,6 +79,38 @@ public class NetworkModificationService {
     public void updateNetworkModificationNameAndDescription(UUID studyUuid, UUID nodeUuid, UUID networkModificationUuid, String metadata, String userId) {
         networkModificationRestService.updateNetworkModificationNameAndDescription(networkModificationUuid, metadata, userId);
         notificationService.emitModificationsUpdated(studyUuid, nodeUuid, List.of(networkModificationUuid));
+    }
+
+    @Transactional
+    public void initializeStudyModifications(UUID studyUuid, List<ModificationInfo> modificationInfos, String userId) {
+        if (modificationInfos.isEmpty()) {
+            return;
+        }
+        UUID rootNodeUuid = networkModificationTreeService.getStudyRootNodeUuid(studyUuid);
+        UUID nodeUuid = networkModificationTreeService.getChildren(rootNodeUuid).get(0).getIdNode();
+        UUID modificationGroupUuid = networkModificationTreeService.getModificationGroupUuid(nodeUuid);
+        List<RootNetworkEntity> rootNetworks = rootNetworkService.getStudyRootNetworks(studyUuid);
+        List<ModificationApplicationContext> contexts = rootNetworks.stream()
+            .map(rootNetwork -> rootNetworkNodeInfoService.getNetworkModificationApplicationContext(
+                rootNetwork.getId(), nodeUuid, rootNetwork.getNetworkUuid()))
+            .toList();
+        NetworkModificationsResult result = networkModificationRestService.duplicateModifications(
+            modificationGroupUuid, Pair.of(modificationInfos.stream().map(ModificationInfo::modificationUuid).toList(), contexts), userId);
+        if (result == null || result.modificationUuids() == null) {
+            return;
+        }
+        if (result.modificationUuids().size() != modificationInfos.size()) {
+            throw new StudyException(NOT_FOUND, "Some source modifications were not copied");
+        }
+        directoryService.createSharingLinks(networkModificationRestService.getChildrenModificationsReferences(result.modificationUuids()), studyUuid, nodeUuid, userId);
+
+        for (int i = 0; i < modificationInfos.size(); i++) {
+            ModificationInfo info = modificationInfos.get(i);
+            UUID copiedModificationUuid = result.modificationUuids().get(i);
+            networkModificationRestService.updateNetworkModificationDescription(copiedModificationUuid, info.description(), userId);
+            networkModificationRestService.updateModificationsActivation(List.of(copiedModificationUuid), info.active(), userId);
+        }
+        networkModificationTreeService.invalidateNodeTree(studyUuid, nodeUuid);
     }
 
     @Transactional

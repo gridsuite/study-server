@@ -299,6 +299,15 @@ public class NetworkModificationRestService {
             .retrieve().toBodilessEntity();
     }
 
+    public void updateNetworkModificationDescription(UUID networkModificationUuid, String description, String userId) {
+        try {
+            updateNetworkModificationNameAndDescription(networkModificationUuid,
+                objectMapper.writeValueAsString(new NetworkModificationMetadata(null, description, null, null)), userId);
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     public void restoreModifications(UUID groupUUid, List<UUID> modificationsUuids, String userId) {
         Objects.requireNonNull(groupUUid);
         Objects.requireNonNull(modificationsUuids);

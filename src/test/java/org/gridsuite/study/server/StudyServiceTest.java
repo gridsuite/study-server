@@ -6,10 +6,14 @@
  */
 package org.gridsuite.study.server;
 
+import org.gridsuite.study.server.dto.BasicStudyInfos;
 import org.gridsuite.study.server.dto.ComputationType;
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.QuotaState;
 import org.gridsuite.study.server.dto.QuotaType;
+import org.gridsuite.study.server.dto.StudyInitialization;
+import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
+import org.gridsuite.study.server.dto.modification.ModificationInfo;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.networkmodificationtree.dto.BuildStatus;
 import org.gridsuite.study.server.networkmodificationtree.dto.NodeBuildStatus;
@@ -19,6 +23,10 @@ import org.gridsuite.study.server.nodeactivity.NodeActivityRunnerService;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.notification.dto.AlertLevel;
 import org.gridsuite.study.server.notification.dto.StudyAlert;
+import org.gridsuite.study.server.repository.StudyCreationRequestEntity;
+import org.gridsuite.study.server.repository.StudyCreationRequestRepository;
+import org.gridsuite.study.server.repository.StudyEntity;
+import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.networkmodificationtree.NodeRepository;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
@@ -40,6 +48,7 @@ import java.util.UUID;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_ELEMENTS_EXCEEDED;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
+import static org.gridsuite.study.server.error.StudyBusinessErrorCode.STUDY_ALREADY_EXISTS;
 import static org.gridsuite.study.server.nodeactivity.NodeActivityType.UNSHARE_MODIFICATIONS;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -53,6 +62,14 @@ class StudyServiceTest {
     private NodeRepository nodeRepository;
     @Autowired
     private StudyService studyService;
+    @Autowired
+    private StudyRepository studyRepository;
+    @Autowired
+    private StudyCreationRequestRepository studyCreationRequestRepository;
+    @MockitoSpyBean
+    private CaseService caseService;
+    @MockitoSpyBean
+    private NetworkConversionService networkConversionService;
     @Autowired
     private StudyRootNetworkService rootNetworkStudyService;
     @Autowired
@@ -76,6 +93,34 @@ class StudyServiceTest {
     void resetOperationQuotasFlag() {
         // restore the test-profile default (study.enable-operation-quotas=false) so no state leaks between tests
         ReflectionTestUtils.setField(studyService, "shouldCheckOperationQuotas", false);
+    }
+
+    @Test
+    void testAssertStudyDoesNotExist() {
+        UUID studyUuid = UUID.randomUUID();
+
+        assertDoesNotThrow(() -> studyService.assertStudyDoesNotExist(studyUuid));
+
+        studyRepository.save(StudyEntity.builder().id(studyUuid).build());
+        StudyException studyException = assertThrows(StudyException.class, () -> studyService.assertStudyDoesNotExist(studyUuid));
+        assertEquals(STUDY_ALREADY_EXISTS, studyException.getBusinessErrorCode());
+
+        UUID creationRequestUuid = UUID.randomUUID();
+        studyCreationRequestRepository.save(new StudyCreationRequestEntity(creationRequestUuid, "study"));
+        StudyException creationRequestException = assertThrows(StudyException.class,
+                () -> studyService.assertStudyDoesNotExist(creationRequestUuid));
+        assertEquals(STUDY_ALREADY_EXISTS, creationRequestException.getBusinessErrorCode());
+    }
+
+    @Test
+    void testFinishStudyCreationRequest() {
+        UUID studyUuid = UUID.randomUUID();
+        studyCreationRequestRepository.save(new StudyCreationRequestEntity(studyUuid, "study"));
+
+        studyService.finishStudyCreationRequest(studyUuid);
+
+        assertFalse(studyCreationRequestRepository.existsById(studyUuid));
+        assertFalse(studyRepository.existsById(studyUuid));
     }
 
     @Test
@@ -120,6 +165,33 @@ class StudyServiceTest {
         // 1 to check how many children will be built, then 1 for each built children
         verify(userAdminService, times(1)).getUserQuotaState(userId);
         verify(networkModificationTreeService, times(1)).countBuiltNodes(studyUuid, rootNetworkUuid);
+    }
+
+    @Test
+    void testCreateStudyWithLoadflowParametersAndModifications() {
+        UUID caseUuid = UUID.randomUUID();
+        UUID duplicatedCaseUuid = UUID.randomUUID();
+        UUID studyUuid = UUID.randomUUID();
+        UUID loadflowParametersUuid = UUID.randomUUID();
+        UUID modificationUuid = UUID.randomUUID();
+        String userId = "userId";
+        List<ModificationInfo> modificationInfos = List.of(new ModificationInfo(modificationUuid, "description", true));
+
+        doReturn(duplicatedCaseUuid).when(caseService).duplicateCase(caseUuid, true);
+        doNothing().when(networkConversionService).persistNetwork(any(), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
+            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION));
+
+        BasicStudyInfos result = studyService.createStudy(caseUuid, userId, studyUuid, Map.of(), true, "UCTE", "",
+            new StudyInitialization(loadflowParametersUuid, modificationInfos));
+
+        assertEquals(studyUuid, result.getId());
+        verify(caseService).duplicateCase(caseUuid, true);
+        verify(networkConversionService).persistNetwork(argThat(infos -> infos.getCaseInfos().getCaseUuid().equals(duplicatedCaseUuid)
+                && infos.getCaseInfos().getCaseFormat().equals("UCTE")), eq(studyUuid), eq(NetworkModificationTreeService.FIRST_VARIANT_ID),
+            eq(userId), any(), eq(Map.of()), eq(CaseImportAction.STUDY_CREATION));
+        StudyInitialization persistedInitialization = studyService.getStudyInitialization(studyUuid);
+        assertEquals(loadflowParametersUuid, persistedInitialization.loadflowParametersUuid());
+        assertEquals(modificationInfos, persistedInitialization.modificationInfos());
     }
 
     @Test

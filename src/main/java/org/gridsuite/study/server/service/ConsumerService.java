@@ -237,17 +237,17 @@ public class ConsumerService {
     @SuppressWarnings("checkstyle:LambdaBodyLength")
     public Consumer<Message<String>> consumeCaseImportSucceeded() {
         return message -> {
-            String receiverString = message.getHeaders().get(HEADER_RECEIVER, String.class);
+            Object receiverHeader = message.getHeaders().get(HEADER_RECEIVER);
             UUID networkUuid = UUID.fromString(message.getHeaders().get(NETWORK_UUID, String.class));
             String networkId = message.getHeaders().get(NETWORK_ID, String.class);
             String caseFormat = message.getHeaders().get(HEADER_CASE_FORMAT, String.class);
             String caseName = message.getHeaders().get(HEADER_CASE_NAME, String.class);
             Map<String, Object> rawParameters = message.getHeaders().get(HEADER_IMPORT_PARAMETERS, Map.class);
 
-            if (receiverString != null) {
+            if (receiverHeader != null) {
                 CaseImportReceiver receiver;
                 try {
-                    receiver = objectMapper.readValue(URLDecoder.decode(receiverString, StandardCharsets.UTF_8), CaseImportReceiver.class);
+                    receiver = objectMapper.readValue(URLDecoder.decode(receiverHeader.toString(), StandardCharsets.UTF_8), CaseImportReceiver.class);
                 } catch (JsonProcessingException e) {
                     LOGGER.error("Error while parsing CaseImportReceiver data", e);
                     return;
@@ -269,10 +269,12 @@ public class ConsumerService {
 
         CaseInfos caseInfos = new CaseInfos(caseUuid, receiver.getOriginalCaseUuid(), caseName, caseFormat);
         NetworkInfos networkInfos = new NetworkInfos(networkUuid, networkId);
+        boolean importSucceeded = false;
         try {
             switch (caseImportAction) {
                 case STUDY_CREATION ->
-                    insertStudy(studyUuid, userId, networkInfos, caseInfos, importParameters, importReportUuid);
+                    insertStudy(studyUuid, userId, networkInfos, caseInfos, importParameters, importReportUuid,
+                        studyService.getStudyInitialization(studyUuid));
                 case ROOT_NETWORK_CREATION -> studyRootNetworkService.createRootNetwork(studyUuid, RootNetworkInfos.builder()
                     .id(rootNetworkUuid)
                     .caseInfos(caseInfos)
@@ -289,9 +291,18 @@ public class ConsumerService {
                     .reportUuid(importReportUuid)
                     .build(), userId);
             }
+            importSucceeded = true;
             caseService.disableCaseExpiration(caseUuid);
         } catch (Exception e) {
             LOGGER.error("Error while importing case", e);
+            if (caseImportAction == CaseImportAction.STUDY_CREATION && !importSucceeded) {
+                try {
+                    studyService.finishStudyCreationRequest(studyUuid);
+                } catch (Exception cleanupException) {
+                    LOGGER.error("Error while compensating failed study creation", cleanupException);
+                }
+                notificationService.emitStudyCreationError(studyUuid, userId, e.getMessage());
+            }
         } finally {
             // if studyEntity is already existing, we don't delete anything in the end of the process
             if (caseImportAction == CaseImportAction.STUDY_CREATION) {
@@ -306,10 +317,13 @@ public class ConsumerService {
     }
 
     private void insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
-                             Map<String, Object> importParameters, UUID importReportUuid) {
+                             Map<String, Object> importParameters, UUID importReportUuid, StudyInitialization studyInitialization) {
         UserProfileInfos userProfileInfos = studyService.getUserProfile(userId);
+        UUID loadflowParametersUuid = studyInitialization.loadflowParametersUuid();
+        List<org.gridsuite.study.server.dto.modification.ModificationInfo> modificationInfos = studyInitialization.modificationInfos();
 
-        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(userId, userProfileInfos);
+        ComputationParameterUUIDs computationParameterUUIDs = computationParametersService.createDefaultComputationParameters(
+            userId, userProfileInfos, loadflowParametersUuid);
         UUID networkVisualizationParametersUuid = studyConfigService.createDefaultNetworkVisualizationParameters(userId, userProfileInfos);
         UUID spreadsheetConfigCollectionUuid = studyConfigService.createDefaultSpreadsheetConfigCollection(userId, userProfileInfos);
         UUID workspacesConfigUuid = workspaceService.createWorkspacesConfig(userProfileInfos);
@@ -317,21 +331,25 @@ public class ConsumerService {
         studyService.insertStudy(studyUuid, userId, networkInfos, caseInfos, computationParameterUUIDs,
             networkVisualizationParametersUuid, spreadsheetConfigCollectionUuid, workspacesConfigUuid,
             importParameters, importReportUuid);
+        if (modificationInfos != null && !modificationInfos.isEmpty()) {
+            networkModificationService.initializeStudyModifications(studyUuid, modificationInfos, userId);
+        }
+        notificationService.emitStudyCreationFinished(studyUuid, userId);
     }
 
     @Bean
     @SuppressWarnings("checkstyle:LambdaBodyLength")
     public Consumer<Message<String>> consumeCaseImportFailed() {
         return message -> {
-            String receiverString = message.getHeaders().get(HEADER_RECEIVER, String.class);
+            Object receiverHeader = message.getHeaders().get(HEADER_RECEIVER);
             Object errorMessage = message.getHeaders().get(StudyConstants.HEADER_ERROR_MESSAGE);
             // String longer than 1024 bytes are converted to com.rabbitmq.client.LongString (https://docs.spring.io/spring-amqp/docs/3.0.0/reference/html/#message-properties-converters)
             String errorMessageStr = errorMessage != null ? errorMessage.toString() : null;
 
-            if (receiverString != null) {
+            if (receiverHeader != null) {
                 CaseImportReceiver receiver;
                 try {
-                    receiver = objectMapper.readValue(URLDecoder.decode(receiverString, StandardCharsets.UTF_8),
+                    receiver = objectMapper.readValue(URLDecoder.decode(receiverHeader.toString(), StandardCharsets.UTF_8),
                         CaseImportReceiver.class);
                     UUID studyUuid = receiver.getStudyUuid();
                     String userId = receiver.getUserId();
