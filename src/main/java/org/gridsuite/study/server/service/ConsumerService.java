@@ -328,16 +328,13 @@ public class ConsumerService {
         UUID spreadsheetConfigCollectionUuid = studyConfigService.createDefaultSpreadsheetConfigCollection(userId, userProfileInfos);
         UUID workspacesConfigUuid = workspaceService.createWorkspacesConfig(userProfileInfos);
 
-        boolean emitStudyFinishedNotificationOnInsert = loadflowParametersUuid == null && modificationInfos == null;
         studyService.insertStudy(studyUuid, userId, networkInfos, caseInfos, computationParameterUUIDs,
             networkVisualizationParametersUuid, spreadsheetConfigCollectionUuid, workspacesConfigUuid,
-            importParameters, importReportUuid, emitStudyFinishedNotificationOnInsert);
+            importParameters, importReportUuid);
         if (modificationInfos != null && !modificationInfos.isEmpty()) {
             networkModificationService.initializeStudyModifications(studyUuid, modificationInfos, userId);
         }
-        if (!emitStudyFinishedNotificationOnInsert) {
-            notificationService.emitStudyCreationFinished(studyUuid, userId);
-        }
+        notificationService.emitStudyCreationFinished(studyUuid, userId);
     }
 
     @Bean

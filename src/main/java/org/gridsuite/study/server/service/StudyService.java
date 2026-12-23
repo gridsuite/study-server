@@ -383,8 +383,7 @@ public class StudyService {
     public CreatedStudyBasicInfos insertStudy(UUID studyUuid, String userId, NetworkInfos networkInfos, CaseInfos caseInfos,
                                               ComputationParameterUUIDs computationParameterUUIDs, UUID networkVisualizationParametersUuid,
                                               UUID spreadsheetConfigCollectionUuid, UUID workspacesConfigUuid,
-                                              Map<String, Object> importParameters, UUID importReportUuid,
-                                              boolean emitStudyFinishedNotificationOnInsert) {
+                                              Map<String, Object> importParameters, UUID importReportUuid) {
         Objects.requireNonNull(studyUuid);
         Objects.requireNonNull(userId);
         Objects.requireNonNull(networkInfos.getNetworkUuid());
@@ -399,10 +398,6 @@ public class StudyService {
         // Need to deal with the study creation (with a default root network ?)
         CreatedStudyBasicInfos createdStudyBasicInfos = toCreatedStudyBasicInfos(studyEntity);
         studyInfosService.add(createdStudyBasicInfos);
-
-        if (emitStudyFinishedNotificationOnInsert) {
-            notificationService.emitStudyCreationFinished(studyUuid, userId);
-        }
 
         return createdStudyBasicInfos;
     }
