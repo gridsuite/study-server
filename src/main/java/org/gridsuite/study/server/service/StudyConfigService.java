@@ -433,20 +433,6 @@ public class StudyConfigService {
         return response.getBody() != null ? response.getBody() : List.of();
     }
 
-    public UUID saveWorkspacePanelNadConfig(UUID configId, UUID workspaceId, UUID panelId, Map<String, Object> nadConfigData) {
-        Objects.requireNonNull(nadConfigData);
-        Objects.requireNonNull(configId);
-        Objects.requireNonNull(workspaceId);
-        Objects.requireNonNull(panelId);
-        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + WORKSPACES_CONFIG_WITH_ID_URI + WORKSPACE_WITH_ID_URI + WORKSPACE_PANELS_URI
-                + "/{panelId}/current-nad-config")
-                .buildAndExpand(configId, workspaceId, panelId).toUriString();
-        return restClient.post().uri(studyConfigServerBaseUri + path)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(nadConfigData)
-            .retrieve().body(UUID.class);
-    }
-
     public String getComputationResultGlobalFilters(UUID computationResultFiltersId, String computationType) {
         Objects.requireNonNull(computationResultFiltersId);
         Map<String, Object> uriVariables = Map.of(COMPUTATION_RESULT_FILTERS_ID, computationResultFiltersId, COMPUTATION_TYPE, computationType);
