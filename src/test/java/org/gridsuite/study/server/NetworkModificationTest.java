@@ -2603,6 +2603,10 @@ class NetworkModificationTest {
                         .withBody(mapper.writeValueAsString(List.<ModificationReference>of()))
                         .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
         ).getId();
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/network-composite-modifications/children-uuids"))
+                .willReturn(WireMock.ok()
+                        .withBody(mapper.writeValueAsString(List.of()))
+                        .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)));
 
         // move 2 modifications within node1 — the origin node defaults to the target node
         List<ModificationMoveInfos> moveInfos = List.of(new ModificationMoveInfos(modification1, null, null, null),
@@ -2642,8 +2646,10 @@ class NetworkModificationTest {
         WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(node2GroupUuid), false, moveParams(node1GroupUuid, true),
                 expectedBodyStr);
 
+        // the nested references are looked up only when changing node
+        WireMockUtilsCriteria.verifyGetRequest(wireMockServer, "/v1/network-composite-modifications/children-uuids", Map.of("uuids", WireMock.matching(".*")), 1);
         WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")), 2);
+                Map.of("uuids", WireMock.matching(".*")), 3);
     }
 
     @Test
@@ -3466,8 +3472,9 @@ class NetworkModificationTest {
         WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(node2.getModificationGroupUuid()), false,
                 moveParams(node1.getModificationGroupUuid(), true), expectedBodyStr);
 
+        WireMockUtilsCriteria.verifyGetRequest(wireMockServer, "/v1/network-composite-modifications/children-uuids", Map.of("uuids", WireMock.matching(".*")), 1);
         WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")));
+                Map.of("uuids", WireMock.matching(".*")), 2);
         WireMockUtils.verifyPutRequest(wireMockServer, updateReferencesStubId, "/v1/elements/" + modification1 + "/references", false,
                 Map.of(),
                 mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(modification1, studyUuid, nodeUuid2, STUDY_NODE))));

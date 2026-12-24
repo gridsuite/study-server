@@ -238,6 +238,13 @@ public class NetworkModificationService {
                     referencesByModification.getOrDefault(move.modificationUuid(), List.of()),
                     userId, studyUuid, targetNodeUuid, isSameNode);
             }
+            if (!isSameNode) {
+                // the references nested in a moved composite keep their container but change node
+                List<ModificationReference> nestedReferences = networkModificationRestService.getChildrenModificationsReferences(allModificationUuids).stream()
+                    .filter(reference -> !allModificationUuids.contains(reference.modificationUuid()))
+                    .toList();
+                directoryService.updateSharingLinks(nestedReferences, studyUuid, targetNodeUuid, userId);
+            }
         } finally {
             notificationService.emitModificationsUpdated(studyUuid, targetNodeUuid, targetChildrenUuids);
             if (!isSameNode) {
