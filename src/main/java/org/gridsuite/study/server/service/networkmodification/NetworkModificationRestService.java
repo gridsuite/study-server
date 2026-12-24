@@ -332,23 +332,6 @@ public class NetworkModificationRestService {
             .retrieve().body(new ParameterizedTypeReference<List<ModificationReference>>() { });
     }
 
-    /**
-     * @return modification uuid -> uuid of the composite currently containing it; modifications sitting directly
-     * under a group (or not found) have no entry
-     */
-    public Map<UUID, UUID> findParentComposites(List<UUID> modificationsUuids) {
-        Objects.requireNonNull(modificationsUuids);
-        var path = UriComponentsBuilder
-                .fromUriString(getNetworkModificationServerURI(false) + COMPOSITE_PATH + "parent-composites")
-                .queryParam(UUIDS, modificationsUuids)
-                .buildAndExpand()
-                .toUriString();
-
-        return restClient.get().uri(path)
-            .headers(headers -> headers.setContentType(MediaType.APPLICATION_JSON))
-            .retrieve().body(new ParameterizedTypeReference<Map<UUID, UUID>>() { });
-    }
-
     public List<ModificationReference> getModificationReferences(UUID groupUuid) {
         Objects.requireNonNull(groupUuid);
         var path = UriComponentsBuilder.fromPath(CONTAINER_PATH + DELIMITER + "references");

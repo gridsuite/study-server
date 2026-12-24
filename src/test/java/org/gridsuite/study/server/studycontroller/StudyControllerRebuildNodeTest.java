@@ -99,7 +99,6 @@ class StudyControllerRebuildNodeTest {
         doReturn(Map.of(nodeUuid, Set.of(rootNetworkUuid))).when(networkModificationService).getSecurityNodesToRebuild(any(), any(), any());
         doReturn(NodeBuildStatus.from(BuildStatus.NOT_BUILT)).when(networkModificationService).getNodeBuildStatus(any(), any());
         doAnswer(_ -> false).when(networkModificationTreeService).isRootOrConstructionNode(any());
-        doAnswer(_ -> Map.of()).when(networkModificationRestService).findParentComposites(any());
 
         TestUtils.bypassNodeActivities(nodeActivityService);
         TestUtils.bypassNodeActivities(modificationActivityRunnerService);
@@ -116,7 +115,7 @@ class StudyControllerRebuildNodeTest {
     @Test
     void testMoveNetworkModifications() {
         UUID originNodeUuid = UUID.randomUUID();
-        List<ModificationMoveInfos> modificationMoveInfos = List.of(new ModificationMoveInfos(UUID.randomUUID(), null, null, null));
+        List<ModificationMoveInfos> modificationMoveInfos = List.of(new ModificationMoveInfos(UUID.randomUUID(), null, null));
 
         doReturn(Map.of(nodeUuid, Set.of(rootNetworkUuid))).when(networkModificationService).getSecurityNodesToRebuild(studyUuid, nodeUuid, originNodeUuid);
 

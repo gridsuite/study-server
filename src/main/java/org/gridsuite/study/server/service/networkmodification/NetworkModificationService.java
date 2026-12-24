@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.networkmodification;
 import lombok.NonNull;
 import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters;
 import org.gridsuite.study.server.dto.ModificationReference;
-import org.gridsuite.study.server.dto.ReferenceAttributes;
 import org.gridsuite.study.server.dto.modification.*;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.error.StudyException;
@@ -228,18 +227,6 @@ public class NetworkModificationService {
             if (result != null && isTargetInDifferentNodeTree) {
                 handleNetworkModificationApplyResult(studyUuid, result.modificationResults(), rootNetworkEntities, targetNodeUuid);
             }
-
-            // Update ModificationReference data
-            // TODO this logic ought to be moved in network modification server
-            List<UUID> allModificationUuids = modificationInfos.stream().map(ModificationMoveInfos::modificationUuid).toList();
-            List<ModificationReference> allReferencesToMove = networkModificationRestService.getModificationReferences(allModificationUuids);
-            Map<UUID, List<ModificationReference>> referencesByModification = allReferencesToMove.stream()
-                .collect(Collectors.groupingBy(ModificationReference::modificationUuid));
-            for (ModificationMoveInfos move : modificationInfos) {
-                moveElementReferences(move.sourceCompositeUuid(), move.targetCompositeUuid(),
-                    referencesByModification.getOrDefault(move.modificationUuid(), List.of()),
-                    userId, studyUuid, targetNodeUuid, isSameNode);
-            }
         } finally {
             notificationService.emitModificationsUpdated(studyUuid, targetNodeUuid, targetChildrenUuids);
             if (!isSameNode) {
@@ -247,37 +234,6 @@ public class NetworkModificationService {
             }
         }
         notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    /**
-     * Repoints (never duplicates) node-references to shared composites when a move changes the modification's container:
-     * - landing in a composite: the reference now targets that composite
-     * - landing in a node's group: the reference now targets that node
-     * Nothing to do when the modification stays in the same container (reorder).
-     */
-    private void moveElementReferences(UUID sourceCompositeUuid, UUID targetCompositeUuid,
-                                       List<ModificationReference> modificationReferences,
-                                       String userId, UUID studyUuid,
-                                       UUID targetNodeUuid, boolean isSameNode) {
-        if (modificationReferences.isEmpty() || isSameNode && Objects.equals(sourceCompositeUuid, targetCompositeUuid)) {
-            return;
-        }
-
-        if (targetCompositeUuid != null) {
-            updateElementsSharingLinks(modificationReferences, targetNodeUuid, targetCompositeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION, userId);
-        } else {
-            updateElementsSharingLinks(modificationReferences, studyUuid, targetNodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE, userId);
-        }
-    }
-
-    private void updateElementsSharingLinks(List<ModificationReference> modificationReferences, UUID rootContainerId, UUID containerId,
-                                           ReferenceAttributes.ReferenceType targetReferenceType, String userId) {
-        Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId = new LinkedHashMap<>();
-        for (ModificationReference ref : modificationReferences) {
-            referencesAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>())
-                .add(ReferenceAttributes.createReferenceAttributes(ref.modificationUuid(), rootContainerId, containerId, targetReferenceType));
-        }
-        directoryService.updateSharingLinks(referencesAttributesByReferencedId, userId);
     }
 
     private void handleNetworkModificationApplyResult(UUID studyUuid, List<Optional<NetworkModificationResult>> modificationResults, List<RootNetworkEntity> rootNetworkEntities, UUID impactedNode) {
