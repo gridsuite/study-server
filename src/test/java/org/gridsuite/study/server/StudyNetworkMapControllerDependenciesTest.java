@@ -44,7 +44,7 @@ class StudyNetworkMapControllerDependenciesTest {
 
     @Test
     void movedEndpointsKeepAuthorizationAndOpenApiGrouping() {
-        Map<Class<?>, Integer> routeCounts = Map.of(StudyNetworkMapController.class, 7);
+        Map<Class<?>, Integer> routeCounts = Map.of(StudyNetworkMapController.class, 15);
         routeCounts.forEach((controller, count) -> {
             assertThat(controller.getAnnotation(Tag.class).name()).isEqualTo("Study server - Root networks");
             var endpoints = Arrays.stream(controller.getDeclaredMethods())
