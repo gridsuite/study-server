@@ -29,6 +29,7 @@ import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepository;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.pccmin.PccMinRestService;
+import org.gridsuite.study.server.service.supervision.SupervisionComputationService;
 import org.gridsuite.study.server.utils.ResultParameters;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
@@ -136,7 +137,7 @@ class PccMinTest {
     @Autowired
     private ReportService reportService;
     @Autowired
-    private SupervisionService supervisionService;
+    private SupervisionComputationService supervisionComputationService;
     @Autowired
     private RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository;
     @Autowired
@@ -469,11 +470,11 @@ class PccMinTest {
 
         computationServerStubs.stubDeleteAllResults();
 
-        Integer dryRunCount = supervisionService.deleteComputationResults(ComputationType.PCC_MIN, true);
+        Integer dryRunCount = supervisionComputationService.deleteComputationResults(ComputationType.PCC_MIN, true);
         assertEquals(1, dryRunCount);
         wireMockServer.verify(1, getRequestedFor(urlPathEqualTo("/v1/supervision/results-count")));
 
-        Integer deletedCount = supervisionService.deleteComputationResults(ComputationType.PCC_MIN, false);
+        Integer deletedCount = supervisionComputationService.deleteComputationResults(ComputationType.PCC_MIN, false);
         assertEquals(1, deletedCount);
 
         computationServerStubs.verifyDeleteAllResults();

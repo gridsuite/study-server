@@ -8,6 +8,9 @@
 package org.gridsuite.study.server.controller;
 
 import com.powsybl.ws.commons.security.restclient.AbstractEndpointSecurityTest;
+import org.gridsuite.study.server.controller.supervision.SupervisionComputationController;
+import org.gridsuite.study.server.controller.supervision.SupervisionIndexationController;
+import org.gridsuite.study.server.controller.supervision.SupervisionStudyController;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
@@ -41,6 +44,6 @@ class EndpointSecurityTest extends AbstractEndpointSecurityTest {
      * so we don't need to check permissions for them.
      */
     protected List<Class<?>> getExcludedControllers() {
-        return List.of(SupervisionController.class);
+        return List.of(SupervisionStudyController.class, SupervisionComputationController.class, SupervisionIndexationController.class);
     }
 }

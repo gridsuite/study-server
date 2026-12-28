@@ -269,6 +269,10 @@ public class DynamicSecurityAnalysisRestService extends AbstractComputationRestS
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + DYNAMIC_SECURITY_ANALYSIS_API_VERSION + "/supervision/results");
+    }
+
     public UUID getDynamicSecurityAnalysisParametersUuidOrElseCreateDefault(StudyEntity studyEntity) {
         if (studyEntity.getDynamicSecurityAnalysisParametersUuid() == null) {
             // not supposed to happen because we create it as the study creation

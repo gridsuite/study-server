@@ -29,6 +29,7 @@ import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepository;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.asymmetricalload.AsymmetricalLoadRestService;
+import org.gridsuite.study.server.service.supervision.SupervisionComputationService;
 import org.gridsuite.study.server.utils.ResultParameters;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
@@ -156,7 +157,7 @@ class AsymmetricalLoadTest {
     @Autowired
     private ReportService reportService;
     @Autowired
-    private SupervisionService supervisionService;
+    private SupervisionComputationService supervisionComputationService;
     @Autowired
     private RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository;
     @Autowired
@@ -491,11 +492,11 @@ class AsymmetricalLoadTest {
 
         computationServerStubs.stubDeleteAllResults(ASYMMETRICAL_LOAD_PREFIX);
 
-        Integer dryRunCount = supervisionService.deleteComputationResults(ComputationType.ASYMMETRICAL_LOAD, true);
+        Integer dryRunCount = supervisionComputationService.deleteComputationResults(ComputationType.ASYMMETRICAL_LOAD, true);
         assertEquals(1, dryRunCount);
         wireMockServer.verify(1, getRequestedFor(urlPathEqualTo("/v1/supervision/asymmetrical-load/results-count")));
 
-        Integer deletedCount = supervisionService.deleteComputationResults(ComputationType.ASYMMETRICAL_LOAD, false);
+        Integer deletedCount = supervisionComputationService.deleteComputationResults(ComputationType.ASYMMETRICAL_LOAD, false);
         assertEquals(1, deletedCount);
 
         computationServerStubs.verifyDeleteAllResults(ASYMMETRICAL_LOAD_PREFIX);

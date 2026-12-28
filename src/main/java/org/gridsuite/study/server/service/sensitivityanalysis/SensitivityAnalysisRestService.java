@@ -230,6 +230,10 @@ public class SensitivityAnalysisRestService extends AbstractComputationRestServi
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + SENSITIVITY_ANALYSIS_API_VERSION + "/supervision/results");
+    }
+
     public UUID getSensitivityAnalysisParametersUuidOrElseCreateDefault(StudyEntity studyEntity) {
         if (studyEntity.getSensitivityAnalysisParametersUuid() == null) {
             // not supposed to happen because we create it as the study creation

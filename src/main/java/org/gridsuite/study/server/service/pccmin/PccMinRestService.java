@@ -133,6 +133,10 @@ public class PccMinRestService extends AbstractComputationRestService implements
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + PCC_MIN_API_VERSION + "/supervision/results");
+    }
+
     public void invalidatePccMinStatus(List<UUID> uuids) {
         if (!uuids.isEmpty()) {
             String path = UriComponentsBuilder

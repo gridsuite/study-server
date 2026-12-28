@@ -103,6 +103,7 @@ public class StudyRootNetworkService {
 
     private static final String ROOT_NETWORK_NOT_FOUND = "Root network not found";
     private final UserAdminService userAdminService;
+    private final RootNetworkIndexationService rootNetworkIndexationService;
 
     public StudyRootNetworkService(RootNetworkService rootNetworkService,
                                    StudyRepository studyRepository,
@@ -126,7 +127,8 @@ public class StudyRootNetworkService {
                                    VoltageInitRestService voltageInitRestService,
                                    DirectoryService directoryService,
                                    ReportService reportService,
-                                   UserAdminService userAdminService) {
+                                   UserAdminService userAdminService,
+                                   RootNetworkIndexationService rootNetworkIndexationService) {
         this.rootNetworkService = rootNetworkService;
         this.studyRepository = studyRepository;
         this.notificationService = notificationService;
@@ -150,13 +152,14 @@ public class StudyRootNetworkService {
         this.directoryService = directoryService;
         this.reportService = reportService;
         this.userAdminService = userAdminService;
+        this.rootNetworkIndexationService = rootNetworkIndexationService;
     }
 
     @Transactional(readOnly = true)
     public List<BasicRootNetworkInfos> getAllBasicRootNetworkInfos(UUID studyUuid) {
         return Stream
                 .concat(
-                        getExistingRootNetworkInfos(studyUuid).stream(),
+                        getExistingBasicRootNetworkInfos(studyUuid).stream(),
                         rootNetworkService.geRootNetworkRequests(studyUuid).stream().filter(
                                 s -> s.getActionRequest() == RootNetworkAction.ROOT_NETWORK_CREATION).map(RootNetworkRequestEntity::toBasicDto))
                 .toList();
@@ -164,11 +167,7 @@ public class StudyRootNetworkService {
 
     @Transactional(readOnly = true)
     public List<BasicRootNetworkInfos> getExistingBasicRootNetworkInfos(UUID studyUuid) {
-        return getExistingRootNetworkInfos(studyUuid);
-    }
-
-    private List<BasicRootNetworkInfos> getExistingRootNetworkInfos(UUID studyUuid) {
-        return rootNetworkService.getStudyRootNetworks(studyUuid).stream().map(RootNetworkEntity::toBasicDto).toList();
+        return rootNetworkIndexationService.getExistingBasicRootNetworkInfos(studyUuid);
     }
 
     private void assertIsStudyExist(UUID studyUuid) {
@@ -278,19 +277,7 @@ public class StudyRootNetworkService {
 
     @Transactional
     public RootNetworkIndexationStatus getRootNetworkIndexationStatus(UUID studyUuid, UUID rootNetworkUuid) {
-        StudyEntity study = getStudy(studyUuid);
-        RootNetworkEntity rootNetwork = rootNetworkService.getRootNetwork(rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, ROOT_NETWORK_NOT_FOUND));
-        if (rootNetwork.getIndexationStatus() == RootNetworkIndexationStatus.INDEXED
-                && !networkConversionService.checkStudyIndexationStatus(rootNetworkService.getNetworkUuid(rootNetworkUuid))) {
-            updateRootNetworkIndexationStatus(study, rootNetwork, RootNetworkIndexationStatus.NOT_INDEXED);
-        }
-        return rootNetwork.getIndexationStatus();
-    }
-
-    private StudyEntity updateRootNetworkIndexationStatus(StudyEntity studyEntity, RootNetworkEntity rootNetworkEntity, RootNetworkIndexationStatus indexationStatus) {
-        rootNetworkEntity.setIndexationStatus(indexationStatus);
-        notificationService.emitRootNetworkIndexationStatusChanged(studyEntity.getId(), rootNetworkEntity.getId(), indexationStatus);
-        return studyEntity;
+        return rootNetworkIndexationService.getRootNetworkIndexationStatus(studyUuid, rootNetworkUuid);
     }
 
     public byte[] generateVoltageLevelSvg(String voltageLevelId, UUID nodeUuid, UUID rootNetworkUuid, Map<String, Object> sldRequestInfos) {
@@ -1138,11 +1125,6 @@ public class StudyRootNetworkService {
         return nodeIds;
     }
 
-    public StudyEntity updateRootNetworkIndexationStatus(UUID studyUuid, UUID rootNetworkUuid, RootNetworkIndexationStatus indexationStatus) {
-        return updateRootNetworkIndexationStatus(getStudy(studyUuid), rootNetworkService.getRootNetwork(rootNetworkUuid).orElseThrow(() -> new StudyException(NOT_FOUND, ROOT_NETWORK_NOT_FOUND)),
-                indexationStatus);
-    }
-
     @Transactional(readOnly = true)
     public String getVoltageInitModifications(@NonNull UUID nodeUuid, @NonNull UUID rootNetworkUuid) {
         // get modifications group uuid associated to voltage init results
@@ -1156,7 +1138,7 @@ public class StudyRootNetworkService {
 
     @Transactional
     public void reindexRootNetwork(UUID studyUuid, UUID rootNetworkUuid) {
-        rootNetworkService.reindexRootNetwork(getStudy(studyUuid), rootNetworkUuid);
+        rootNetworkIndexationService.reindexRootNetwork(studyUuid, rootNetworkUuid);
     }
 
     private UUID getNodeUuidToSearchIn(UUID initialNodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {

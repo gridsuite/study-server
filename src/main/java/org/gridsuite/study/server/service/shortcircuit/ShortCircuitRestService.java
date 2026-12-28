@@ -239,6 +239,10 @@ public class ShortCircuitRestService extends AbstractComputationRestService impl
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + SHORT_CIRCUIT_API_VERSION + "/supervision/results");
+    }
+
     public void invalidateShortCircuitStatus(List<UUID> uuids) {
         if (!uuids.isEmpty()) {
             String path = UriComponentsBuilder

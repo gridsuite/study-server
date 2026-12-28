@@ -84,6 +84,17 @@ public abstract class AbstractComputationRestService extends AbstractRestClientS
                 .retrieve().body(new ParameterizedTypeReference<List<String>>() { });
     }
 
+    protected void deleteAllRemoteResults(String path) {
+        getRestClient().delete().uri(getBaseUri() + path)
+            .retrieve().toBodilessEntity();
+    }
+
+    protected void deleteAllRemoteResults(String path, String userId) {
+        getRestClient().delete().uri(getBaseUri() + path)
+            .headers(headers -> headers.set(HEADER_USER_ID, userId))
+            .retrieve().toBodilessEntity();
+    }
+
     public static void deleteCalculationResults(List<UUID> resultsUuids,
                                                 String path,
                                                 RestClient restClient,

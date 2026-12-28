@@ -416,6 +416,10 @@ public class DynamicSimulationRestService extends AbstractComputationRestService
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + DYNAMIC_SIMULATION_API_VERSION + "/supervision/results");
+    }
+
     /**
      * Get list of time-series metadata
      * @param resultUuid a given result UUID
