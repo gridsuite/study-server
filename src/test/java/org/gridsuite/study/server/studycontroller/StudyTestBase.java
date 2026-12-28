@@ -38,6 +38,7 @@ import org.gridsuite.study.server.repository.StudyCreationRequestRepository;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkRepository;
 import org.gridsuite.study.server.service.*;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.gridsuite.study.server.service.dynamicmargincalculation.DynamicMarginCalculationRestService;
 import org.gridsuite.study.server.service.dynamicsecurityanalysis.DynamicSecurityAnalysisRestService;
 import org.gridsuite.study.server.service.dynamicsimulation.DynamicSimulationRestService;
@@ -245,13 +246,22 @@ class StudyTestBase {
     protected NetworkConversionService networkConversionService;
 
     @Autowired
+    protected NetworkConversionRestService networkConversionRestService;
+
+    @Autowired
     protected NetworkModificationRestService networkModificationService;
 
     @Autowired
     protected ReportService reportService;
 
     @Autowired
+    protected ReportRestService reportRestService;
+
+    @Autowired
     protected UserAdminService userAdminService;
+
+    @Autowired
+    protected UserAdminRestService userAdminRestService;
 
     @Autowired
     protected SensitivityAnalysisRestService sensitivityAnalysisService;
@@ -287,6 +297,9 @@ class StudyTestBase {
     protected StudyConfigService studyConfigService;
 
     @Autowired
+    protected StudyConfigRestService studyConfigRestService;
+
+    @Autowired
     protected SingleLineDiagramService singleLineDiagramService;
 
     @Autowired
@@ -315,6 +328,9 @@ class StudyTestBase {
 
     @MockitoSpyBean
     protected CaseService caseService;
+
+    @Autowired
+    protected CaseRestService caseRestService;
 
     // REPOSITORIES
     @Autowired
@@ -383,11 +399,11 @@ class StudyTestBase {
 
         // Configure all services to use WireMock URL
         String baseUrl = wireMockServer.baseUrl();
-        caseService.setCaseServerBaseUri(baseUrl);
-        networkConversionService.setNetworkConversionServerBaseUri(baseUrl);
+        caseRestService.setCaseServerBaseUri(baseUrl);
+        networkConversionRestService.setBaseUri(baseUrl);
         securityAnalysisService.setBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
-        userAdminService.setUserAdminServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
+        userAdminRestService.setUserAdminServerBaseUri(baseUrl);
         sensitivityAnalysisService.setBaseUri(baseUrl);
         voltageInitService.setBaseUri(baseUrl);
         loadflowRestService.setBaseUri(baseUrl);
@@ -397,7 +413,7 @@ class StudyTestBase {
         dynamicMarginCalculationRestService.setBaseUri(baseUrl);
         stateEstimationService.setBaseUri(baseUrl);
         pccMinService.setBaseUri(baseUrl);
-        studyConfigService.setStudyConfigServerBaseUri(baseUrl);
+        studyConfigRestService.setStudyConfigServerBaseUri(baseUrl);
         singleLineDiagramService.setSingleLineDiagramServerBaseUri(baseUrl);
         directoryService.setDirectoryServerServerBaseUri(baseUrl);
         networkModificationService.setNetworkModificationServerBaseUri(baseUrl);

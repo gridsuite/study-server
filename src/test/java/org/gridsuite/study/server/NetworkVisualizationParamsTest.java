@@ -19,7 +19,7 @@ import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
-import org.gridsuite.study.server.service.StudyConfigService;
+import org.gridsuite.study.server.service.StudyConfigRestService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
 import org.jetbrains.annotations.NotNull;
@@ -93,7 +93,7 @@ class NetworkVisualizationParamsTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private StudyConfigService studyConfigService;
+    private StudyConfigRestService studyConfigRestService;
     @StartStop
     final MockWebServer server = new MockWebServer();
 
@@ -101,7 +101,7 @@ class NetworkVisualizationParamsTest {
     void setup() {
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
-        studyConfigService.setStudyConfigServerBaseUri(baseUrl);
+        studyConfigRestService.setStudyConfigServerBaseUri(baseUrl);
 
         final Dispatcher dispatcher = new Dispatcher() {
             @Override

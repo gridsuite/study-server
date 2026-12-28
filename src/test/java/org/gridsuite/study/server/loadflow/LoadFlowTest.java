@@ -178,7 +178,11 @@ class LoadFlowTest {
     @MockitoSpyBean
     private UserAdminService userAdminService;
     @Autowired
+    private UserAdminRestService userAdminRestService;
+    @Autowired
     private ReportService reportService;
+    @Autowired
+    private ReportRestService reportRestService;
     @Autowired
     private RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository;
     @Autowired
@@ -216,8 +220,8 @@ class LoadFlowTest {
         objectWriter = objectMapper.writer().withDefaultPrettyPrinter();
 
         wireMockStubs = new WireMockStubs(wireMockServer);
-        reportService.setReportServerBaseUri(wireMockServer.baseUrl());
-        userAdminService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
+        reportRestService.setReportServerBaseUri(wireMockServer.baseUrl());
+        userAdminRestService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
         loadFlowRestService.setBaseUri(wireMockServer.baseUrl());
         networkModificationRestService.setNetworkModificationServerBaseUri(wireMockServer.baseUrl());
 

@@ -94,6 +94,9 @@ class ReportServiceTest {
     private ReportService reportService;
 
     @Autowired
+    private ReportRestService reportRestService;
+
+    @Autowired
     private OutputDestination output;
 
     private static final String STUDY_UPDATE_DESTINATION = "study.update";
@@ -115,7 +118,7 @@ class ReportServiceTest {
         // Ask the server for its URL. You'll need this to make HTTP requests.
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
-        reportService.setReportServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
 
         final Dispatcher dispatcher = new Dispatcher() {
             @SneakyThrows(JsonProcessingException.class)

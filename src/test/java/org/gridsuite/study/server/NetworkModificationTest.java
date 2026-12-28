@@ -46,6 +46,7 @@ import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.nodeactivity.NodeActivityRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepository;
 import org.gridsuite.study.server.service.*;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.gridsuite.study.server.service.dynamicmargincalculation.DynamicMarginCalculationRestService;
 import org.gridsuite.study.server.service.dynamicsecurityanalysis.DynamicSecurityAnalysisRestService;
 import org.gridsuite.study.server.service.dynamicsimulation.DynamicSimulationRestService;
@@ -237,6 +238,8 @@ class NetworkModificationTest {
 
     @Autowired
     private ReportService reportService;
+    @Autowired
+    private ReportRestService reportRestService;
 
     @Autowired
     private SecurityAnalysisRestService securityAnalysisService;
@@ -261,6 +264,8 @@ class NetworkModificationTest {
 
     @MockitoSpyBean
     private UserAdminService userAdminService;
+    @Autowired
+    private UserAdminRestService userAdminRestService;
 
     @MockitoBean
     private NetworkStoreService networkStoreService;
@@ -330,7 +335,7 @@ class NetworkModificationTest {
 
         // Ask the server for its URL. You'll need this to make HTTP requests.
         String baseUrl = wireMockServer.baseUrl();
-        reportService.setReportServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
         loadFlowRestService.setBaseUri(baseUrl);
         securityAnalysisService.setBaseUri(baseUrl);
         sensitivityAnalysisService.setBaseUri(baseUrl);
@@ -345,7 +350,7 @@ class NetworkModificationTest {
 
         networkModificationRestService.setNetworkModificationServerBaseUri(baseUrl);
         directoryService.setDirectoryServerServerBaseUri(baseUrl);
-        userAdminService.setUserAdminServerBaseUri(baseUrl);
+        userAdminRestService.setUserAdminServerBaseUri(baseUrl);
         wireMockStubs.stubRootNetworkTagsAllowed();
 
         buildFailedStubId = wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo("/v1/networks/" + NETWORK_UUID_2_STRING + "/build"))

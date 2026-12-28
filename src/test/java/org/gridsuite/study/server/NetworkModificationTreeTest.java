@@ -141,10 +141,10 @@ class NetworkModificationTreeTest {
     private ObjectWriter objectWriter;
 
     @Autowired
-    private CaseService caseService;
+    private CaseRestService caseRestService;
 
     @Autowired
-    private NetworkConversionService networkConversionService;
+    private NetworkConversionRestService networkConversionRestService;
 
     @Autowired
     private NetworkModificationRestService networkModificationService;
@@ -156,7 +156,7 @@ class NetworkModificationTreeTest {
     private NetworkMapService networkMapService;
 
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
 
     @Autowired
     private SecurityAnalysisRestService securityAnalysisService;
@@ -273,8 +273,8 @@ class NetworkModificationTreeTest {
         // Ask the server for its URL. You'll need this to make HTTP requests.
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
-        caseService.setCaseServerBaseUri(baseUrl);
-        networkConversionService.setNetworkConversionServerBaseUri(baseUrl);
+        caseRestService.setCaseServerBaseUri(baseUrl);
+        networkConversionRestService.setBaseUri(baseUrl);
         singleLineDiagramService.setSingleLineDiagramServerBaseUri(baseUrl);
         geoDataService.setGeoDataServerBaseUri(baseUrl);
         networkMapService.setNetworkMapServerBaseUri(baseUrl);
@@ -282,7 +282,7 @@ class NetworkModificationTreeTest {
         securityAnalysisService.setBaseUri(baseUrl);
         actionsService.setActionsServerBaseUri(baseUrl);
         networkModificationService.setNetworkModificationServerBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
         sensitivityAnalysisService.setBaseUri(baseUrl);
         shortCircuitService.setBaseUri(baseUrl);
         stateEstimationService.setBaseUri(baseUrl);

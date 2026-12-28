@@ -97,12 +97,18 @@ class RootNetworkControllerTest {
 
     @Autowired
     private CaseService caseService;
+    @Autowired
+    private CaseRestService caseRestService;
 
     @Autowired
     private NetworkConversionService networkConversionService;
+    @Autowired
+    private NetworkConversionRestService networkConversionRestService;
 
     @Autowired
     private ReportService reportService;
+    @Autowired
+    private ReportRestService reportRestService;
 
     @Autowired
     private ObjectMapper mapper;
@@ -128,6 +134,8 @@ class RootNetworkControllerTest {
 
     @MockitoBean
     private StudyConfigService studyConfigService;
+    @Autowired
+    private StudyConfigRestService studyConfigRestService;
 
     @BeforeAll
     static void initWireMock(@Autowired InputDestination input) {
@@ -149,10 +157,10 @@ class RootNetworkControllerTest {
 
         objectWriter = mapper.writer().withDefaultPrettyPrinter();
 
-        caseService.setCaseServerBaseUri(wireMockServer.baseUrl());
-        networkConversionService.setNetworkConversionServerBaseUri(wireMockServer.baseUrl());
-        reportService.setReportServerBaseUri(wireMockServer.baseUrl());
-        studyConfigService.setStudyConfigServerBaseUri(wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
+        networkConversionRestService.setBaseUri(wireMockServer.baseUrl());
+        reportRestService.setReportServerBaseUri(wireMockServer.baseUrl());
+        studyConfigRestService.setStudyConfigServerBaseUri(wireMockServer.baseUrl());
     }
 
     @Test

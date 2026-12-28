@@ -6,34 +6,28 @@
  */
 package org.gridsuite.study.server.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class NetworkConversionServiceTest {
 
-    private static final String NETWORK_CONVERSION_SERVER_URI = "http://network-conversion-server";
-
-    @Mock(answer = RETURNS_DEEP_STUBS)
-    private RestClient restClient;
+    @Mock
+    private NetworkConversionRestService networkConversionRestService;
 
     @Test
     void testGetCaseImportParameters() {
         UUID caseUuid = UUID.randomUUID();
         String response = "{\"format\":\"UCTE\"}";
-        NetworkConversionService networkConversionService = new NetworkConversionService(NETWORK_CONVERSION_SERVER_URI, new ObjectMapper(), restClient);
-        String expectedUrl = NETWORK_CONVERSION_SERVER_URI + "/v1/cases/" + caseUuid + "/import-parameters";
-        when(restClient.get().uri(expectedUrl).retrieve().body(String.class)).thenReturn(response);
+        NetworkConversionService networkConversionService = new NetworkConversionService(networkConversionRestService);
+        when(networkConversionRestService.getCaseImportParameters(caseUuid)).thenReturn(response);
 
         assertThat(networkConversionService.getCaseImportParameters(caseUuid)).isEqualTo(response);
     }

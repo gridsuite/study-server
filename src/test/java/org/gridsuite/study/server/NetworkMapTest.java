@@ -148,7 +148,7 @@ class NetworkMapTest {
     private LoadFlowRestService loadFlowRestService;
 
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
 
     @Autowired
     private StudyRepository studyRepository;
@@ -178,7 +178,7 @@ class NetworkMapTest {
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
         networkMapService.setNetworkMapServerBaseUri(baseUrl);
         loadFlowRestService.setBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
         filterService.setBaseUri(wireMockServer.baseUrl());
 
         String busesDataAsString = mapper.writeValueAsString(List.of(

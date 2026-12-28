@@ -20,8 +20,8 @@ import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
-import org.gridsuite.study.server.service.StudyConfigService;
-import org.gridsuite.study.server.service.UserAdminService;
+import org.gridsuite.study.server.service.StudyConfigRestService;
+import org.gridsuite.study.server.service.UserAdminRestService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
 import org.jetbrains.annotations.NotNull;
@@ -121,9 +121,9 @@ class SpreadsheetConfigCollectionTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private StudyConfigService studyConfigService;
+    private StudyConfigRestService studyConfigRestService;
     @Autowired
-    private UserAdminService userAdminService;
+    private UserAdminRestService userAdminRestService;
     @StartStop
     final MockWebServer server = new MockWebServer();
 
@@ -131,8 +131,8 @@ class SpreadsheetConfigCollectionTest {
     void setup() {
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
-        studyConfigService.setStudyConfigServerBaseUri(baseUrl);
-        userAdminService.setUserAdminServerBaseUri(baseUrl);
+        studyConfigRestService.setStudyConfigServerBaseUri(baseUrl);
+        userAdminRestService.setUserAdminServerBaseUri(baseUrl);
 
         final Dispatcher dispatcher = new Dispatcher() {
             @Override

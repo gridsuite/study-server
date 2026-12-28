@@ -17,7 +17,7 @@ import mockwebserver3.junit5.StartStop;
 import okhttp3.HttpUrl;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
-import org.gridsuite.study.server.service.CaseService;
+import org.gridsuite.study.server.service.CaseRestService;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
@@ -68,7 +68,7 @@ class CaseTest {
     private NetworkModificationTreeService networkModificationTreeService;
 
     @Autowired
-    private CaseService caseService;
+    private CaseRestService caseRestService;
 
     @Autowired
     private StudyRepository studyRepository;
@@ -85,7 +85,7 @@ class CaseTest {
         // Ask the server for its URL. You'll need this to make HTTP requests.
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
-        caseService.setCaseServerBaseUri(baseUrl);
+        caseRestService.setCaseServerBaseUri(baseUrl);
 
         final Dispatcher dispatcher = new Dispatcher() {
             @SneakyThrows

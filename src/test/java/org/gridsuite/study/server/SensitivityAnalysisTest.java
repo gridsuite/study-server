@@ -25,6 +25,7 @@ import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepository;
 import org.gridsuite.study.server.service.*;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.gridsuite.study.server.service.loadflow.LoadFlowRestService;
 import org.gridsuite.study.server.service.sensitivityanalysis.SensitivityAnalysisRestService;
 import org.gridsuite.study.server.service.sensitivityanalysis.SensitivityAnalysisService;
@@ -205,7 +206,7 @@ class SensitivityAnalysisTest {
     private LoadFlowRestService loadFlowRestService;
 
     @Autowired
-    private UserAdminService userAdminService;
+    private UserAdminRestService userAdminRestService;
 
     @Autowired
     private StudyRepository studyRepository;
@@ -214,7 +215,7 @@ class SensitivityAnalysisTest {
     private RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository;
 
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
 
     @Autowired
     private ConsumerService consumerService;
@@ -242,11 +243,11 @@ class SensitivityAnalysisTest {
 
         sensitivityAnalysisService.setBaseUri(wireMockServer.baseUrl());
         actionsService.setActionsServerBaseUri(wireMockServer.baseUrl());
-        reportService.setReportServerBaseUri(wireMockServer.baseUrl());
+        reportRestService.setReportServerBaseUri(wireMockServer.baseUrl());
         directoryService.setDirectoryServerServerBaseUri(wireMockServer.baseUrl());
 
         loadFlowRestService.setBaseUri(wireMockServer.baseUrl());
-        userAdminService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
+        userAdminRestService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
     }
 
     private StudyEntity insertDummyStudy(UUID networkUuid, UUID caseUuid, UUID sensitivityAnalysisParametersUuid) {

@@ -8,6 +8,7 @@ package org.gridsuite.study.server.service;
 
 import org.gridsuite.study.server.dto.ModificationReference;
 import org.gridsuite.study.server.dto.ReferenceAttributes;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

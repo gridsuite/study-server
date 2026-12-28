@@ -131,9 +131,9 @@ class StateEstimationTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private UserAdminService userAdminService;
+    private UserAdminRestService userAdminRestService;
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
     @Autowired
     private NetworkModificationNodeInfoRepository networkModificationNodeInfoRepository;
     @Autowired
@@ -164,8 +164,8 @@ class StateEstimationTest {
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
         stateEstimationService.setBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
-        userAdminService.setUserAdminServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
+        userAdminRestService.setUserAdminServerBaseUri(baseUrl);
 
         String estimResultUuidStr = objectMapper.writeValueAsString(STATE_ESTIMATION_RESULT_UUID);
         String estimErrorResultUuidStr = objectMapper.writeValueAsString(STATE_ESTIMATION_ERROR_RESULT_UUID);

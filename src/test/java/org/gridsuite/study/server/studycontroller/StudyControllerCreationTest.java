@@ -23,6 +23,7 @@ import org.gridsuite.study.server.repository.StudyCreationRequestRepository;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.service.*;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.gridsuite.study.server.service.dynamicsecurityanalysis.DynamicSecurityAnalysisRestService;
 import org.gridsuite.study.server.service.loadflow.LoadFlowRestService;
 import org.gridsuite.study.server.service.securityanalysis.SecurityAnalysisRestService;
@@ -81,7 +82,11 @@ class StudyControllerCreationTest {
     @MockitoSpyBean
     private CaseService caseService;
     @Autowired
+    private CaseRestService caseRestService;
+    @Autowired
     private NetworkConversionService networkConversionService;
+    @Autowired
+    private NetworkConversionRestService networkConversionRestService;
 
     @MockitoSpyBean
     private DirectoryService directoryService;
@@ -137,9 +142,9 @@ class StudyControllerCreationTest {
         wireMockStubs = new WireMockStubs(wireMockServer);
         wireMockServer.start();
 
-        caseService.setCaseServerBaseUri(wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         directoryService.setDirectoryServerServerBaseUri(wireMockServer.baseUrl());
-        networkConversionService.setNetworkConversionServerBaseUri(wireMockServer.baseUrl());
+        networkConversionRestService.setBaseUri(wireMockServer.baseUrl());
     }
 
     @Test

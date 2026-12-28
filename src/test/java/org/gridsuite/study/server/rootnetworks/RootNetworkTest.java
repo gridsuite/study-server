@@ -134,6 +134,8 @@ class RootNetworkTest {
 
     @Autowired
     private NetworkConversionService networkConversionService;
+    @Autowired
+    private NetworkConversionRestService networkConversionRestService;
 
     @Autowired
     private ConsumerService consumerService;
@@ -208,7 +210,7 @@ class RootNetworkTest {
         // start server
         wireMockServer.start();
         String baseUrlWireMock = wireMockServer.baseUrl();
-        networkConversionService.setNetworkConversionServerBaseUri(baseUrlWireMock);
+        networkConversionRestService.setBaseUri(baseUrlWireMock);
     }
 
     @Test

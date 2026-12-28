@@ -15,19 +15,12 @@ import org.gridsuite.study.server.repository.QuotaConsumptionEntity;
 import org.gridsuite.study.server.repository.QuotaConsumptionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.Map;
 import java.util.UUID;
 
-import static org.gridsuite.study.server.StudyConstants.DELIMITER;
-import static org.gridsuite.study.server.StudyConstants.USER_ADMIN_API_VERSION;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
 
 /**
@@ -37,61 +30,31 @@ import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERAT
 public class UserAdminService {
     private static final Logger LOGGER = LoggerFactory.getLogger(UserAdminService.class);
 
-    private static final String USERS_PROFILE_URI = "/users/{sub}/profile";
-    private static final String USERS_QUOTA_URI = "/users/{sub}/quota";
-    private static final String USERS_QUOTA_STATE_URI = USERS_QUOTA_URI + "/state";
-    private static final String USERS_CONSUME_QUOTA_URI = USERS_QUOTA_URI + "/{operation}/consume";
-    private static final String USERS_RELEASE_QUOTA_URI = USERS_QUOTA_URI + "/{quotaId}/release";
-    private static final String CASES_ALERT_THRESHOLD_URI = "/cases-alert-threshold";
-
-    private final RestClient restClient;
+    private final UserAdminRestService userAdminRestService;
     private final QuotaConsumptionRepository quotaConsumptionRepository;
-    private String userAdminServerBaseUri;
 
-    public UserAdminService(@Value("${gridsuite.services.user-admin-server.base-uri:http://user-admin-server/}") String userAdminServerBaseUri, RestClient restClient,
+    public UserAdminService(UserAdminRestService userAdminRestService,
                             QuotaConsumptionRepository quotaConsumptionRepository) {
-        this.userAdminServerBaseUri = userAdminServerBaseUri;
-        this.restClient = restClient;
+        this.userAdminRestService = userAdminRestService;
         this.quotaConsumptionRepository = quotaConsumptionRepository;
     }
 
-    public void setUserAdminServerBaseUri(String serverBaseUri) {
-        this.userAdminServerBaseUri = serverBaseUri;
-    }
-
     public UserProfileInfos getUserProfile(String sub) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_PROFILE_URI)
-                .buildAndExpand(sub).toUriString();
-        return restClient.get().uri(userAdminServerBaseUri + path)
-            .retrieve().body(UserProfileInfos.class);
+        return userAdminRestService.getUserProfile(sub);
     }
 
     public Map<QuotaType, QuotaState> getUserQuotaState(String sub) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_QUOTA_STATE_URI)
-                .buildAndExpand(sub).toUriString();
-        return restClient.get().uri(userAdminServerBaseUri + path)
-            .retrieve().body(new ParameterizedTypeReference<Map<QuotaType, QuotaState>>() {
-                });
+        return userAdminRestService.getUserQuotaState(sub);
     }
 
     public Integer getCasesAlertThreshold() {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + CASES_ALERT_THRESHOLD_URI)
-                .buildAndExpand().toUriString();
-
-        return restClient.get()
-                .uri(userAdminServerBaseUri + path)
-                .retrieve()
-                .body(Integer.class);
+        return userAdminRestService.getCasesAlertThreshold();
     }
 
     public UUID consumeQuota(String sub, QuotaType quotaType) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_CONSUME_QUOTA_URI)
-                .buildAndExpand(sub, quotaType)
-                .toUriString();
         try {
-            return restClient.post().uri(userAdminServerBaseUri + path)
-                .retrieve().body(UUID.class);
-        } catch (HttpClientErrorException.TooManyRequests e) {
+            return userAdminRestService.consumeQuota(sub, quotaType);
+        } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests e) {
             throw new StudyException(MAX_OPERATION_TYPE_EXCEEDED, "Max number of " + quotaType.name() + " already reached");
         }
     }
@@ -100,12 +63,8 @@ public class UserAdminService {
         if (quotaId == null) {
             return;
         }
-        String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_RELEASE_QUOTA_URI)
-                .buildAndExpand(sub, quotaId)
-                .toUriString();
         try {
-            restClient.post().uri(userAdminServerBaseUri + path)
-                .retrieve().toBodilessEntity();
+            userAdminRestService.releaseQuotaId(sub, quotaId);
         } catch (Exception e) {
             LOGGER.error("Could not release quota '{}' for user '{}'", quotaId, sub, e);
         }

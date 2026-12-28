@@ -14,7 +14,7 @@ import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.service.NetworkModificationTreeService;
-import org.gridsuite.study.server.service.StudyConfigService;
+import org.gridsuite.study.server.service.StudyConfigRestService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
 import org.gridsuite.study.server.utils.wiremock.WireMockUtilsCriteria;
@@ -56,7 +56,7 @@ class WorkspaceConfigTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private StudyConfigService studyConfigService;
+    private StudyConfigRestService studyConfigRestService;
     @Autowired
     private NetworkModificationTreeService networkModificationTreeService;
 
@@ -74,7 +74,7 @@ class WorkspaceConfigTest {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockServer.start();
         String baseUrlWireMock = wireMockServer.baseUrl();
-        studyConfigService.setStudyConfigServerBaseUri(baseUrlWireMock);
+        studyConfigRestService.setStudyConfigServerBaseUri(baseUrlWireMock);
     }
 
     @Test

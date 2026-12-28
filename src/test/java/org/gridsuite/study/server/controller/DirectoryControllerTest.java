@@ -6,7 +6,7 @@
  */
 package org.gridsuite.study.server.controller;
 
-import org.gridsuite.study.server.service.DirectoryService;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
