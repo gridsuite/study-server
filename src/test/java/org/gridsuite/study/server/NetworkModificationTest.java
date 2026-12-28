@@ -1939,14 +1939,8 @@ class NetworkModificationTest {
                         .withBody(mapper.writeValueAsString(new NetworkModificationsResult(Arrays.asList(modification1, modification2), List.of(Optional.empty()))))
                         .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))).getId();
 
-        UUID referencesStubId = wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/references"))
-                .willReturn(WireMock.ok()
-                        .withBody(mapper.writeValueAsString(List.<ModificationReference>of()))
-                        .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-        ).getId();
-
         // modification1 moved to end — same-node reorder
-        ModificationMoveInfos moveToEnd = new ModificationMoveInfos(modification1, null, null, null);
+        ModificationMoveInfos moveToEnd = new ModificationMoveInfos(modification1, null, null);
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyNameUserIdUuid, modificationNodeUuid)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(List.of(moveToEnd))))
@@ -1965,7 +1959,7 @@ class NetworkModificationTest {
                 expectedBodyStr);
 
         // modification1 moved before modification2
-        ModificationMoveInfos moveBeforeMod2 = new ModificationMoveInfos(modification1, null, null, modification2);
+        ModificationMoveInfos moveBeforeMod2 = new ModificationMoveInfos(modification1, null, modification2);
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyNameUserIdUuid, modificationNodeUuid)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(List.of(moveBeforeMod2))))
@@ -1976,8 +1970,6 @@ class NetworkModificationTest {
         expectedBodyStr = mapper.writeValueAsString(Pair.of(List.of(moveBeforeMod2), contexts));
         WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(nodeGroupUuid), false, moveParams(nodeGroupUuid, false),
                 expectedBodyStr);
-        WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")), 2);
     }
 
     @Test
@@ -1995,7 +1987,7 @@ class NetworkModificationTest {
         UUID studyNameUserIdUuid1 = UUID.randomUUID();
         UUID nodeIdUuid1 = UUID.randomUUID();
 
-        ModificationMoveInfos request = new ModificationMoveInfos(modification1, null, null, modification2);
+        ModificationMoveInfos request = new ModificationMoveInfos(modification1, null, modification2);
         String moveBody = mapper.writeValueAsString(List.of(request));
 
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyNameUserIdUuid, nodeIdUuid1)
@@ -2548,7 +2540,7 @@ class NetworkModificationTest {
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyEntity1.getId(), node1.getId())
                         .queryParam("originNodeUuid", node2.getId().toString())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(List.of(new ModificationMoveInfos(modifications.get(0), null, null, null)))))
+                        .content(mapper.writeValueAsString(List.of(new ModificationMoveInfos(modifications.get(0), null, null)))))
                 .andExpect(status().isForbidden());
     }
 
@@ -2600,15 +2592,9 @@ class NetworkModificationTest {
                         .withBody(mapper.writeValueAsString(new NetworkModificationsResult(Arrays.asList(modification1, modification2), List.of(Optional.empty()))))
                         .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))).getId();
 
-        UUID referencesStubId = wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/references"))
-                .willReturn(WireMock.ok()
-                        .withBody(mapper.writeValueAsString(List.<ModificationReference>of()))
-                        .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-        ).getId();
-
         // move 2 modifications within node1 — the origin node defaults to the target node
-        List<ModificationMoveInfos> moveInfos = List.of(new ModificationMoveInfos(modification1, null, null, null),
-                new ModificationMoveInfos(modification2, null, null, null));
+        List<ModificationMoveInfos> moveInfos = List.of(new ModificationMoveInfos(modification1, null, null),
+                new ModificationMoveInfos(modification2, null, null));
         String moveBody = mapper.writeValueAsString(moveInfos);
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyUuid, nodeUuid1)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -2643,9 +2629,6 @@ class NetworkModificationTest {
         expectedBodyStr = mapper.writeValueAsString(expectedBody);
         WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(node2GroupUuid), false, moveParams(node1GroupUuid, true),
                 expectedBodyStr);
-
-        WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")), 2);
     }
 
     @Test
@@ -2660,8 +2643,8 @@ class NetworkModificationTest {
         UUID modification2 = UUID.randomUUID();
         UUID bogusNode = UUID.randomUUID();
         String moveInfosBody = mapper.writeValueAsString(
-                List.of(new ModificationMoveInfos(modification1, null, null, null),
-                        new ModificationMoveInfos(modification2, null, null, null)));
+                List.of(new ModificationMoveInfos(modification1, null, null),
+                        new ModificationMoveInfos(modification2, null, null)));
 
         // Random/bad studyId error case
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, UUID.randomUUID(), rootNodeUuid)
@@ -3337,15 +3320,8 @@ class NetworkModificationTest {
         UUID nodeGroupUuid = node.getModificationGroupUuid();
 
         UUID modificationUuid = UUID.randomUUID();
-        UUID sourceContainerId = UUID.randomUUID();
         UUID targetContainerId = UUID.randomUUID();
         UUID insertBeforeUuid = UUID.randomUUID();
-
-        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/references"))
-                .willReturn(WireMock.ok()
-                        .withBody(mapper.writeValueAsString(List.<ModificationReference>of()))
-                        .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-        ).getId();
 
         wireMockServer.stubFor(WireMock.put(WireMock.urlPathMatching(URI_NETWORK_MODIF_MOVE_PATTERN))
                 .willReturn(WireMock.ok()
@@ -3356,8 +3332,8 @@ class NetworkModificationTest {
                 List.of(rootNetworkNodeInfoService.getNetworkModificationApplicationContext(
                         studyTestUtils.getOneRootNetworkUuid(studyUuid), nodeUuid, NETWORK_UUID));
 
-        // --- Case 1: composite source → node target, with a insertBeforeUuid ---
-        ModificationMoveInfos requestCase1 = new ModificationMoveInfos(modificationUuid, sourceContainerId, null, insertBeforeUuid);
+        // --- Case 1: to the node, with a insertBeforeUuid ---
+        ModificationMoveInfos requestCase1 = new ModificationMoveInfos(modificationUuid, null, insertBeforeUuid);
 
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyUuid, nodeUuid)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -3372,8 +3348,8 @@ class NetworkModificationTest {
         WireMockUtilsCriteria.verifyPutRequest(wireMockServer, networkModifMoveUri(nodeGroupUuid), false,
                 moveParams(nodeGroupUuid, false), expectedMoveBodyJson);
 
-        // --- Case 2: composite source → node target, no insertBeforeUuid ---
-        ModificationMoveInfos requestCase2 = new ModificationMoveInfos(modificationUuid, sourceContainerId, null, null);
+        // --- Case 2: to the node, no insertBeforeUuid ---
+        ModificationMoveInfos requestCase2 = new ModificationMoveInfos(modificationUuid, null, null);
 
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyUuid, nodeUuid)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -3386,13 +3362,13 @@ class NetworkModificationTest {
         WireMockUtilsCriteria.verifyPutRequest(wireMockServer, networkModifMoveUri(nodeGroupUuid), false,
                 moveParams(nodeGroupUuid, false), expectedMoveBodyJson);
 
-        // --- Case 3: node source → composite target ---
+        // --- Case 3: to a composite ---
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathMatching("/v1/network-composite-modifications/children-uuids"))
                 .willReturn(WireMock.ok()
                         .withBody(mapper.writeValueAsString(List.of()))
                         .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)));
 
-        ModificationMoveInfos requestCase3 = new ModificationMoveInfos(modificationUuid, null, targetContainerId, null);
+        ModificationMoveInfos requestCase3 = new ModificationMoveInfos(modificationUuid, targetContainerId, null);
 
         mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyUuid, nodeUuid)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -3404,75 +3380,6 @@ class NetworkModificationTest {
         expectedMoveBodyJson = mapper.writeValueAsString(Pair.of(List.of(requestCase3), contexts));
         WireMockUtilsCriteria.verifyPutRequest(wireMockServer, networkModifMoveUri(nodeGroupUuid), false,
                 moveParams(nodeGroupUuid, false), expectedMoveBodyJson);
-        WireMockUtilsCriteria.verifyGetRequest(wireMockServer, "/v1/references", Map.of(
-                "uuids", WireMock.matching(".*")), 3);
-    }
-
-    @Test
-    void testMoveReferencedModification() throws Exception {
-        String userId = "userId";
-        StudyEntity studyEntity = insertDummyStudy(UUID.fromString(NETWORK_UUID_STRING), CASE_UUID, "UCTE");
-        UUID studyUuid = studyEntity.getId();
-        UUID firstRootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(studyUuid);
-        UUID rootNodeUuid = getRootNode(studyUuid).getId();
-        NetworkModificationNode node1 = createNetworkModificationNode(studyUuid, rootNodeUuid,
-                UUID.randomUUID(), VARIANT_ID, "New node 1", userId);
-        UUID nodeUuid1 = node1.getId();
-        NetworkModificationNode node2 = createNetworkModificationNode(studyUuid, rootNodeUuid,
-                UUID.randomUUID(), VARIANT_ID, "New node 2", userId);
-        UUID nodeUuid2 = node2.getId();
-
-        UUID modification1 = UUID.randomUUID();
-
-        wireMockServer.stubFor(
-                WireMock.get(WireMock.urlPathEqualTo("/v1/network-composite-modifications/children-uuids"))
-                        .withQueryParam("uuids", WireMock.containing(modification1.toString()))
-                        .willReturn(WireMock.ok()
-                                .withBody(mapper.writeValueAsString(List.of()))
-                                .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-        );
-
-        UUID groupStubId = wireMockServer.stubFor(WireMock.put(WireMock.urlPathMatching(URI_NETWORK_MODIF_MOVE_PATTERN))
-                .willReturn(WireMock.ok()
-                        .withBody(mapper.writeValueAsString(new NetworkModificationsResult(List.of(modification1), List.of(Optional.empty()))))
-                        .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))).getId();
-
-        UUID referencesStubId = wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/references"))
-                .willReturn(WireMock.ok()
-                        .withBody(mapper.writeValueAsString(List.of(new ModificationReference(modification1, modification1, nodeUuid1))))
-                        .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-        ).getId();
-
-        UUID updateReferencesStubId = wireMockServer.stubFor(WireMock.put(WireMock.urlPathEqualTo("/v1/elements/" + modification1 + "/references"))
-                .withHeader(USER_ID_HEADER, WireMock.equalTo(userId))
-                .willReturn(WireMock.ok())
-        ).getId();
-
-        // source = node1, target = node2 — node1 given as origin node
-        ModificationMoveInfos moveInfos = new ModificationMoveInfos(modification1, null, null, null);
-        mockMvc.perform(put(URI_STUDY_MODIF_MOVE, studyUuid, nodeUuid2)
-                        .queryParam("originNodeUuid", nodeUuid1.toString())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(List.of(moveInfos))))
-                .andExpect(status().isOk());
-
-        checkUpdateStatusMessagesReceived(studyUuid, nodeUuid1, output);
-        checkUpdateStatusMessagesReceived(studyUuid, nodeUuid2, output);
-        checkEquipmentUpdatingFinishedMessagesReceived(studyUuid, nodeUuid2);
-        checkEquipmentUpdatingFinishedMessagesReceived(studyUuid, nodeUuid1);
-        checkElementUpdatedMessageSent(studyUuid, userId);
-
-        Pair<List<ModificationMoveInfos>, List<ModificationApplicationContext>> expectedBody = Pair.of(List.of(moveInfos),
-                List.of(rootNetworkNodeInfoService.getNetworkModificationApplicationContext(firstRootNetworkUuid, node2.getId(), NETWORK_UUID)));
-        String expectedBodyStr = mapper.writeValueAsString(expectedBody);
-        WireMockUtils.verifyPutRequest(wireMockServer, groupStubId, networkModifMoveUri(node2.getModificationGroupUuid()), false,
-                moveParams(node1.getModificationGroupUuid(), true), expectedBodyStr);
-
-        WireMockUtils.verifyGetRequest(wireMockServer, referencesStubId, "/v1/references",
-                Map.of("uuids", WireMock.matching(".*")));
-        WireMockUtils.verifyPutRequest(wireMockServer, updateReferencesStubId, "/v1/elements/" + modification1 + "/references", false,
-                Map.of(),
-                mapper.writeValueAsString(List.of(ReferenceAttributes.createReferenceAttributes(modification1, studyUuid, nodeUuid2, STUDY_NODE))));
     }
 
     @Test

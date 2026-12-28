@@ -68,7 +68,6 @@ class RebuildNodeServiceTest {
     @BeforeEach
     void setUp() {
         doReturn(false).when(networkModificationTreeService).isRootOrConstructionNode(any());
-        doReturn(Map.of()).when(networkModificationRestService).findParentComposites(any());
         TestUtils.bypassNodeActivities(nodeActivityService);
     }
 
@@ -81,7 +80,7 @@ class RebuildNodeServiceTest {
         ).when(networkModificationService).getSecurityNodesToRebuild(studyUuid, node1Uuid, node1Uuid);
 
         UUID modificationUuid = UUID.randomUUID();
-        ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationUuid, null, null, null);
+        ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationUuid, null, null);
         studyNodeController.moveModifications(studyUuid, node1Uuid, node1Uuid, List.of(modificationMoveInfos));
 
         verify(networkModificationService, times(1)).buildNode(studyUuid, node1Uuid, rootNetworkUuid, userId);
@@ -137,7 +136,7 @@ class RebuildNodeServiceTest {
         doReturn(Map.of()).when(networkModificationService).getSecurityNodesToRebuild(studyUuid, node1Uuid, node1Uuid);
 
         UUID modificationUuid = UUID.randomUUID();
-        ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationUuid, null, null, null);
+        ModificationMoveInfos modificationMoveInfos = new ModificationMoveInfos(modificationUuid, null, null);
         studyNodeController.moveModifications(studyUuid, node1Uuid, node1Uuid, List.of(modificationMoveInfos));
 
         verify(networkModificationService, times(0)).buildNode(studyUuid, node1Uuid, rootNetworkUuid, userId);
