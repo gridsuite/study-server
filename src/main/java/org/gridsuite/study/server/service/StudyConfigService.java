@@ -133,11 +133,7 @@ public class StudyConfigService {
     }
 
     public String getSpreadsheetConfig(UUID configUuid) {
-        Objects.requireNonNull(configUuid);
-        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + SPREADSHEET_CONFIG_WITH_ID_URI)
-            .buildAndExpand(configUuid).toUriString();
-        return restClient.get().uri(studyConfigServerBaseUri + path)
-            .retrieve().body(String.class);
+        return studyConfigRestService.getSpreadsheetConfig(configUuid);
     }
 
     public void renameSpreadsheetConfig(UUID configUuid, String newName) {
@@ -187,13 +183,7 @@ public class StudyConfigService {
     }
 
     public void replaceWorkspace(UUID workspaceId, UUID sourceWorkspaceId) {
-        Objects.requireNonNull(workspaceId);
-        Objects.requireNonNull(sourceWorkspaceId);
-        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_CONFIG_API_VERSION + WORKSPACES_URI + "/{workspaceId}/replace")
-                .queryParam("duplicateFrom", sourceWorkspaceId)
-                .buildAndExpand(workspaceId).toUriString();
-        restClient.put().uri(studyConfigServerBaseUri + path)
-            .retrieve().toBodilessEntity();
+        studyConfigRestService.replaceWorkspace(workspaceId, sourceWorkspaceId);
     }
 
     public String getWorkspacePanels(UUID configId, UUID workspaceId, List<String> panelIds) {
