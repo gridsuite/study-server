@@ -152,9 +152,9 @@ class AsymmetricalLoadTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private UserAdminService userAdminService;
+    private UserAdminRestService userAdminRestService;
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
     @Autowired
     private SupervisionService supervisionService;
     @Autowired
@@ -182,8 +182,8 @@ class AsymmetricalLoadTest {
         String baseUrl = wireMockServer.baseUrl();
 
         asymmetricalLoadRestService.setBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
-        userAdminService.setUserAdminServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
+        userAdminRestService.setUserAdminServerBaseUri(baseUrl);
 
     }
 

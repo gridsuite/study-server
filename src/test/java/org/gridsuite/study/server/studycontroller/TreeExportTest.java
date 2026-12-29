@@ -21,7 +21,6 @@ import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.io.ByteArrayInputStream;
@@ -73,7 +72,7 @@ class TreeExportTest extends StudyTestBase {
     void testExportStudy() throws Exception {
         // Create a study
         UUID studyUuid = createStudyWithStubs("testUser", CASE_UUID);
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         // Stub the read-permission check on the study
         wireMockStubs.directoryServer.stubCheckPermission(List.of(studyUuid), null, "testUser", PermissionType.READ, false, HttpStatus.OK.value());
         stubJsonGet(SPREADSHEET_CONFIG_COLLECTION_URL, SPREADSHEET_CONFIG_COLLECTION_JSON);
@@ -145,7 +144,7 @@ class TreeExportTest extends StudyTestBase {
     @Test
     void testExportStudyWithFilterAndContingencyList() throws Exception {
         UUID studyUuid = createStudyWithStubs("testUser", CASE_UUID);
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         filterService.setBaseUri(wireMockServer.baseUrl());
         actionsService.setActionsServerBaseUri(wireMockServer.baseUrl());
         UUID filterA = UUID.randomUUID();
@@ -217,7 +216,7 @@ class TreeExportTest extends StudyTestBase {
     @Test
     void testExportStudyWithModificationsReferences() throws Exception {
         UUID studyUuid = createStudyWithStubs("testUser", CASE_UUID);
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         filterService.setBaseUri(wireMockServer.baseUrl());
         UUID filterA = UUID.randomUUID();
         UUID filterB = UUID.randomUUID();
@@ -273,7 +272,7 @@ class TreeExportTest extends StudyTestBase {
     @Test
     void testExportStudyWithSpreadsheetGlobalFilters() throws Exception {
         UUID studyUuid = createStudyWithStubs("testUser", CASE_UUID);
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         filterService.setBaseUri(wireMockServer.baseUrl());
         UUID filterA = UUID.randomUUID();
         UUID filterB = UUID.randomUUID();
@@ -332,7 +331,7 @@ class TreeExportTest extends StudyTestBase {
         StudyEntity studyEntity = studyRepository.findById(studyUuid).orElseThrow();
         studyEntity.setSpreadsheetConfigCollectionUuid(null);
         studyRepository.save(studyEntity);
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         wireMockStubs.directoryServer.stubCheckPermission(List.of(studyUuid), null, "testUser", PermissionType.READ, false, HttpStatus.OK.value());
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))
                 .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/octet-stream").withBody("dummy case content".getBytes())));
@@ -392,7 +391,7 @@ class TreeExportTest extends StudyTestBase {
     void testExportStudyFailToDeleteTempZipFile() throws Exception {
         // Create a study
         UUID studyUuid = createStudyWithStubs("testUser", CASE_UUID);
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         wireMockStubs.directoryServer.stubCheckPermission(List.of(studyUuid), null, "testUser", PermissionType.READ, false, HttpStatus.OK.value());
         stubJsonGet(SPREADSHEET_CONFIG_COLLECTION_URL, SPREADSHEET_CONFIG_COLLECTION_JSON);
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/cases/" + CASE_UUID))

@@ -252,6 +252,8 @@ class SecurityAnalysisTest {
 
     @Autowired
     private UserAdminService userAdminService;
+    @Autowired
+    private UserAdminRestService userAdminRestService;
 
     @Autowired
     private StudyRepository studyRepository;
@@ -261,6 +263,8 @@ class SecurityAnalysisTest {
 
     @Autowired
     private ReportService reportService;
+    @Autowired
+    private ReportRestService reportRestService;
 
     @Autowired
     private ConsumerService consumerService;
@@ -291,10 +295,10 @@ class SecurityAnalysisTest {
 
         securityAnalysisRestService.setBaseUri(wireMockServer.baseUrl());
         actionsService.setActionsServerBaseUri(wireMockServer.baseUrl());
-        reportService.setReportServerBaseUri(wireMockServer.baseUrl());
+        reportRestService.setReportServerBaseUri(wireMockServer.baseUrl());
 
         loadFlowRestService.setBaseUri(wireMockServer.baseUrl());
-        userAdminService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
+        userAdminRestService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
         limitTypeJson = objectMapper.writeValueAsString(List.of(LimitViolationType.CURRENT.name(), LimitViolationType.HIGH_VOLTAGE.name()));
 
     }

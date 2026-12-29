@@ -153,13 +153,16 @@ class ShortCircuitTest implements WithAssertions {
     private UserAdminService userAdminService;
 
     @Autowired
+    private UserAdminRestService userAdminRestService;
+
+    @Autowired
     private StudyRepository studyRepository;
 
     @Autowired
     private RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository;
 
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
 
     @Autowired
     private RootNetworkNodeInfoService rootNetworkNodeInfoService;
@@ -198,8 +201,8 @@ class ShortCircuitTest implements WithAssertions {
         reportServerStubs = new ReportServerStubs(wireMockServer);
 
         shortCircuitRestService.setBaseUri(wireMockServer.baseUrl());
-        reportService.setReportServerBaseUri(wireMockServer.baseUrl());
-        userAdminService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
+        reportRestService.setReportServerBaseUri(wireMockServer.baseUrl());
+        userAdminRestService.setUserAdminServerBaseUri(wireMockServer.baseUrl());
 
         // Stub quota operations to avoid HTTP latency inside @Transactional causing race conditions with @PostCompletion notifications
         doNothing().when(userAdminService).registerQuotaConsumption(any(), any());

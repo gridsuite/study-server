@@ -247,6 +247,8 @@ class VoltageInitTest {
 
     @Autowired
     private ReportService reportService;
+    @Autowired
+    private ReportRestService reportRestService;
 
     @Autowired
     private StudyRootNetworkService rootNetworkStudyService;
@@ -274,6 +276,8 @@ class VoltageInitTest {
 
     @MockitoSpyBean
     private UserAdminService userAdminService;
+    @Autowired
+    private UserAdminRestService userAdminRestService;
 
     @MockitoSpyBean
     private StudyTreeService studyTreeService;
@@ -332,14 +336,14 @@ class VoltageInitTest {
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
         voltageInitService.setBaseUri(baseUrl);
         networkModificationService.setNetworkModificationServerBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
         loadFlowRestService.setBaseUri(baseUrl);
         securityAnalysisService.setBaseUri(baseUrl);
         sensitivityAnalysisService.setBaseUri(baseUrl);
         shortCircuitService.setBaseUri(baseUrl);
         stateEstimationService.setBaseUri(baseUrl);
         pccMinService.setBaseUri(baseUrl);
-        userAdminService.setUserAdminServerBaseUri(baseUrl);
+        userAdminRestService.setUserAdminServerBaseUri(baseUrl);
 
         String voltageInitResultUuidStr = objectMapper.writeValueAsString(VOLTAGE_INIT_RESULT_UUID);
         String voltageInitResultUuidStr2 = objectMapper.writeValueAsString(VOLTAGE_INIT_CANCEL_FAILED_UUID);

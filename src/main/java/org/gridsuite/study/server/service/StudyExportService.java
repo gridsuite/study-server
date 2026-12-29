@@ -16,6 +16,7 @@ import org.gridsuite.study.server.dto.studyexport.parameters.*;
 import org.gridsuite.study.server.dto.studyexport.spreadsheets.ExportedSpreadsheetConfigCollection;
 import org.gridsuite.study.server.error.StudyException;
 import org.gridsuite.study.server.service.common.ComputationParametersService;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.gridsuite.study.server.service.loadflow.LoadFlowRestService;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
 import org.slf4j.Logger;

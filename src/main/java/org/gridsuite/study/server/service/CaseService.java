@@ -11,40 +11,25 @@ package org.gridsuite.study.server.service;
  * @author Kevin Le Saulnier <kevin.lesaulnier at rte-france.com>
  */
 
-import lombok.Setter;
 import org.gridsuite.study.server.error.StudyException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
 
-import static org.gridsuite.study.server.StudyConstants.CASE_API_VERSION;
-import static org.gridsuite.study.server.StudyConstants.DELIMITER;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
 
 @Service
 public class CaseService {
 
-    @Setter
-    private String caseServerBaseUri;
+    private final CaseRestService caseRestService;
 
-    private RestClient restClient;
-
-    public CaseService(@Value("${powsybl.services.case-server.base-uri:http://case-server/}") String caseServerBaseUri, RestClient restClient) {
-        this.caseServerBaseUri = caseServerBaseUri;
-        this.restClient = restClient;
+    public CaseService(CaseRestService caseRestService) {
+        this.caseRestService = caseRestService;
     }
 
     public Boolean caseExists(UUID caseUuid) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases/{caseUuid}/exists")
-            .buildAndExpand(caseUuid)
-            .toUriString();
-
-        return restClient.get().uri(caseServerBaseUri + path, caseUuid)
-            .retrieve().body(Boolean.class);
+        return caseRestService.caseExists(caseUuid);
     }
 
     /**
@@ -52,32 +37,15 @@ public class CaseService {
      * Once the study creation is successful, we want to remove this expiration delay, to make the associated case persist.
      */
     public void disableCaseExpiration(UUID caseUuid) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases/{caseUuid}/disableExpiration")
-                .buildAndExpand(caseUuid)
-                .toUriString();
-
-        restClient.put().uri(caseServerBaseUri + path, caseUuid)
-            .retrieve().toBodilessEntity();
+        caseRestService.disableCaseExpiration(caseUuid);
     }
 
     public void deleteCase(UUID caseUuid) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases/{caseUuid}")
-                .buildAndExpand(caseUuid)
-                .toUriString();
-
-        restClient.delete()
-            .uri(caseServerBaseUri + path, caseUuid)
-            .retrieve().toBodilessEntity();
+        caseRestService.deleteCase(caseUuid);
     }
 
     public UUID duplicateCase(UUID caseUuid, Boolean withExpiration) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases/{uuid}/duplicate")
-                .queryParam("withExpiration", withExpiration)
-                .buildAndExpand(caseUuid)
-                .toUriString();
-
-        return restClient.post().uri(caseServerBaseUri + path, caseUuid)
-            .retrieve().body(UUID.class);
+        return caseRestService.duplicateCase(caseUuid, withExpiration);
     }
 
     public void assertCaseExists(UUID caseUuid) {
@@ -87,22 +55,10 @@ public class CaseService {
     }
 
     public UUID createCase(String caseKey, String contentType) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases")
-            .queryParam("caseKey", caseKey)
-            .queryParam("contentType", contentType)
-            .build()
-            .toUriString();
-
-        return restClient.post().uri(caseServerBaseUri + path)
-            .retrieve().body(UUID.class);
+        return caseRestService.createCase(caseKey, contentType);
     }
 
     public ResponseEntity<byte[]> getCaseContent(UUID caseUuid) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + CASE_API_VERSION + "/cases/{caseUuid}")
-                .buildAndExpand(caseUuid)
-                .toUriString();
-
-        return restClient.get().uri(caseServerBaseUri + path)
-            .retrieve().toEntity(byte[].class);
+        return caseRestService.getCaseContent(caseUuid);
     }
 }

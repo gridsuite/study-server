@@ -137,7 +137,7 @@ class LogicalControlsTest {
     @Autowired
     private StudyRepository studyRepository;
     @Autowired
-    private ReportService reportService;
+    private ReportRestService reportRestService;
     @Autowired
     private SupervisionService supervisionService;
     @Autowired
@@ -163,7 +163,7 @@ class LogicalControlsTest {
         String baseUrl = wireMockServer.baseUrl();
 
         logicalControlsRestService.setBaseUri(baseUrl);
-        reportService.setReportServerBaseUri(baseUrl);
+        reportRestService.setReportServerBaseUri(baseUrl);
     }
 
     @AfterEach

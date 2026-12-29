@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.Message;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -141,7 +140,7 @@ class ImportStudyTest extends StudyTestBase {
     }
 
     private void stubDefaultParametersCreation() throws Exception {
-        ReflectionTestUtils.setField(caseService, "caseServerBaseUri", wireMockServer.baseUrl());
+        caseRestService.setCaseServerBaseUri(wireMockServer.baseUrl());
         wireMockStubs.userAdminServer.stubGetUserProfile(USER_ID);
         setupCreateParametersStubs();
     }

@@ -7,7 +7,7 @@
 package org.gridsuite.study.server.controller;
 
 import org.gridsuite.study.server.StudyApi;
-import org.gridsuite.study.server.service.DirectoryService;
+import org.gridsuite.study.server.service.directory.DirectoryService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
