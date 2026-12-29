@@ -9,7 +9,6 @@ package org.gridsuite.study.server.service.networkmodification;
 import lombok.NonNull;
 import org.gridsuite.study.server.dto.InvalidateNodeTreeParameters;
 import org.gridsuite.study.server.dto.ModificationReference;
-import org.gridsuite.study.server.dto.ReferenceAttributes;
 import org.gridsuite.study.server.dto.modification.*;
 import org.gridsuite.study.server.dto.networkexport.PermissionType;
 import org.gridsuite.study.server.error.StudyException;
@@ -228,13 +227,6 @@ public class NetworkModificationService {
             if (result != null && isTargetInDifferentNodeTree) {
                 handleNetworkModificationApplyResult(studyUuid, result.modificationResults(), rootNetworkEntities, targetNodeUuid);
             }
-
-            // Update ModificationReference data: a sharing link only depends on the node, nothing to do inside the same node
-            // TODO this logic ought to be moved in network modification server
-            if (!isSameNode) {
-                List<UUID> allModificationUuids = modificationInfos.stream().map(ModificationMoveInfos::modificationUuid).toList();
-                moveElementReferences(networkModificationRestService.getModificationReferences(allModificationUuids), userId, studyUuid, targetNodeUuid);
-            }
         } finally {
             notificationService.emitModificationsUpdated(studyUuid, targetNodeUuid, targetChildrenUuids);
             if (!isSameNode) {
@@ -242,20 +234,6 @@ public class NetworkModificationService {
             }
         }
         notificationService.emitElementUpdated(studyUuid, userId);
-    }
-
-    /**
-     * Repoints (never duplicates) node-references to shared composites when a move changes the modification's node:
-     * the reference now targets the target node, whether it lands at the root of its group or in one of its composites.
-     * Nothing to do when the modification stays in the same node (reorder or move between composites of the node).
-     */
-    private void moveElementReferences(List<ModificationReference> modificationReferences, String userId, UUID studyUuid, UUID targetNodeUuid) {
-        Map<UUID, List<ReferenceAttributes>> referencesAttributesByReferencedId = new LinkedHashMap<>();
-        for (ModificationReference ref : modificationReferences) {
-            referencesAttributesByReferencedId.computeIfAbsent(ref.referencedId(), k -> new ArrayList<>())
-                .add(ReferenceAttributes.createStudyNodeAttributes(ref.modificationUuid(), studyUuid, targetNodeUuid));
-        }
-        directoryService.updateSharingLinks(referencesAttributesByReferencedId, userId);
     }
 
     private void handleNetworkModificationApplyResult(UUID studyUuid, List<Optional<NetworkModificationResult>> modificationResults, List<RootNetworkEntity> rootNetworkEntities, UUID impactedNode) {
