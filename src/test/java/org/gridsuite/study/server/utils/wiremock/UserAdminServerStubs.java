@@ -19,6 +19,7 @@ import java.util.UUID;
  */
 
 public class UserAdminServerStubs {
+    private static final String HEADER_USER_ID = "userId";
     public static final String QUOTA_CONSUME_URL_PATTERN = "/v1/users/.*/quota/.*/consume";
     public static final String QUOTA_RELEASE_URL_PATTERN = "/v1/users/.*/quota/.*/release";
 
@@ -30,13 +31,16 @@ public class UserAdminServerStubs {
         this.wireMock = wireMock;
         // Stub the consumeQuota and releaseQuotaId endpoints used by all computation runs
         wireMock.stubFor(WireMock.post(WireMock.urlPathMatching(QUOTA_CONSUME_URL_PATTERN))
+            .withHeader(HEADER_USER_ID, WireMock.matching(".+"))
             .willReturn(WireMock.ok()
                 .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .withBody("\"" + UUID.randomUUID() + "\"")));
         wireMock.stubFor(WireMock.post(WireMock.urlPathMatching(QUOTA_RELEASE_URL_PATTERN))
+            .withHeader(HEADER_USER_ID, WireMock.matching(".+"))
             .willReturn(WireMock.ok()));
         // No quota by default, auto-stubbed so that the cases quota check does not need explicit stubbing
         wireMock.stubFor(WireMock.get(WireMock.urlPathMatching(QUOTA_STATE_URL_PATTERN))
+            .withHeader(HEADER_USER_ID, WireMock.matching(".+"))
             .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody("{}")));
     }
 
@@ -46,6 +50,7 @@ public class UserAdminServerStubs {
 
     public void stubGetUserQuotaState(String userId, String quotaStateJson) {
         wireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/v1/users/" + userId + "/quota/state"))
+            .withHeader(HEADER_USER_ID, WireMock.equalTo(userId))
             .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody(quotaStateJson)));
     }
 
@@ -64,11 +69,13 @@ public class UserAdminServerStubs {
 
     public UUID stubGetUserProfile(String userId) {
         return wireMock.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/users/" + userId + "/profile"))
+            .withHeader(HEADER_USER_ID, WireMock.equalTo(userId))
             .willReturn(WireMock.ok())).getId();
     }
 
     public UUID stubGetUserProfile(String userId, String profileJson) {
         return wireMock.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/users/" + userId + "/profile"))
+            .withHeader(HEADER_USER_ID, WireMock.equalTo(userId))
             .willReturn(WireMock.ok().withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE).withBody(profileJson))).getId();
     }
 }
