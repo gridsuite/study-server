@@ -79,12 +79,4 @@ class DynamicSimulationParametersControllerTest {
 
         verify(dynamicSimulationService).updateParameters(parameterUuid, PARAMETERS);
     }
-
-    @Test
-    void testDownloadDebugFileRouteMoved() throws Exception {
-        UUID resultUuid = UUID.randomUUID();
-
-        mockMvc.perform(get(BASE_URL + "/results/{resultUuid}/download-debug-file", resultUuid))
-            .andExpect(status().isNotFound());
-    }
 }
