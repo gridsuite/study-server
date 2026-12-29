@@ -30,6 +30,9 @@ import java.util.concurrent.TimeUnit;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
 import static org.gridsuite.study.server.service.supervision.SupervisionConstants.SUPERVISION_USER;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 @MainService
 public class SupervisionStudyService {

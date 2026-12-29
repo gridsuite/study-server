@@ -6,6 +6,9 @@
  */
 package org.gridsuite.study.server.service.supervision;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 public final class SupervisionConstants {
     public static final String SUPERVISION_USER = "Supervision";
 

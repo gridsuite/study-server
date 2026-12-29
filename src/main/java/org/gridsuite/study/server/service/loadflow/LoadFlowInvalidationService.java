@@ -22,6 +22,9 @@ import java.util.stream.Collectors;
 
 import static org.gridsuite.study.server.dto.ComputationType.LOAD_FLOW;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 public class LoadFlowInvalidationService {
     private final LoadFlowRestService loadFlowRestService;

@@ -22,6 +22,9 @@ import java.util.UUID;
 
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 public class RootNetworkIndexationService {
     private final StudyRepository studyRepository;
