@@ -21,6 +21,9 @@ import java.util.UUID;
 import static org.gridsuite.study.server.StudyConstants.DELIMITER;
 import static org.gridsuite.study.server.StudyConstants.USER_ADMIN_API_VERSION;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 public class UserAdminRestService {
     private static final String USERS_PROFILE_URI = "/users/{sub}/profile";

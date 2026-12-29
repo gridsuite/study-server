@@ -22,6 +22,9 @@ import java.util.UUID;
 import static org.gridsuite.study.server.StudyConstants.DELIMITER;
 import static org.gridsuite.study.server.StudyConstants.STUDY_CONFIG_API_VERSION;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 public class StudyConfigRestService {
     private static final String UUID_PARAM = "/{uuid}";
