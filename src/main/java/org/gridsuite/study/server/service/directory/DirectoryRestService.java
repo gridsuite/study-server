@@ -65,7 +65,7 @@ public class DirectoryRestService {
                 .headers(headers -> headers.setContentType(MediaType.APPLICATION_JSON))
                 .retrieve().body(new ParameterizedTypeReference<Map<UUID, String>>() { });
             return elementNamesMap != null ? elementNamesMap : Map.of();
-        } catch (RestClientException e) {
+        } catch (RestClientException _) {
             return Map.of();
         }
     }

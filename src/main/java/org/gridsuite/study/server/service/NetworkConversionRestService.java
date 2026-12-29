@@ -55,7 +55,7 @@ public class NetworkConversionRestService {
         String receiver = URLEncoder.encode(objectMapper.writeValueAsString(new CaseImportReceiver(studyUuid, infos.getId(),
                 infos.getCaseInfos().getCaseUuid(), infos.getCaseInfos().getOriginalCaseUuid(), reportUuid, userId,
                 System.nanoTime(), action)), StandardCharsets.UTF_8);
-        String path = UriComponentsBuilder.fromPath("/" + NETWORK_CONVERSION_API_VERSION + "/networks")
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_CONVERSION_API_VERSION + "/networks")
                 .queryParam(CASE_UUID, infos.getCaseInfos().getCaseUuid()).queryParamIfPresent(QUERY_PARAM_VARIANT_ID, Optional.ofNullable(variantId))
                 .queryParam(REPORT_UUID, reportUuid).queryParam(QUERY_PARAM_RECEIVER, receiver)
                 .queryParam(CASE_FORMAT, infos.getCaseInfos().getCaseFormat()).build().toUriString();
@@ -67,13 +67,13 @@ public class NetworkConversionRestService {
     }
 
     public String getExportFormats() {
-        return restClient.get().uri(baseUri + "/" + NETWORK_CONVERSION_API_VERSION + "/export/formats")
+        return restClient.get().uri(baseUri + DELIMITER + NETWORK_CONVERSION_API_VERSION + "/export/formats")
                 .retrieve().body(new ParameterizedTypeReference<String>() { });
     }
 
     public UUID exportNetwork(UUID networkUuid, UUID studyUuid, String variantId, NodeExportInfos infos, String format,
                               CompressionType compression, String userId, String parametersJson) throws JsonProcessingException {
-        var builder = UriComponentsBuilder.fromPath("/" + NETWORK_CONVERSION_API_VERSION + "/networks/{networkUuid}/export/{format}");
+        var builder = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_CONVERSION_API_VERSION + "/networks/{networkUuid}/export/{format}");
         if (compression != null) {
             builder.queryParam("compression", compression);
         }
@@ -93,22 +93,22 @@ public class NetworkConversionRestService {
     }
 
     public ResponseEntity<Resource> download(UUID exportUuid, String userId) {
-        String path = UriComponentsBuilder.fromPath("/" + NETWORK_CONVERSION_API_VERSION + "/download-file/{exportUuid}").buildAndExpand(exportUuid).toUriString();
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_CONVERSION_API_VERSION + "/download-file/{exportUuid}").buildAndExpand(exportUuid).toUriString();
         return restClient.get().uri(baseUri + path).headers(h -> h.set(HEADER_USER_ID, userId)).retrieve().toEntity(Resource.class);
     }
 
     public void reindex(UUID networkUuid) {
-        String path = "/" + NETWORK_CONVERSION_API_VERSION + "/networks/" + networkUuid + "/reindex-all";
+        String path = DELIMITER + NETWORK_CONVERSION_API_VERSION + "/networks/" + networkUuid + "/reindex-all";
         restClient.post().uri(baseUri + path).retrieve().toBodilessEntity();
     }
 
     public boolean isIndexed(UUID networkUuid) {
-        String path = "/" + NETWORK_CONVERSION_API_VERSION + "/networks/" + networkUuid + "/indexed-equipments";
+        String path = DELIMITER + NETWORK_CONVERSION_API_VERSION + "/networks/" + networkUuid + "/indexed-equipments";
         return restClient.head().uri(baseUri + path).retrieve().toBodilessEntity().getStatusCode() == HttpStatus.OK;
     }
 
     public String getCaseImportParameters(UUID caseUuid) {
-        String path = "/" + NETWORK_CONVERSION_API_VERSION + "/cases/" + caseUuid + "/import-parameters";
+        String path = DELIMITER + NETWORK_CONVERSION_API_VERSION + "/cases/" + caseUuid + "/import-parameters";
         return restClient.get().uri(baseUri + path).retrieve().body(String.class);
     }
 }

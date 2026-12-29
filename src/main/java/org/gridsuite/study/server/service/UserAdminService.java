@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.Map;
 import java.util.UUID;
@@ -54,7 +55,7 @@ public class UserAdminService {
     public UUID consumeQuota(String sub, QuotaType quotaType) {
         try {
             return userAdminRestService.consumeQuota(sub, quotaType);
-        } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests e) {
+        } catch (HttpClientErrorException.TooManyRequests _) {
             throw new StudyException(MAX_OPERATION_TYPE_EXCEEDED, "Max number of " + quotaType.name() + " already reached");
         }
     }
