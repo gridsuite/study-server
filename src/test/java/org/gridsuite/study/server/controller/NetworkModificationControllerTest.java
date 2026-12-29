@@ -6,7 +6,6 @@
  */
 package org.gridsuite.study.server.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +23,6 @@ import java.util.UUID;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -34,13 +32,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NetworkModificationControllerTest {
 
     private static final String BASE_URL = "/v1";
-    private static final String USER_ID = "userId";
     private static final String RESPONSE = "{\"name\":\"modification\"}";
 
     @Mock
     private NetworkModificationRestService networkModificationService;
-
-    private final ObjectMapper mapper = new ObjectMapper();
 
     private MockMvc mockMvc;
 
@@ -92,19 +87,6 @@ class NetworkModificationControllerTest {
     }
 
     @Test
-    void testGetNetworkModification() throws Exception {
-        UUID modificationUuid = UUID.randomUUID();
-        when(networkModificationService.getNetworkModification(modificationUuid, USER_ID)).thenReturn(RESPONSE);
-
-        mockMvc.perform(get(BASE_URL + "/network-modifications/{uuid}", modificationUuid))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json(RESPONSE));
-
-        verify(networkModificationService).getNetworkModification(modificationUuid, USER_ID);
-    }
-
-    @Test
     void testGetBusBarSectionsForNewCoupler() throws Exception {
         String response = "[{\"id\":\"bbs1\"}]";
         when(networkModificationService.getBusBarSectionsForNewCoupler("VL1", 2, 4, List.of("BREAKER", "DISCONNECTOR"))).thenReturn(response);
@@ -121,31 +103,4 @@ class NetworkModificationControllerTest {
         verify(networkModificationService).getBusBarSectionsForNewCoupler("VL1", 2, 4, List.of("BREAKER", "DISCONNECTOR"));
     }
 
-    @Test
-    void testUpdateNetworkModification() throws Exception {
-        UUID modificationUuid = UUID.randomUUID();
-
-        mockMvc.perform(put(BASE_URL + "/network-modifications/{uuid}", modificationUuid)
-                .content(RESPONSE)
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().string(""));
-
-        verify(networkModificationService).updateNetworkModification(modificationUuid, RESPONSE, USER_ID);
-    }
-
-    @Test
-    void testUpdateNetworkModificationsActivation() throws Exception {
-        UUID firstUuid = UUID.randomUUID();
-        UUID secondUuid = UUID.randomUUID();
-
-        mockMvc.perform(put(BASE_URL + "/network-modifications/activation")
-                .content(mapper.writeValueAsString(List.of(firstUuid, secondUuid)))
-                .contentType(MediaType.APPLICATION_JSON)
-                .param("active", "true"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(""));
-
-        verify(networkModificationService).updateModificationsActivation(List.of(firstUuid, secondUuid), true, "userId");
-    }
 }

@@ -8,7 +8,6 @@ package org.gridsuite.study.server.controller.shortcircuit;
 
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.service.shortcircuit.ShortCircuitService;
-import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,12 +22,6 @@ public class ShortCircuitParametersController {
 
     public ShortCircuitParametersController(ShortCircuitService shortCircuitService) {
         this.shortCircuitService = shortCircuitService;
-    }
-
-    @GetMapping(value = "/results/{resultUuid}/download-debug-file")
-    @PreAuthorize("true")
-    public ResponseEntity<Resource> downloadDebugFile(@PathVariable UUID resultUuid) {
-        return shortCircuitService.downloadDebugFile(resultUuid);
     }
 
     @GetMapping(value = "/parameters/specific-parameters")

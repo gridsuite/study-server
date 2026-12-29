@@ -12,9 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -83,16 +81,10 @@ class DynamicSimulationParametersControllerTest {
     }
 
     @Test
-    void testDownloadDebugFile() throws Exception {
+    void testDownloadDebugFileRouteMoved() throws Exception {
         UUID resultUuid = UUID.randomUUID();
-        when(dynamicSimulationService.downloadDebugFile(resultUuid))
-            .thenReturn(ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(new ByteArrayResource(PARAMETERS.getBytes())));
 
         mockMvc.perform(get(BASE_URL + "/results/{resultUuid}/download-debug-file", resultUuid))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json(PARAMETERS));
-
-        verify(dynamicSimulationService).downloadDebugFile(resultUuid);
+            .andExpect(status().isNotFound());
     }
 }

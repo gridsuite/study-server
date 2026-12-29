@@ -79,6 +79,10 @@ public class NetworkModificationService {
         handleUpdateNetworkModification(studyUuid, updateModificationAttributes, nodeUuid, modificationUuid, userId);
     }
 
+    public String getNetworkModification(UUID modificationUuid, String userId) {
+        return networkModificationRestService.getNetworkModification(modificationUuid, userId);
+    }
+
     private void handleUpdateNetworkModification(UUID studyUuid, String updateModificationAttributes, UUID nodeUuid, UUID modificationUuid, String userId) {
         List<UUID> childrenUuids = networkModificationTreeService.getChildrenUuids(nodeUuid);
         try {

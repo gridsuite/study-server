@@ -9,7 +9,6 @@ package org.gridsuite.study.server.controller.voltageinit;
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.dto.voltageinit.parameters.VoltageInitParametersInfos;
 import org.gridsuite.study.server.service.voltageinit.VoltageInitService;
-import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,12 +26,6 @@ public class VoltageInitParametersController {
 
     public VoltageInitParametersController(VoltageInitService voltageInitService) {
         this.voltageInitService = voltageInitService;
-    }
-
-    @GetMapping(value = "/results/{resultUuid}/download-debug-file")
-    @PreAuthorize("true")
-    public ResponseEntity<Resource> downloadDebugFile(@PathVariable UUID resultUuid) {
-        return voltageInitService.downloadDebugFile(resultUuid);
     }
 
     @GetMapping(value = "/parameters/{parameterUuid}")

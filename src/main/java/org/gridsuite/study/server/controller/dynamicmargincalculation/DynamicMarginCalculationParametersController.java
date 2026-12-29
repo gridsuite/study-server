@@ -8,7 +8,6 @@ package org.gridsuite.study.server.controller.dynamicmargincalculation;
 
 import org.gridsuite.study.server.StudyApi;
 import org.gridsuite.study.server.service.dynamicmargincalculation.DynamicMarginCalculationService;
-import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -44,9 +43,4 @@ public class DynamicMarginCalculationParametersController {
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping(value = "/results/{resultUuid}/download-debug-file")
-    @PreAuthorize("true")
-    public ResponseEntity<Resource> downloadDebugFile(@PathVariable UUID resultUuid) {
-        return dynamicMarginCalculationService.downloadDebugFile(resultUuid);
-    }
 }

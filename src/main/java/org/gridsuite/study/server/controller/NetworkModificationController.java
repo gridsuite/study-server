@@ -11,7 +11,6 @@ import org.gridsuite.study.server.service.networkmodification.NetworkModificatio
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -46,13 +45,6 @@ public class NetworkModificationController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(networkModificationRestService.getLineTypeWithLimits(uuid, area, temperature, shapeFactor));
     }
 
-    @GetMapping(value = "/network-modifications/{uuid}")
-    @PreAuthorize("@authorizationService.canRead(#uuid)")
-    public ResponseEntity<String> getNetworkModification(@PathVariable UUID uuid) {
-        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(networkModificationRestService.getNetworkModification(uuid, userId));
-    }
-
     @GetMapping(value = "/network-modifications/busbar-sections-for-new-coupler")
     @PreAuthorize("true")
     public ResponseEntity<String> getBusBarSectionsForNewCoupler(@RequestParam String voltageLevelId, @RequestParam Integer busBarCount,
@@ -62,19 +54,4 @@ public class NetworkModificationController {
             .body(networkModificationRestService.getBusBarSectionsForNewCoupler(voltageLevelId, busBarCount, sectionCount, switchKindList));
     }
 
-    @PutMapping(value = "/network-modifications/{uuid}")
-    @PreAuthorize("@authorizationService.canWrite(#uuid)")
-    public ResponseEntity<Void> updateNetworkModification(@PathVariable UUID uuid, @RequestBody String modificationInfos) {
-        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        networkModificationRestService.updateNetworkModification(uuid, modificationInfos, userId);
-        return ResponseEntity.ok().build();
-    }
-
-    @PutMapping(value = "/network-modifications/activation", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("@authorizationService.canWrite(#networkModificationUuids)")
-    public ResponseEntity<Void> updateNetworkModificationsActivation(@RequestBody List<UUID> networkModificationUuids, @RequestParam("active") boolean active) {
-        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        networkModificationRestService.updateModificationsActivation(networkModificationUuids, active, userId);
-        return ResponseEntity.ok().build();
-    }
 }
