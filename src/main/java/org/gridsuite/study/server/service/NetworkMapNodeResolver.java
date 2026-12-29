@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 public class NetworkMapNodeResolver {
     private final NetworkModificationTreeService networkModificationTreeService;

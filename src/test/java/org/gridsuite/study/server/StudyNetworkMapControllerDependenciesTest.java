@@ -24,6 +24,9 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 class StudyNetworkMapControllerDependenciesTest {
     private static final Map<Class<?>, Class<?>> CONTROLLER_SERVICES = Map.of(
         StudyNetworkMapController.class, StudyNetworkMapService.class);

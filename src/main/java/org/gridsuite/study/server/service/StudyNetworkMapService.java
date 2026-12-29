@@ -37,6 +37,9 @@ import static org.gridsuite.study.server.dto.ComputationType.SHORT_CIRCUIT;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.NOT_FOUND;
 import static org.gridsuite.study.server.service.StudyService.STUDY_NOT_FOUND;
 
+/**
+ * @author Hugo Marcellin <hugo.marcelin at rte-france.com>
+ */
 @Service
 @MainService
 public class StudyNetworkMapService {
@@ -350,6 +353,9 @@ public class StudyNetworkMapService {
             case "bus" -> additionalParameters.put(
                     InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
                     String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusNetworkComponents()));
+            default -> {
+                // no specific parameter for the other element types
+            }
         }
         return additionalParameters;
     }
