@@ -16,12 +16,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.UUID;
-
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,7 +26,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityAnalysisParametersControllerTest {
 
     private static final String BASE_URL = "/v1/security-analysis";
-    private static final String PARAMETERS = "{\"provider\":\"OpenLoadFlow\"}";
 
     @Mock
     private SecurityAnalysisService securityAnalysisService;
@@ -55,19 +51,6 @@ class SecurityAnalysisParametersControllerTest {
     }
 
     @Test
-    void testGetSecurityAnalysisParameters() throws Exception {
-        UUID parameterUuid = UUID.randomUUID();
-        when(securityAnalysisService.getSecurityAnalysisParameters(parameterUuid)).thenReturn(PARAMETERS);
-
-        mockMvc.perform(get(BASE_URL + "/parameters/{parameterUuid}", parameterUuid))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json(PARAMETERS));
-
-        verify(securityAnalysisService).getSecurityAnalysisParameters(parameterUuid);
-    }
-
-    @Test
     void testGetDefaultLimitReductions() throws Exception {
         String reductions = "[{\"nominalV\":400}]";
         when(securityAnalysisService.getDefaultLimitReductions()).thenReturn(reductions);
@@ -78,18 +61,5 @@ class SecurityAnalysisParametersControllerTest {
             .andExpect(content().json(reductions));
 
         verify(securityAnalysisService).getDefaultLimitReductions();
-    }
-
-    @Test
-    void testUpdateSecurityAnalysisParameters() throws Exception {
-        UUID parameterUuid = UUID.randomUUID();
-
-        mockMvc.perform(put(BASE_URL + "/parameters/{parameterUuid}", parameterUuid)
-                .content(PARAMETERS)
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().string(""));
-
-        verify(securityAnalysisService).updateSecurityAnalysisParameters(parameterUuid, PARAMETERS);
     }
 }

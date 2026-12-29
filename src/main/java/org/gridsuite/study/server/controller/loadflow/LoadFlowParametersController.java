@@ -11,10 +11,7 @@ import org.gridsuite.study.server.service.loadflow.LoadFlowService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.UUID;
 
 @RestController
 @RequestMapping(value = "/" + StudyApi.API_VERSION + "/loadflow")
@@ -41,19 +38,5 @@ public class LoadFlowParametersController {
     @PreAuthorize("true")
     public ResponseEntity<String> getDefaultLimitReductions() {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(loadFlowService.getDefaultLimitReductions());
-    }
-
-    @GetMapping(value = "/parameters/{parameterUuid}")
-    @PreAuthorize("@authorizationService.canRead(#parameterUuid)")
-    public ResponseEntity<String> getLoadFlowParameters(@PathVariable UUID parameterUuid) {
-        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(loadFlowService.getParameters(parameterUuid, userId));
-    }
-
-    @PutMapping(value = "/parameters/{parameterUuid}")
-    @PreAuthorize("@authorizationService.canWrite(#parameterUuid)")
-    public ResponseEntity<Void> updateLoadFlowParameters(@PathVariable UUID parameterUuid, @RequestBody(required = false) String parameters) {
-        loadFlowService.updateLoadFlowParameters(parameterUuid, parameters);
-        return ResponseEntity.ok().build();
     }
 }

@@ -18,12 +18,9 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.UUID;
-
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -81,31 +78,5 @@ class LoadFlowParametersControllerTest {
             .andExpect(content().json(reductions));
 
         verify(loadFlowService).getDefaultLimitReductions();
-    }
-
-    @Test
-    void testGetLoadFlowParameters() throws Exception {
-        UUID parameterUuid = UUID.randomUUID();
-        when(loadFlowService.getParameters(parameterUuid, "userId")).thenReturn(PARAMETERS);
-
-        mockMvc.perform(get(BASE_URL + "/parameters/{parameterUuid}", parameterUuid))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json(PARAMETERS));
-
-        verify(loadFlowService).getParameters(parameterUuid, "userId");
-    }
-
-    @Test
-    void testUpdateLoadFlowParameters() throws Exception {
-        UUID parameterUuid = UUID.randomUUID();
-
-        mockMvc.perform(put(BASE_URL + "/parameters/{parameterUuid}", parameterUuid)
-                .content(PARAMETERS)
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().string(""));
-
-        verify(loadFlowService).updateLoadFlowParameters(parameterUuid, PARAMETERS);
     }
 }
