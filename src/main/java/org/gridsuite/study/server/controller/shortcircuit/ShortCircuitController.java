@@ -21,6 +21,7 @@ import org.gridsuite.study.server.service.shortcircuit.ShortCircuitService;
 import org.gridsuite.study.server.service.shortcircuit.ShortcircuitAnalysisType;
 import org.gridsuite.study.server.utils.QuotaRunner;
 import org.gridsuite.study.server.utils.ResultParameters;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -145,5 +146,11 @@ public class ShortCircuitController {
             @Parameter(description = "headersCsv") @RequestBody String headersCsv,
             Sort sort) {
         return rootNetworkNodeInfoService.getShortCircuitAnalysisCsvResult(nodeUuid, rootNetworkUuid, type, filters, globalFilters, sort, headersCsv);
+    }
+
+    @GetMapping(value = "/results/{resultUuid}/download-debug-file")
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
+    public ResponseEntity<Resource> downloadDebugFile(@PathVariable("studyUuid") UUID studyUuid, @PathVariable("resultUuid") UUID resultUuid) {
+        return shortCircuitService.downloadDebugFile(resultUuid);
     }
 }

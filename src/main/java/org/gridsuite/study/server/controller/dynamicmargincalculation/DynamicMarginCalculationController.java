@@ -18,6 +18,7 @@ import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.dynamicmargincalculation.DynamicMarginCalculationService;
 import org.gridsuite.study.server.utils.QuotaRunner;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -87,5 +88,11 @@ public class DynamicMarginCalculationController {
                                                                     @Parameter(description = "nodeUuid") @PathVariable("nodeUuid") UUID nodeUuid) {
         String result = rootNetworkNodeInfoService.getDynamicMarginCalculationStatus(nodeUuid, rootNetworkUuid);
         return result != null ? ResponseEntity.ok().body(result) : ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(value = "/results/{resultUuid}/download-debug-file")
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
+    public ResponseEntity<Resource> downloadDebugFile(@PathVariable("studyUuid") UUID studyUuid, @PathVariable("resultUuid") UUID resultUuid) {
+        return dynamicMarginCalculationService.downloadDebugFile(resultUuid);
     }
 }

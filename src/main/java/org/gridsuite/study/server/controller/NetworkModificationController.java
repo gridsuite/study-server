@@ -46,8 +46,9 @@ public class NetworkModificationController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(networkModificationRestService.getLineTypeWithLimits(uuid, area, temperature, shapeFactor));
     }
 
+    @Deprecated
     @GetMapping(value = "/network-modifications/{uuid}")
-    @PreAuthorize("@authorizationService.canRead(#uuid)")
+    @PreAuthorize("true")
     public ResponseEntity<String> getNetworkModification(@PathVariable UUID uuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(networkModificationRestService.getNetworkModification(uuid, userId));
@@ -62,19 +63,12 @@ public class NetworkModificationController {
             .body(networkModificationRestService.getBusBarSectionsForNewCoupler(voltageLevelId, busBarCount, sectionCount, switchKindList));
     }
 
+    @Deprecated
     @PutMapping(value = "/network-modifications/{uuid}")
-    @PreAuthorize("@authorizationService.canWrite(#uuid)")
+    @PreAuthorize("true")
     public ResponseEntity<Void> updateNetworkModification(@PathVariable UUID uuid, @RequestBody String modificationInfos) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationRestService.updateNetworkModification(uuid, modificationInfos, userId);
-        return ResponseEntity.ok().build();
-    }
-
-    @PutMapping(value = "/network-modifications/activation", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("@authorizationService.canWrite(#networkModificationUuids)")
-    public ResponseEntity<Void> updateNetworkModificationsActivation(@RequestBody List<UUID> networkModificationUuids, @RequestParam("active") boolean active) {
-        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        networkModificationRestService.updateModificationsActivation(networkModificationUuids, active, userId);
         return ResponseEntity.ok().build();
     }
 }

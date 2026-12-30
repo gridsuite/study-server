@@ -132,6 +132,18 @@ public class StudyNodeController {
         return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body(networkModificationTreeService.getNetworkModifications(nodeUuid, onlyStashed, onlyMetadata, userId));
     }
 
+    @GetMapping(value = "/{nodeUuid}/network-modifications/{uuid}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a network modification")
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
+    public ResponseEntity<String> getNetworkModification(@PathVariable("studyUuid") UUID studyUuid,
+                                                         @PathVariable("nodeUuid") UUID nodeUuid,
+                                                         @PathVariable("uuid") UUID networkModificationUuid) {
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        networkModificationTreeService.assertIsStudyAndNodeExist(studyUuid, nodeUuid);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                .body(networkModificationService.getNetworkModification(networkModificationUuid, userId));
+    }
+
     @GetMapping(value = "/{nodeUuid}/network-modifications/export", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Get network modifications to export for a given node")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The network modifications to export was returned"), @ApiResponse(responseCode = "404",

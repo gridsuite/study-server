@@ -19,6 +19,7 @@ import org.gridsuite.study.server.service.RootNetworkNodeInfoService;
 import org.gridsuite.study.server.service.StudyService;
 import org.gridsuite.study.server.service.stateestimation.StateEstimationService;
 import org.gridsuite.study.server.utils.QuotaRunner;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -135,5 +136,11 @@ public class StateEstimationController {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         rootNetworkNodeInfoService.stopStateEstimation(studyUuid, nodeUuid, rootNetworkUuid, userId);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping(value = "/results/{resultUuid}/download-debug-file")
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
+    public ResponseEntity<Resource> downloadDebugFile(@PathVariable("studyUuid") UUID studyUuid, @PathVariable("resultUuid") UUID resultUuid) {
+        return stateEstimationService.downloadDebugFile(resultUuid);
     }
 }

@@ -20,8 +20,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -154,5 +156,21 @@ class StateEstimationControllerTest {
             .andReturn().getResponse().getContentAsByteArray();
 
         assertThat(body).isEqualTo(measurements.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void downloadsDebugFile() throws Exception {
+        UUID resultUuid = UUID.randomUUID();
+        String debugFile = "{\"debug\":true}";
+        when(stateEstimationService.downloadDebugFile(resultUuid))
+            .thenReturn(ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(new ByteArrayResource(debugFile.getBytes(StandardCharsets.UTF_8))));
+
+        mockMvc.perform(get("/v1/studies/{studyUuid}/root-networks/{rootNetworkUuid}/nodes/{nodeUuid}/state-estimation/results/{resultUuid}/download-debug-file",
+                studyUuid, rootNetworkUuid, nodeUuid, resultUuid))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(content().json(debugFile));
+
+        verify(stateEstimationService).downloadDebugFile(resultUuid);
     }
 }
