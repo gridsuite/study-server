@@ -58,7 +58,6 @@ public class NotificationService {
     public static final String HEADER_EXPORT_TO_GRID_EXPLORE = "exportToGridExplore";
     public static final String HEADER_FILE_NAME = "fileName";
     public static final String HEADER_WORKSPACE_UUID = "workspaceUuid";
-    public static final String HEADER_PANEL_ID = "panelId";
     public static final String HEADER_CLIENT_ID = "clientId";
     public static final String NETWORK_EXPORT_FINISHED = "networkExportFinished";
 
@@ -291,10 +290,8 @@ public class NotificationService {
     }
 
     @PostCompletion
-    public void emitWorkspaceNadConfigUpdated(UUID studyUuid, UUID workspaceId, UUID panelId, String clientId) {
-        MessageBuilder<String> builder = MessageBuilder.withPayload("")
-                .setHeader(HEADER_WORKSPACE_UUID, workspaceId.toString())
-                .setHeader(HEADER_PANEL_ID, panelId.toString());
+    public void emitWorkspaceNadConfigUpdated(UUID studyUuid, UUID nadConfigUuid, String clientId) {
+        MessageBuilder<String> builder = MessageBuilder.withPayload(nadConfigUuid.toString());
         if (clientId != null) {
             builder.setHeader(HEADER_CLIENT_ID, clientId);
         }
