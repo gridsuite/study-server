@@ -147,6 +147,27 @@ class ConsumerCompositeReferenceChangesTest {
         verifyNoInteractions(directoryService);
     }
 
+    @Test
+    void testRecreateReferences() {
+        when(networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid))
+                .thenReturn(new NodeInfos(nodeUuid, "node", studyUuid));
+
+        consumeCompositeLinksChanges.accept(compositeReferenceMessage(SharingLinkAction.RECREATE));
+
+        verify(directoryService).createSharingLinks(references, studyUuid, nodeUuid, true, USER_ID);
+        verifyNoMoreInteractions(directoryService);
+    }
+
+    @Test
+    void testRecreateReferencesWithUnknownGroup() {
+        when(networkModificationTreeService.findNodeInfosByModificationGroupUuid(groupUuid))
+                .thenThrow(new StudyException(NOT_FOUND, "Node infos not found"));
+
+        Message<List<ModificationReference>> message = compositeReferenceMessage(SharingLinkAction.RECREATE);
+        assertThrows(StudyException.class, () -> consumeCompositeLinksChanges.accept(message));
+        verifyNoInteractions(directoryService);
+    }
+
     private Message<List<ModificationReference>> compositeReferenceMessage(SharingLinkAction action) {
         // headers are received as strings from the broker
         return MessageBuilder.withPayload(references)
