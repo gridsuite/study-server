@@ -47,7 +47,8 @@ public class NetworkModificationController {
     }
 
     @GetMapping(value = "/network-modifications/{uuid}")
-    @PreAuthorize("@authorizationService.canRead(#uuid)")
+    // the modification is not a directory element: network-modification-server checks the shared modifications it impacts
+    @PreAuthorize("true")
     public ResponseEntity<String> getNetworkModification(@PathVariable UUID uuid) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(networkModificationRestService.getNetworkModification(uuid, userId));
@@ -63,7 +64,8 @@ public class NetworkModificationController {
     }
 
     @PutMapping(value = "/network-modifications/{uuid}")
-    @PreAuthorize("@authorizationService.canWrite(#uuid)")
+    // the modification is not a directory element: network-modification-server checks the shared modifications it impacts
+    @PreAuthorize("true")
     public ResponseEntity<Void> updateNetworkModification(@PathVariable UUID uuid, @RequestBody String modificationInfos) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationRestService.updateNetworkModification(uuid, modificationInfos, userId);
@@ -71,7 +73,8 @@ public class NetworkModificationController {
     }
 
     @PutMapping(value = "/network-modifications/activation", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("@authorizationService.canWrite(#networkModificationUuids)")
+    // the modification is not a directory element: network-modification-server checks the shared modifications it impacts
+    @PreAuthorize("true")
     public ResponseEntity<Void> updateNetworkModificationsActivation(@RequestBody List<UUID> networkModificationUuids, @RequestParam("active") boolean active) {
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         networkModificationRestService.updateModificationsActivation(networkModificationUuids, active, userId);
