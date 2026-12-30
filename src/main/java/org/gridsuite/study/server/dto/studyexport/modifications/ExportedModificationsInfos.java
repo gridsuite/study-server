@@ -30,7 +30,8 @@ public record ExportedModificationsInfos(
         List<FilterInfos> generatorsWithFixedSupply,
         List<GeneratorsFrequencyReserve> generatorsFrequencyReserve,
         UUID loadFlowParametersId,
-        List<ExportedModificationsInfos> modificationsInfos
+        List<ExportedModificationsInfos> modificationsInfos,
+        ExportedModificationsInfos referencedInfos
 ) implements ExportedParameters {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -43,7 +44,7 @@ public record ExportedModificationsInfos(
     public record GeneratorsFrequencyReserve(List<FilterInfos> generatorsFilters) { }
 
     private Stream<ExportedModificationsInfos> subModifications() {
-        return nullSafe(modificationsInfos);
+        return Stream.concat(nullSafe(modificationsInfos), Stream.ofNullable(referencedInfos));
     }
 
     @Override

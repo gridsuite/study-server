@@ -56,4 +56,17 @@ class ExportedModificationsInfosTest {
         assertEquals(Set.of(), objectMapper.readValue("{}", ExportedModificationsInfos.class).getFilterUuids());
         assertEquals(Set.of(), objectMapper.readValue("{}", ExportedModificationsInfos.class).getContingencyListUuids());
     }
+
+    @Test
+    void testSharedModificationReferences() throws Exception {
+        String json = "{\"type\":\"MODIFICATION_REFERENCE\",\"referencedId\":\"" + UUID.randomUUID() + "\",\"referenceType\":\"COMPOSITE\","
+                + "\"referencedInfos\":{\"type\":\"COMPOSITE_MODIFICATION\",\"modificationsInfos\":["
+                + "{\"type\":\"BY_FORMULA_MODIFICATION\",\"formulaInfosList\":[{\"filters\":[{\"id\":\"" + ID_1 + "\"}]}]},"
+                + "{\"type\":\"COMPOSITE_MODIFICATION\",\"modificationsInfos\":["
+                + "{\"type\":\"BY_FILTER_DELETION\",\"filters\":[{\"id\":\"" + ID_2 + "\"}]},"
+                + "{\"type\":\"BALANCES_ADJUSTMENT_MODIFICATION\",\"loadFlowParametersId\":\"" + LF_1 + "\"}]}]}}";
+        ExportedModificationsInfos reference = objectMapper.readValue(json, ExportedModificationsInfos.class);
+        assertEquals(Set.of(ID_1, ID_2), reference.getFilterUuids());
+        assertEquals(Set.of(LF_1), reference.getLoadFlowParametersUuids());
+    }
 }
