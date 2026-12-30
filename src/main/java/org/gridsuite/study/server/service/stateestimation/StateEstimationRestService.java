@@ -140,6 +140,10 @@ public class StateEstimationRestService extends AbstractStateEstimationRestServi
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + STATE_ESTIMATION_API_VERSION + "/supervision/results");
+    }
+
     public UUID getStateEstimationParametersUuidOrElseCreateDefaults(StudyEntity studyEntity) {
         if (studyEntity.getStateEstimationParametersUuid() == null) {
             studyEntity.setStateEstimationParametersUuid(createDefaultParameters());

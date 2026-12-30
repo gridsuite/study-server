@@ -30,6 +30,7 @@ import org.gridsuite.study.server.repository.StudyRepository;
 import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepository;
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.networkmodification.NetworkModificationRestService;
+import org.gridsuite.study.server.service.supervision.SupervisionComputationService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,10 +108,7 @@ class SupervisionControllerTest {
     private RootNetworkService rootNetworkService;
 
     @MockitoSpyBean
-    private StudyService studyService;
-
-    @MockitoSpyBean
-    private StudyRootNetworkService rootNetworkStudyService;
+    private RootNetworkIndexationService rootNetworkIndexationService;
 
     @Autowired
     private Rest5Client restClient;
@@ -120,6 +118,9 @@ class SupervisionControllerTest {
 
     @MockitoBean
     private NetworkService networkService;
+
+    @MockitoBean
+    private SupervisionComputationService supervisionComputationService;
 
     @MockitoBean
     private NetworkStoreService networkStoreService;
@@ -210,6 +211,18 @@ class SupervisionControllerTest {
     }
 
     @Test
+    void deleteComputationResultsDelegatesToComputationService() throws Exception {
+        when(supervisionComputationService.deleteComputationResults(ComputationType.LOAD_FLOW, true)).thenReturn(5);
+
+        mockMvc.perform(delete("/v1/supervision/computation/results")
+                .param("type", ComputationType.LOAD_FLOW.name())
+                .param("dryRun", "true"))
+            .andExpectAll(status().isOk(), content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON), content().string("5"));
+
+        verify(supervisionComputationService).deleteComputationResults(ComputationType.LOAD_FLOW, true);
+    }
+
+    @Test
     void testESConfig() throws Exception {
         MvcResult mvcResult;
 
@@ -262,6 +275,20 @@ class SupervisionControllerTest {
     }
 
     @Test
+    void rootNetworkRoutesDelegateToStudySupervisionService() throws Exception {
+        initStudy();
+        UUID rootNetworkUuid = studyTestUtils.getOneRootNetworkUuid(STUDY_UUID);
+
+        mockMvc.perform(get("/v1/supervision/root-networks"))
+            .andExpectAll(status().isOk(), content().string(org.hamcrest.Matchers.containsString(rootNetworkUuid.toString())));
+
+        Mockito.doNothing().when(rootNetworkService).deleteRootNetwork(rootNetworkUuid);
+        mockMvc.perform(delete("/v1/supervision/root-networks/{rootNetworkUuid}", rootNetworkUuid))
+            .andExpect(status().isOk());
+        verify(rootNetworkService).deleteRootNetwork(rootNetworkUuid);
+    }
+
+    @Test
     void testOrphan() throws Exception {
         MvcResult mvcResult;
 
@@ -311,16 +338,16 @@ class SupervisionControllerTest {
         BasicRootNetworkInfos network1 = new BasicRootNetworkInfos(UUID.randomUUID(), UUID.randomUUID(), "name1", "tag1", "description1", false);
         BasicRootNetworkInfos network2 = new BasicRootNetworkInfos(UUID.randomUUID(), UUID.randomUUID(), "name2", "tag2", "description1", false);
         doReturn(List.of(network1, network2))
-                .when(rootNetworkStudyService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
-        doNothing().when(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
-        doNothing().when(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
+            .when(rootNetworkIndexationService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
+        doNothing().when(rootNetworkIndexationService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
+        doNothing().when(rootNetworkIndexationService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
 
         mockMvc.perform(post("/v1/supervision/studies/{studyUuid}/reindex", studyToReindexUuid))
                 .andExpect(status().isOk());
 
-        verify(rootNetworkStudyService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
-        verify(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
-        verify(rootNetworkStudyService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
+        verify(rootNetworkIndexationService).getExistingBasicRootNetworkInfos(studyToReindexUuid);
+        verify(rootNetworkIndexationService).reindexRootNetwork(studyToReindexUuid, network1.rootNetworkUuid());
+        verify(rootNetworkIndexationService).reindexRootNetwork(studyToReindexUuid, network2.rootNetworkUuid());
     }
 
     @Test

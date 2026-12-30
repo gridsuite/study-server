@@ -13,7 +13,6 @@ import org.gridsuite.study.server.dto.UserProfileInfos;
 import org.gridsuite.study.server.dto.VariantInfos;
 import org.gridsuite.study.server.dto.workflow.RerunLoadFlowInfos;
 import org.gridsuite.study.server.networkmodificationtree.entities.NodeEntity;
-import org.gridsuite.study.server.networkmodificationtree.entities.RootNetworkNodeInfoEntity;
 import org.gridsuite.study.server.notification.NotificationService;
 import org.gridsuite.study.server.repository.StudyEntity;
 import org.gridsuite.study.server.repository.StudyRepository;
@@ -40,6 +39,7 @@ import static org.gridsuite.study.server.dto.ComputationType.LOAD_FLOW;
 @MainService
 public class LoadFlowService extends AbstractComputationService {
     private final LoadFlowRestService loadflowRestService;
+    private final LoadFlowInvalidationService loadFlowInvalidationService;
 
     public LoadFlowService(StudyRepository studyRepository,
                            LoadFlowRestService loadflowRestService,
@@ -48,10 +48,12 @@ public class LoadFlowService extends AbstractComputationService {
                            RootNetworkNodeInfoService rootNetworkNodeInfoService,
                            NetworkModificationTreeService networkModificationTreeService,
                            RootNetworkService rootNetworkService,
-                           UserAdminService userAdminService) {
+                           UserAdminService userAdminService,
+                           LoadFlowInvalidationService loadFlowInvalidationService) {
         super(studyRepository, notificationService, networkModificationTreeService, rootNetworkNodeInfoService,
             rootNetworkService, computationParametersService, userAdminService);
         this.loadflowRestService = loadflowRestService;
+        this.loadFlowInvalidationService = loadFlowInvalidationService;
     }
 
     @Transactional
@@ -179,7 +181,7 @@ public class LoadFlowService extends AbstractComputationService {
             loadflowRestService::updateLoadFlowParameters,
             LOAD_FLOW,
             List.of(
-                this::invalidateAllStudyLoadFlowStatus,
+                loadFlowInvalidationService::invalidateAllStudyLoadFlowStatus,
                 rootNetworkNodeInfoService::invalidateSecurityAnalysisStatusOnAllNodes,
                 rootNetworkNodeInfoService::invalidateSensitivityAnalysisStatusOnAllNodes,
                 rootNetworkNodeInfoService::invalidateDynamicSimulationStatusOnAllNodes,
@@ -208,7 +210,7 @@ public class LoadFlowService extends AbstractComputationService {
                 loadflowRestService::createDefaultParameters,
                 LOAD_FLOW,
                 List.of(
-                        this::invalidateAllStudyLoadFlowStatus,
+                        loadFlowInvalidationService::invalidateAllStudyLoadFlowStatus,
                         rootNetworkNodeInfoService::invalidateSecurityAnalysisStatusOnAllNodes,
                         rootNetworkNodeInfoService::invalidateSensitivityAnalysisStatusOnAllNodes,
                         rootNetworkNodeInfoService::invalidateDynamicSimulationStatusOnAllNodes,
@@ -224,49 +226,13 @@ public class LoadFlowService extends AbstractComputationService {
         );
     }
 
-    public void invalidateAllStudyLoadFlowStatus(UUID studyUuid) {
-        invalidateSecurityNodeTreeWithLoadFlowResults(studyUuid);
-        invalidateLoadFlowStatusOnAllNodes(studyUuid);
-    }
-
-    private void invalidateSecurityNodeTreeWithLoadFlowResults(UUID studyUuid) {
-        Map<UUID, List<RootNetworkNodeInfoEntity>> rootNetworkNodeInfosWithLFByRootNetwork = rootNetworkNodeInfoService.getAllByStudyUuidWithLoadFlowResultsNotNull(studyUuid).stream()
-            .collect(Collectors.groupingBy(rootNetworkNodeInfoEntity -> rootNetworkNodeInfoEntity.getRootNetwork().getId()));
-
-        rootNetworkNodeInfosWithLFByRootNetwork.forEach((rootNetworkUuid, rootNetworkNodeInfoEntities) -> {
-            Set<NodeEntity> nodesToInvalidate = rootNetworkNodeInfoEntities.stream().map(rootNetworkNodeInfoEntity -> rootNetworkNodeInfoEntity.getNodeInfo().getNode()).collect(Collectors.toSet());
-            // since invalidateNodeTree is costly, keep only the highest nodes: they invalidate all their children
-            getHighestNodes(nodesToInvalidate).forEach(node ->
-                networkModificationTreeService.invalidateNodeTree(studyUuid, node.getIdNode(), rootNetworkUuid, InvalidateNodeTreeParameters.ALL, false));
-        });
-    }
-
-    private static Set<NodeEntity> getHighestNodes(Set<NodeEntity> nodes) {
-        Set<NodeEntity> highestNodes = new HashSet<>(nodes);
-        nodes.forEach(node -> {
-            NodeEntity currentNode = node.getParentNode();
-            while (currentNode != null) {
-                if (nodes.contains(currentNode)) {
-                    highestNodes.remove(node);
-                    break;
-                }
-                currentNode = currentNode.getParentNode();
-            }
-        });
-        return highestNodes;
-    }
-
     @Transactional(readOnly = true)
     public List<UUID> getNodesInvalidatedByLoadFlowParameters(UUID studyUuid) {
         Set<NodeEntity> nodesWithLoadFlowResults = rootNetworkNodeInfoService.getAllByStudyUuidWithLoadFlowResultsNotNull(studyUuid).stream()
             .map(rootNetworkNodeInfoEntity -> rootNetworkNodeInfoEntity.getNodeInfo().getNode())
             .collect(Collectors.toSet());
         // a row on an ancestor already covers its descendants, since the activity invalidates children
-        return getHighestNodes(nodesWithLoadFlowResults).stream().map(NodeEntity::getIdNode).toList();
-    }
-
-    private void invalidateLoadFlowStatusOnAllNodes(UUID studyUuid) {
-        loadflowRestService.invalidateLoadFlowStatus(rootNetworkNodeInfoService.getComputationResultUuids(studyUuid, LOAD_FLOW));
+        return LoadFlowInvalidationService.getHighestNodes(nodesWithLoadFlowResults).stream().map(NodeEntity::getIdNode).toList();
     }
 
     private void handleLoadflowRequest(StudyEntity studyEntity, UUID nodeUuid, UUID rootNetworkUuid, UUID loadflowResultUuid, boolean withRatioTapChangers, String userId, UUID quotaId) {

@@ -23,7 +23,7 @@ import org.springframework.data.elasticsearch.annotations.Setting;
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
 @Schema(description = "Tombstoned equipment infos")
-// Keep indexname in sync with the value in SupervisionController
+// Keep indexname in sync with the value in SupervisionIndexationController
 @Document(indexName = ESConfig.TOMBSTONED_EQUIPMENTS_INDEX_NAME)
 @Setting(settingPath = "elasticsearch_settings.json")
 @TypeAlias(value = "TombstonedEquipmentInfos")

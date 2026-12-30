@@ -60,7 +60,7 @@ import java.util.stream.Stream;
 import static org.gridsuite.study.server.dto.ComputationType.*;
 import static org.gridsuite.study.server.dto.InvalidateNodeTreeParameters.ComputationsInvalidationMode;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.*;
-import static org.gridsuite.study.server.service.SupervisionService.SUPERVISION_USER;
+import static org.gridsuite.study.server.service.supervision.SupervisionConstants.SUPERVISION_USER;
 
 /**
  * @author Slimane amar <slimane.amar at rte-france.com>

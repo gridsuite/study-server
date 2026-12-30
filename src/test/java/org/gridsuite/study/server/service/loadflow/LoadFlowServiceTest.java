@@ -46,6 +46,8 @@ class LoadFlowServiceTest {
     @Mock
     private RootNetworkService rootNetworkService;
     @Mock
+    private LoadFlowInvalidationService loadFlowInvalidationService;
+
     private LoadFlowService loadFlowService;
 
     @Mock
@@ -54,7 +56,7 @@ class LoadFlowServiceTest {
     @BeforeEach
     void setUp() {
         loadFlowService = new LoadFlowService(studyRepository, loadFlowRestService, notificationService, computationParametersService,
-            rootNetworkNodeInfoService, networkModificationTreeService, rootNetworkService, userAdminService);
+            rootNetworkNodeInfoService, networkModificationTreeService, rootNetworkService, userAdminService, loadFlowInvalidationService);
     }
 
     @Test

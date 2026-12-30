@@ -30,7 +30,7 @@ import java.util.Set;
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
 @Schema(description = "Equipment infos")
-// Keep indexname in sync with the value in SupervisionController
+// Keep indexname in sync with the value in SupervisionIndexationController
 @Document(indexName = ESConfig.EQUIPMENTS_INDEX_NAME)
 @Setting(settingPath = "elasticsearch_settings.json")
 @TypeAlias(value = "EquipmentInfos")

@@ -124,6 +124,10 @@ public class LogicalControlsRestService extends AbstractStateEstimationRestServi
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + STATE_ESTIMATION_API_VERSION + "/supervision/logical-controls/results");
+    }
+
     @Override
     public List<String> getEnumValues(String enumName, UUID resultUuidOpt) {
         return List.of();

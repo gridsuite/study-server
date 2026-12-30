@@ -11,11 +11,13 @@ import co.elastic.clients.elasticsearch._types.aggregations.*;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import co.elastic.clients.json.JsonData;
+import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
 import co.elastic.clients.util.NamedValue;
 import com.powsybl.iidm.network.VariantManagerConstants;
 import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.hc.core5.http.HttpHost;
 import org.gridsuite.study.server.dto.elasticsearch.BasicEquipmentInfos;
 import org.gridsuite.study.server.dto.elasticsearch.EquipmentInfos;
 import org.gridsuite.study.server.dto.elasticsearch.TombstonedEquipmentInfos;
@@ -84,6 +86,7 @@ public class EquipmentInfosService {
     private final TombstonedEquipmentInfosRepository tombstonedEquipmentInfosRepository;
 
     private final ElasticsearchOperations elasticsearchOperations;
+    private final Rest5Client restClient;
 
     @Value(ESConfig.STUDY_INDEX_NAME)
     @Getter
@@ -97,11 +100,19 @@ public class EquipmentInfosService {
     @Getter
     private String tombstonedEquipmentsIndexName;
 
-    public EquipmentInfosService(EquipmentInfosRepository equipmentInfosRepository, TombstonedEquipmentInfosRepository tombstonedEquipmentInfosRepository, ElasticsearchOperations
-            elasticsearchOperations) {
+    public EquipmentInfosService(EquipmentInfosRepository equipmentInfosRepository,
+                                 TombstonedEquipmentInfosRepository tombstonedEquipmentInfosRepository,
+                                 ElasticsearchOperations elasticsearchOperations,
+                                 Rest5Client restClient) {
         this.equipmentInfosRepository = equipmentInfosRepository;
         this.tombstonedEquipmentInfosRepository = tombstonedEquipmentInfosRepository;
         this.elasticsearchOperations = elasticsearchOperations;
+        this.restClient = restClient;
+    }
+
+    public String getElasticsearchHost() {
+        HttpHost httpHost = restClient.getNodes().get(0).getHost();
+        return httpHost.getHostName() + ":" + httpHost.getPort();
     }
 
     public EquipmentInfos addEquipmentInfos(@NonNull EquipmentInfos equipmentInfos) {

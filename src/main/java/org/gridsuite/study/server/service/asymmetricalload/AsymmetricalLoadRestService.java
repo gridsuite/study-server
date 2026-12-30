@@ -139,6 +139,10 @@ public class AsymmetricalLoadRestService extends AbstractComputationRestService 
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + PCC_MIN_API_VERSION + "/supervision/asymmetrical-load/results");
+    }
+
     public void assertAsymmetricalLoadNotRunning(UUID resultUuid) {
         String status = getAsymmetricalLoadStatus(resultUuid);
         if (PccMinStatus.RUNNING.name().equals(status)) {

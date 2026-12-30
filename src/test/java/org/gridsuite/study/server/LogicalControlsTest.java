@@ -28,6 +28,7 @@ import org.gridsuite.study.server.repository.rootnetwork.RootNetworkNodeInfoRepo
 import org.gridsuite.study.server.service.*;
 import org.gridsuite.study.server.service.logicalcontrols.LogicalControlsRestService;
 import org.gridsuite.study.server.service.stateestimation.StateEstimationRestService;
+import org.gridsuite.study.server.service.supervision.SupervisionComputationService;
 import org.gridsuite.study.server.utils.TestUtils;
 import org.gridsuite.study.server.utils.elasticsearch.DisableElasticsearch;
 import org.gridsuite.study.server.utils.wiremock.ComputationServerStubs;
@@ -139,7 +140,7 @@ class LogicalControlsTest {
     @Autowired
     private ReportService reportService;
     @Autowired
-    private SupervisionService supervisionService;
+    private SupervisionComputationService supervisionComputationService;
     @Autowired
     private RootNetworkNodeInfoRepository rootNetworkNodeInfoRepository;
     @Autowired
@@ -433,11 +434,11 @@ class LogicalControlsTest {
         wireMockServer.stubFor(delete(urlPathMatching("/v1/reports.*"))
             .willReturn(ok()));
 
-        Integer dryRunCount = supervisionService.deleteComputationResults(ComputationType.LOGICAL_CONTROLS, true);
+        Integer dryRunCount = supervisionComputationService.deleteComputationResults(ComputationType.LOGICAL_CONTROLS, true);
         assertEquals(1, dryRunCount);
         wireMockServer.verify(1, getRequestedFor(urlPathEqualTo("/v1/supervision/logical-controls/results-count")));
 
-        Integer deletedCount = supervisionService.deleteComputationResults(ComputationType.LOGICAL_CONTROLS, false);
+        Integer deletedCount = supervisionComputationService.deleteComputationResults(ComputationType.LOGICAL_CONTROLS, false);
         assertEquals(1, deletedCount);
         computationServerStubs.verifyDeleteAllResults(LOGICAL_CONTROLS_PREFIX);
 

@@ -235,6 +235,10 @@ public class VoltageInitRestService extends AbstractComputationRestService imple
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults(String userId) {
+        deleteAllRemoteResults(DELIMITER + VOLTAGE_INIT_API_VERSION + "/supervision/results", userId);
+    }
+
     public UUID getModificationsGroupUuid(UUID nodeUuid, UUID resultUuid) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + VOLTAGE_INIT_API_VERSION + "/results/{resultUuid}/modifications-group-uuid")
             .buildAndExpand(resultUuid).toUriString();

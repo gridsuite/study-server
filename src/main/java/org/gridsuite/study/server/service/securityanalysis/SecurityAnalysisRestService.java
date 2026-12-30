@@ -44,6 +44,10 @@ import static org.gridsuite.study.server.service.client.RemoteServiceName.SECURI
 @Service
 public class SecurityAnalysisRestService extends AbstractComputationRestService implements ComputationParameters {
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + SECURITY_ANALYSIS_API_VERSION + "/supervision/results");
+    }
+
     static final String RESULT_UUID = "resultUuid";
 
     private static final String PARAMETERS_URI = "/parameters/{parametersUuid}";

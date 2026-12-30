@@ -277,6 +277,10 @@ public class DynamicMarginCalculationRestService extends AbstractComputationRest
             .retrieve().body(Integer.class);
     }
 
+    public void deleteAllResults() {
+        deleteAllRemoteResults(DELIMITER + DYNAMIC_MARGIN_CALCULATION_API_VERSION + "/supervision/results");
+    }
+
     public UUID getDynamicMarginCalculationParametersUuidOrElseCreateDefault(StudyEntity studyEntity) {
         if (studyEntity.getDynamicMarginCalculationParametersUuid() == null) {
             // not supposed to happen because we create it as the study creation
