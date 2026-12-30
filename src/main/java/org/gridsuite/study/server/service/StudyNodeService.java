@@ -24,12 +24,7 @@ import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
@@ -133,8 +128,8 @@ public class StudyNodeService {
                 continue;
             }
             referencesAttributesByCompositeId.computeIfAbsent(composite.id(), k -> new ArrayList<>())
-                    .add(ReferenceAttributes.createReferenceAttributes(
-                            insertedModificationUuids.get(i), studyUuid, nodeUuid, ReferenceAttributes.ReferenceType.STUDY_NODE));
+                    .add(ReferenceAttributes.createStudyNodeAttributes(
+                            insertedModificationUuids.get(i), studyUuid, nodeUuid));
         }
         for (Map.Entry<UUID, List<ReferenceAttributes>> entry : referencesAttributesByCompositeId.entrySet()) {
             directoryService.createSharingLinks(entry.getKey(), entry.getValue(), false, userId);
