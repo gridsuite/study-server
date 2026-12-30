@@ -136,6 +136,25 @@ public class SingleLineDiagramService {
             .retrieve().body(String.class);
     }
 
+    public String getNadConfig(UUID nadConfigUuid) {
+        return restClient.get().uri(singleLineDiagramServerBaseUri + getNadConfigPath(nadConfigUuid))
+            .retrieve().body(String.class);
+    }
+
+    public void updateNadConfig(UUID nadConfigUuid, String nadConfig) {
+        Objects.requireNonNull(nadConfig);
+        restClient.put().uri(singleLineDiagramServerBaseUri + getNadConfigPath(nadConfigUuid))
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(nadConfig)
+            .retrieve().toBodilessEntity();
+    }
+
+    private static String getNadConfigPath(UUID nadConfigUuid) {
+        return UriComponentsBuilder.fromPath(DELIMITER + SINGLE_LINE_DIAGRAM_API_VERSION + "/network-area-diagram/config/{nadConfigUuid}")
+            .buildAndExpand(nadConfigUuid)
+            .toUriString();
+    }
+
     public void deleteDiagramConfigs(List<UUID> configUuids) {
         Objects.requireNonNull(configUuids);
         var path = UriComponentsBuilder
