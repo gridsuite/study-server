@@ -6,14 +6,9 @@
  */
 package org.gridsuite.study.server.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.powsybl.iidm.network.ThreeSides;
-import com.powsybl.loadflow.LoadFlowParameters;
 import lombok.NonNull;
 import org.gridsuite.filter.globalfilter.GlobalFilter;
 import org.gridsuite.filter.utils.EquipmentType;
-import org.gridsuite.study.server.StudyConstants;
 import org.gridsuite.study.server.dto.*;
 import org.gridsuite.study.server.dto.caseimport.CaseImportAction;
 import org.gridsuite.study.server.dto.elasticsearch.EquipmentInfos;
@@ -41,7 +36,6 @@ import org.gridsuite.study.server.service.securityanalysis.SecurityAnalysisRestS
 import org.gridsuite.study.server.service.shortcircuit.ShortCircuitRestService;
 import org.gridsuite.study.server.service.shortcircuit.ShortcircuitAnalysisType;
 import org.gridsuite.study.server.service.voltageinit.VoltageInitRestService;
-import org.gridsuite.study.server.utils.ElementType;
 import org.gridsuite.study.server.utils.annotations.MainService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,10 +46,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.util.UriUtils;
 
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -83,6 +74,7 @@ public class StudyRootNetworkService {
     private final NotificationService notificationService;
     private final NetworkModificationRestService networkModificationRestService;
     private final NetworkModificationTreeService networkModificationTreeService;
+    private final NetworkMapNodeResolver networkMapNodeResolver;
     private final CaseService caseService;
     private final NetworkConversionService networkConversionService;
     private final NetworkService networkStoreService;
@@ -90,10 +82,8 @@ public class StudyRootNetworkService {
     private final RootNetworkNodeInfoService rootNetworkNodeInfoService;
     private final ShortCircuitRestService shortCircuitRestService;
     private final LoadFlowRestService loadflowRestService;
-    private final NetworkMapService networkMapService;
     private final GeoDataService geoDataService;
     private final FilterService filterService;
-    private final ObjectMapper objectMapper;
     private final ActionsService actionsService;
     private final SecurityAnalysisRestService securityAnalysisRestService;
     private final EquipmentInfosService equipmentInfosService;
@@ -109,6 +99,7 @@ public class StudyRootNetworkService {
                                    NotificationService notificationService,
                                    NetworkModificationRestService networkModificationRestService,
                                    NetworkModificationTreeService networkModificationTreeService,
+                                   NetworkMapNodeResolver networkMapNodeResolver,
                                    CaseService caseService,
                                    NetworkConversionService networkConversionService,
                                    NetworkService networkStoreService,
@@ -116,10 +107,8 @@ public class StudyRootNetworkService {
                                    RootNetworkNodeInfoService rootNetworkNodeInfoService,
                                    ShortCircuitRestService shortCircuitRestService,
                                    LoadFlowRestService loadflowRestService,
-                                   NetworkMapService networkMapService,
                                    GeoDataService geoDataService,
                                    FilterService filterService,
-                                   ObjectMapper objectMapper,
                                    ActionsService actionsService,
                                    SecurityAnalysisRestService securityAnalysisRestService,
                                    EquipmentInfosService equipmentInfosService,
@@ -132,6 +121,7 @@ public class StudyRootNetworkService {
         this.notificationService = notificationService;
         this.networkModificationRestService = networkModificationRestService;
         this.networkModificationTreeService = networkModificationTreeService;
+        this.networkMapNodeResolver = networkMapNodeResolver;
         this.caseService = caseService;
         this.networkConversionService = networkConversionService;
         this.networkStoreService = networkStoreService;
@@ -139,10 +129,8 @@ public class StudyRootNetworkService {
         this.rootNetworkNodeInfoService = rootNetworkNodeInfoService;
         this.shortCircuitRestService = shortCircuitRestService;
         this.loadflowRestService = loadflowRestService;
-        this.networkMapService = networkMapService;
         this.geoDataService = geoDataService;
         this.filterService = filterService;
-        this.objectMapper = objectMapper;
         this.actionsService = actionsService;
         this.securityAnalysisRestService = securityAnalysisRestService;
         this.equipmentInfosService = equipmentInfosService;
@@ -320,188 +308,10 @@ public class StudyRootNetworkService {
         }
     }
 
-    public List<IdentifiableInfos> getVoltageLevelBusesOrBusbarSections(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId,
-                                                                        String busPath) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return networkMapService.getVoltageLevelBusesOrBusbarSections(networkUuid, variantId, voltageLevelId, busPath);
-    }
-
-    public String getVoltageLevelTopologyInfos(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId,
-                                               String path) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-
-        return networkMapService.getVoltageLevelTopologyInfos(networkUuid, variantId, voltageLevelId, path);
-    }
-
-    public String getVoltageLevelSubstationId(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId) {
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
-        return networkMapService.getVoltageLevelSubstationId(networkUuid, variantId, voltageLevelId);
-    }
-
     public String getLinesGraphics(UUID networkUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> linesIds) {
         String variantId = networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid);
 
         return geoDataService.getLinesGraphics(networkUuid, variantId, linesIds);
-    }
-
-    @Transactional
-    public String getNetworkElementsInfosFromFilters(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, EquipmentType equipmentType, String infoType, List<UUID> filterUuids) {
-        // Get the requested info for the filtered equipment ids
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, true);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        // Get the list of equipment ids that match the filter
-        List<String> equipmentIds = filterService.evaluateFiltersToNetworkElementIds(networkUuid, filterUuids, variantId);
-        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
-
-        return networkMapService.getElementsInfosByIds(
-                networkUuid,
-                variantId,
-                String.valueOf(equipmentType),
-                infoType,
-                getOptionalParameters(String.valueOf(equipmentType), studyEntity, loadFlowParameters),
-                equipmentIds
-        );
-    }
-
-    private LoadFlowParameters getCommonParameters(StudyEntity studyEntity) {
-        UUID loadFlowParamsUuid = loadflowRestService.getLoadFlowParametersOrDefaultsUuid(studyEntity);
-        return loadflowRestService.getCommonParameters(loadFlowParamsUuid);
-    }
-
-    private static Map<String, String> getOptionalParameters(String elementType, StudyEntity studyEntity, LoadFlowParameters loadFlowParameters) {
-        Map<String, String> additionalParameters = new HashMap<>();
-        additionalParameters.put(InfoTypeParameters.QUERY_PARAM_DC_POWERFACTOR, String.valueOf(loadFlowParameters.getDcPowerFactor()));
-        switch (elementType.toLowerCase()) {
-            case "branch" -> {
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchBus()));
-            }
-            case "line" -> {
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineOperationalLimitGroup()));
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineBus()));
-            }
-            case "two_windings_transformer" -> {
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtBus()));
-            }
-            case "generator" -> {
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorRegulatingTerminal()));
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorBus()));
-            }
-            case "battery" -> {
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal()));
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryBus()));
-            }
-            case "load" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLoadBus()));
-            case "static_var_compensator" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadSvcBus()));
-            case "shunt_compensator" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadShuntBus()));
-            case "busbar_section" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusbarSectionBus()));
-            case "bus" -> additionalParameters.put(
-                    InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
-                    String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusNetworkComponents()));
-        }
-        return additionalParameters;
-    }
-
-    @Transactional
-    public String getNetworkElementInfos(UUID studyUuid,
-                                         UUID nodeUuid,
-                                         UUID rootNetworkUuid,
-                                         String elementType,
-                                         InfoTypeParameters infoTypeParameters,
-                                         String elementId,
-                                         boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
-        return networkMapService.getElementInfos(
-                rootNetworkService.getNetworkUuid(rootNetworkUuid),
-                networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-                elementType,
-                infoTypeParameters.getInfoType(),
-                getSingleElementOptionalParameters(elementId, elementType, studyEntity, nodeUuid, rootNetworkUuid, loadFlowParameters),
-                elementId);
-    }
-
-    private Map<String, String> getSingleElementOptionalParameters(String elementId, String elementType, StudyEntity studyEntity, UUID nodeUuid, UUID rootNetworkUuid,
-                                                                   LoadFlowParameters loadFlowParameters) {
-        Map<String, String> additionalParameters = getOptionalParameters(elementType, studyEntity, loadFlowParameters);
-
-        if ("voltage_level".equalsIgnoreCase(elementType)) {
-            try {
-                additionalParameters.put(
-                        InfoTypeParameters.QUERY_PARAM_BUS_ID_TO_ICC_VALUES,
-                        UriUtils.encode(objectMapper.writeValueAsString(getBusIdToIccValuesMap(elementId, nodeUuid, rootNetworkUuid)), StandardCharsets.UTF_8)
-                );
-            } catch (JsonProcessingException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-
-        return additionalParameters;
-    }
-
-    @Transactional
-    public String getNetworkElementsInfos(UUID studyUuid,
-                                          UUID nodeUuid,
-                                          UUID rootNetworkUuid,
-                                          List<String> substationsIds,
-                                          String infoType,
-                                          String elementType,
-                                          boolean inUpstreamBuiltParentNode,
-                                          List<Double> nominalVoltages) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
-        return networkMapService.getElementsInfos(
-                rootNetworkService.getNetworkUuid(rootNetworkUuid),
-                networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-                substationsIds,
-                elementType,
-                nominalVoltages,
-                infoType,
-                getOptionalParameters(elementType, studyEntity, loadFlowParameters));
-    }
-
-    public String getHvdcLineShuntCompensators(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String hvdcId) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        return networkMapService.getHvdcLineShuntCompensators(networkUuid, variantId, hvdcId);
     }
 
     public String getSubstationsGraphics(UUID networkUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds) {
@@ -510,52 +320,12 @@ public class StudyRootNetworkService {
         return geoDataService.getSubstationsGraphics(networkUuid, variantId, substationsIds);
     }
 
-    public String getNetworkElementsIds(UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds, boolean inUpstreamBuiltParentNode, String equipmentType, List<Double> nominalVoltages) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return networkMapService.getElementsIds(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-                substationsIds, equipmentType, nominalVoltages);
-    }
-
-    public String getVoltageLevelTopologyInfos(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId, boolean inUpstreamBuiltParentNode, String path) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return getVoltageLevelTopologyInfos(nodeUuidToSearchIn, rootNetworkUuid, voltageLevelId, path);
-    }
-
-    public String getVoltageLevelSubstationId(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return getVoltageLevelSubstationId(nodeUuidToSearchIn, rootNetworkUuid, voltageLevelId);
-    }
-
-    public List<IdentifiableInfos> getVoltageLevelBusesOrBusbarSections(UUID nodeUuid, UUID rootNetworkUuid, String voltageLevelId, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return getVoltageLevelBusesOrBusbarSections(nodeUuidToSearchIn, rootNetworkUuid, voltageLevelId, "buses-or-busbar-sections");
-    }
-
     private Map<String, Object> populateSldRequestInfos(Map<String, Object> sldRequestInfos, String voltageLevelId, UUID nodeUuid, UUID rootNetworkUuid) {
         List<CurrentLimitViolationInfos> violations = getCurrentLimitViolations(nodeUuid, rootNetworkUuid);
         Map<String, Double> busIdToIccValues = getBusIdToIccValuesMap(voltageLevelId, nodeUuid, rootNetworkUuid);
         sldRequestInfos.put(CURRENT_LIMIT_VIOLATIONS_INFOS, violations);
         sldRequestInfos.put(BUS_ID_TO_ICC_VALUES, busIdToIccValues);
         return sldRequestInfos;
-    }
-
-    public String getNetworkNominalVoltages(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return networkMapService.getNominalVoltages(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid));
-    }
-
-    public String getBranchOr3WTVoltageLevelId(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String equipmentId, ThreeSides side) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
-        String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
-        return networkMapService.getBranchOr3WTVoltageLevelId(networkUuid, variantId, equipmentId, side);
-    }
-
-    public String getVoltageLevelEquipments(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String voltageLevelId) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        String equipmentPath = "voltage-levels" + StudyConstants.DELIMITER + voltageLevelId + StudyConstants.DELIMITER + "equipments";
-        return networkMapService.getEquipmentsMapData(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid),
-                null, equipmentPath);
     }
 
     @Transactional
@@ -676,78 +446,6 @@ public class StudyRootNetworkService {
         }
     }
 
-    @Transactional
-    public String getAllMapData(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid, List<String> substationsIds) {
-        StudyEntity studyEntity = getStudy(studyUuid);
-        LoadFlowParameters loadFlowParameters = getCommonParameters(studyEntity);
-        Map<String, Map<String, String>> optionalParameters = new HashMap<>();
-        Stream.of(
-                String.valueOf(ElementType.BRANCH),
-                String.valueOf(ElementType.LINE),
-                String.valueOf(ElementType.TIE_LINE),
-                String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER),
-                String.valueOf(ElementType.BATTERY)
-        ).forEach(type -> optionalParameters.put(
-                type,
-                new HashMap<>(Map.of(InfoTypeParameters.QUERY_PARAM_DC_POWERFACTOR, String.valueOf(loadFlowParameters.getDcPowerFactor())))
-        ));
-        optionalParameters.get(String.valueOf(ElementType.BRANCH)).put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchOperationalLimitGroup()));
-        optionalParameters.get(String.valueOf(ElementType.BRANCH)).put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBranchBus()));
-        optionalParameters.get(String.valueOf(ElementType.LINE)).put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineOperationalLimitGroup()));
-        optionalParameters.get(String.valueOf(ElementType.LINE)).put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLineBus()));
-        optionalParameters.get(String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER)).put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_OPERATIONAL_LIMIT_GROUPS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtOperationalLimitGroup()));
-        optionalParameters.get(String.valueOf(ElementType.TWO_WINDINGS_TRANSFORMER)).put(
-                InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadTwtBus()));
-        optionalParameters.put(String.valueOf(ElementType.GENERATOR),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorRegulatingTerminal()),
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadGeneratorBus())));
-        optionalParameters.put(String.valueOf(ElementType.BATTERY),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_REGULATING_TERMINALS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryRegulatingTerminal()),
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBatteryBus())));
-        optionalParameters.put(String.valueOf(ElementType.LOAD),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadLoadBus())));
-        optionalParameters.put(String.valueOf(ElementType.STATIC_VAR_COMPENSATOR),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadSvcBus())));
-        optionalParameters.put(String.valueOf(ElementType.SHUNT_COMPENSATOR),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadShuntBus())));
-        optionalParameters.put(String.valueOf(ElementType.BUSBAR_SECTION),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_BUS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusbarSectionBus())));
-        optionalParameters.put(String.valueOf(ElementType.BUS),
-                Map.of(
-                        InfoTypeParameters.QUERY_PARAM_LOAD_NETWORK_COMPONENTS,
-                        String.valueOf(studyEntity.getSpreadsheetParameters().isSpreadsheetLoadBusNetworkComponents())));
-        return networkMapService.getAllElementsInfos(
-                rootNetworkService.getNetworkUuid(rootNetworkUuid),
-                networkModificationTreeService.getVariantId(nodeUuid, rootNetworkUuid),
-                substationsIds,
-                optionalParameters);
-    }
-
     /**
      * A root network tag of a study must be associated with all its shared modifications: the ones the user cannot
      * write on, which they cannot associate with a new tag, must already be. On refusal, the allowed tags reported
@@ -851,7 +549,7 @@ public class StudyRootNetworkService {
     public List<EquipmentInfos> searchEquipments(@NonNull UUID nodeUuid, @NonNull UUID rootNetworkUuid, @NonNull String userInput,
                                                  @NonNull EquipmentInfosService.FieldSelector fieldSelector, String equipmentType,
                                                  boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
+        UUID nodeUuidToSearchIn = networkMapNodeResolver.getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
         UUID networkUuid = rootNetworkService.getNetworkUuid(rootNetworkUuid);
         String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
         return equipmentInfosService.searchEquipments(networkUuid, variantId, userInput, fieldSelector, equipmentType);
@@ -943,7 +641,7 @@ public class StudyRootNetworkService {
 
     @Transactional(readOnly = true)
     public String evaluateFilter(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode, String filter) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
+        UUID nodeUuidToSearchIn = networkMapNodeResolver.getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
         return filterService.evaluateFilter(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid), filter);
     }
 
@@ -952,7 +650,7 @@ public class StudyRootNetworkService {
                                              @NonNull final List<EquipmentType> equipmentTypes, @NonNull final GlobalFilter filter) {
         return filterService.evaluateGlobalFilter(
                 rootNetworkService.getNetworkUuid(rootNetworkUuid),
-                networkModificationTreeService.getVariantId(getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, true), rootNetworkUuid),
+                networkModificationTreeService.getVariantId(networkMapNodeResolver.getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, true), rootNetworkUuid),
                 equipmentTypes,
                 filter
         );
@@ -964,7 +662,7 @@ public class StudyRootNetworkService {
     }
 
     public String exportFilters(UUID rootNetworkUuid, List<UUID> filtersUuid, UUID nodeUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
+        UUID nodeUuidToSearchIn = networkMapNodeResolver.getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
         String variantId = networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid);
         return filterService.exportFilters(rootNetworkService.getNetworkUuid(rootNetworkUuid), filtersUuid, variantId);
     }
@@ -1159,14 +857,6 @@ public class StudyRootNetworkService {
         rootNetworkService.reindexRootNetwork(getStudy(studyUuid), rootNetworkUuid);
     }
 
-    private UUID getNodeUuidToSearchIn(UUID initialNodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = initialNodeUuid;
-        if (inUpstreamBuiltParentNode) {
-            nodeUuidToSearchIn = networkModificationTreeService.doGetLastParentNodeBuiltUuid(initialNodeUuid, rootNetworkUuid);
-        }
-        return nodeUuidToSearchIn;
-    }
-
     private List<CurrentLimitViolationInfos> getCurrentLimitViolations(UUID nodeUuid, UUID rootNetworkUuid) {
         UUID resultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, LOAD_FLOW);
         if (resultUuid == null) {
@@ -1182,11 +872,6 @@ public class StudyRootNetworkService {
         UUID shortCircuitResultUuid = rootNetworkNodeInfoService.getComputationResultUuid(nodeUuid, rootNetworkUuid, SHORT_CIRCUIT);
         return shortCircuitResultUuid != null ?
                 shortCircuitRestService.getVoltageLevelIccValues(shortCircuitResultUuid, voltageLevelId) : Map.of();
-    }
-
-    public String getNetworkCountries(UUID nodeUuid, UUID rootNetworkUuid, boolean inUpstreamBuiltParentNode) {
-        UUID nodeUuidToSearchIn = getNodeUuidToSearchIn(nodeUuid, rootNetworkUuid, inUpstreamBuiltParentNode);
-        return networkMapService.getCountries(rootNetworkService.getNetworkUuid(rootNetworkUuid), networkModificationTreeService.getVariantId(nodeUuidToSearchIn, rootNetworkUuid));
     }
 
     public void assertCanCreateCase(UUID studyUuid, UUID nodeUuid, UUID rootNetworkUuid) {
