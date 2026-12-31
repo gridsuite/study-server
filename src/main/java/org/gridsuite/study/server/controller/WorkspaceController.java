@@ -122,7 +122,7 @@ public class WorkspaceController {
     @Operation(summary = "Get the NAD config of a NAD panel")
     @ApiResponse(responseCode = "200", description = "NAD config retrieved")
     @ApiResponse(responseCode = "404", description = "NAD config not found")
-    @PreAuthorize("@authorizationService.canRead(#studyUuid) and @authorizationService.canRead(#nadConfigUuid)")
+    @PreAuthorize("@authorizationService.canRead(#studyUuid)")
     public ResponseEntity<String> getNadConfig(
             @PathVariable UUID studyUuid,
             @PathVariable UUID nadConfigUuid) {
@@ -133,7 +133,7 @@ public class WorkspaceController {
     @Operation(summary = "Save the NAD config of a NAD panel")
     @ApiResponse(responseCode = "204", description = "NAD config saved")
     @ApiResponse(responseCode = "404", description = "NAD config not found")
-    @PreAuthorize("@authorizationService.canWrite(#studyUuid) and @authorizationService.canWrite(#nadConfigUuid)")
+    @PreAuthorize("@authorizationService.canWrite(#studyUuid)")
     public ResponseEntity<Void> saveNadConfig(
             @PathVariable UUID studyUuid,
             @PathVariable UUID nadConfigUuid,
