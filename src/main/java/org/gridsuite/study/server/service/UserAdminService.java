@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.gridsuite.study.server.StudyConstants.DELIMITER;
+import static org.gridsuite.study.server.StudyConstants.HEADER_USER_ID;
 import static org.gridsuite.study.server.StudyConstants.USER_ADMIN_API_VERSION;
 import static org.gridsuite.study.server.error.StudyBusinessErrorCode.MAX_OPERATION_TYPE_EXCEEDED;
 
@@ -63,6 +64,7 @@ public class UserAdminService {
         String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_PROFILE_URI)
                 .buildAndExpand(sub).toUriString();
         return restClient.get().uri(userAdminServerBaseUri + path)
+            .header(HEADER_USER_ID, sub)
             .retrieve().body(UserProfileInfos.class);
     }
 
@@ -70,6 +72,7 @@ public class UserAdminService {
         String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_QUOTA_STATE_URI)
                 .buildAndExpand(sub).toUriString();
         return restClient.get().uri(userAdminServerBaseUri + path)
+            .header(HEADER_USER_ID, sub)
             .retrieve().body(new ParameterizedTypeReference<Map<QuotaType, QuotaState>>() {
                 });
     }
@@ -90,6 +93,7 @@ public class UserAdminService {
                 .toUriString();
         try {
             return restClient.post().uri(userAdminServerBaseUri + path)
+                .header(HEADER_USER_ID, sub)
                 .retrieve().body(UUID.class);
         } catch (HttpClientErrorException.TooManyRequests e) {
             throw new StudyException(MAX_OPERATION_TYPE_EXCEEDED, "Max number of " + quotaType.name() + " already reached");
@@ -100,11 +104,16 @@ public class UserAdminService {
         if (quotaId == null) {
             return;
         }
+        if (sub == null) {
+            LOGGER.error("Could not release quota '{}': unknown user", quotaId);
+            return;
+        }
         String path = UriComponentsBuilder.fromPath(DELIMITER + USER_ADMIN_API_VERSION + USERS_RELEASE_QUOTA_URI)
                 .buildAndExpand(sub, quotaId)
                 .toUriString();
         try {
             restClient.post().uri(userAdminServerBaseUri + path)
+                .header(HEADER_USER_ID, sub)
                 .retrieve().toBodilessEntity();
         } catch (Exception e) {
             LOGGER.error("Could not release quota '{}' for user '{}'", quotaId, sub, e);

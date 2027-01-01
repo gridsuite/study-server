@@ -89,6 +89,12 @@ class UserAdminServiceTest {
 
     @BeforeEach
     void setUp() {
+        // header() returns a generic self type that deep stubs cannot follow: make it return the same spec
+        RestClient.RequestHeadersSpec<?> getSpec = restClient.get().uri(anyString());
+        doReturn(getSpec).when(getSpec).header(anyString(), any(String[].class));
+        RestClient.RequestBodySpec postSpec = restClient.post().uri(anyString());
+        doReturn(postSpec).when(postSpec).header(anyString(), any(String[].class));
+        Mockito.clearInvocations(restClient, getSpec, postSpec);
         // only the stop dependencies are needed, the real userAdminService keeps the quota mapping semantics
         shortCircuitRestService = mock(ShortCircuitRestService.class);
         notificationService = mock(NotificationService.class);
@@ -118,6 +124,7 @@ class UserAdminServiceTest {
 
         assertEquals(expectedState, result);
         verify(restClient.get(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/state$"));
+        verify(restClient.get().uri(anyString()), times(1)).header("userId", USER_ID);
     }
 
     @Test
@@ -130,6 +137,7 @@ class UserAdminServiceTest {
 
         assertEquals(quotaId, result);
         verify(restClient.post(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/SHORT_CIRCUIT/consume$"));
+        verify(restClient.post().uri(anyString()), times(1)).header("userId", USER_ID);
     }
 
     @Test
@@ -147,6 +155,16 @@ class UserAdminServiceTest {
         userAdminService.releaseQuotaId(USER_ID, quotaId);
 
         verify(restClient.post(), times(1)).uri(matches(".*/users/" + USER_ID + "/quota/" + quotaId + "/release$"));
+        verify(restClient.post().uri(anyString()), times(1)).header("userId", USER_ID);
+    }
+
+    @Test
+    void testReleaseQuotaIdWithoutUserDoesNotCallUserAdmin() {
+        Mockito.clearInvocations(restClient);
+
+        userAdminService.releaseQuotaId(null, UUID.randomUUID());
+
+        verify(restClient, never()).post();
     }
 
     @Test
